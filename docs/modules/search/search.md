@@ -621,7 +621,10 @@ live version.
   120 products, `category` and "this page" 240 documents of the subtree, `brand` and `seller` 240
   Offers; the filters (category, brand, seller, price, stock, specials) apply after, so a narrow
   filter over a wide source (for example new arrivals of one small category) may show fewer than the
-  database holds.
+  database holds. The reader of the index refuses a browse over `MAX_BROWSE_LIMIT`, which is made
+  from these windows (until 31 Dec 2026 it refused more than a buyer's page of 49, so `category`,
+  "this page" and `similar` were never shown); a text search stays at one page. The re-check asks
+  catalog and sellers in calls of at most 200 Offers and 100 sellers.
 - **Brand and category showcases:** content `brand` and `category` answer `tiles` (id, slug, name;
   a brand's `logoImageId` and `logoAlt`, the site builds the logo URL; a category's `imageUrl` or null
   for the site's built-in art) and empty `items`, `card: null`, never ranked and never a fallback:

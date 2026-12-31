@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-showcases-list-health",
+  "area": "admin",
+  "title": "Show in the Showcases list why a live showcase is hidden",
+  "desc": "The API answers the last health check of every live showcase (hidden, too few products or its source could not be read) and the view needs-attention, and the page editor's row says it. The Showcases list and the showcase's own page do not show it, so an admin who works there does not see that a published showcase is hidden by an error. Add the reason to the row and the page, and the Needs attention view to the views bar.",
+  "src": "Fix of the category showcase that never showed (31 Dec 2026)",
+  "date": "2026-12-31",
+  "trig": "When admins publish showcases daily, or a hidden showcase is missed again",
+  "prio": "متوسط",
+  "status": "موکول"
+}

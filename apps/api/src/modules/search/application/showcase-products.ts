@@ -13,6 +13,7 @@ import {
   OPEN_PRODUCT_OFFERS,
   SALES_RANK_PAGE,
   SALES_RANK_READ_LIMIT,
+  SHOWCASE_BROWSE_DEPTH,
   SHOWCASE_CANDIDATE_DEPTH,
   SIMILAR_CANDIDATE_CAP,
   SIMILAR_MIN_PRODUCTS,
@@ -277,7 +278,7 @@ async function relatedCandidates(
       const brand = await deps.brands.productIdsOfBrand(context, brandId);
       if (brand === null) return UNAVAILABLE;
       const hits = await read(scope, () =>
-        deps.shelves.browseByProducts(market, brand.productIds, null, depth * 2, 0),
+        deps.shelves.browseByProducts(market, brand.productIds, null, SHOWCASE_BROWSE_DEPTH, 0),
       );
       return hits === UNAVAILABLE
         ? UNAVAILABLE
@@ -285,7 +286,7 @@ async function relatedCandidates(
     }
     case 'same-seller': {
       const hits = await read(scope, () =>
-        deps.shelves.browseBySeller(market, open.sellerId, null, depth * 2, 0),
+        deps.shelves.browseBySeller(market, open.sellerId, null, SHOWCASE_BROWSE_DEPTH, 0),
       );
       return hits === UNAVAILABLE
         ? UNAVAILABLE
@@ -477,7 +478,9 @@ async function sourceCandidates(
       return { candidates: single(found) };
     }
     case 'new-arrivals': {
-      const hits = await read(scope, () => deps.documents.newest(market, null, depth * 2));
+      const hits = await read(scope, () =>
+        deps.documents.newest(market, null, SHOWCASE_BROWSE_DEPTH),
+      );
       return hits === UNAVAILABLE ? UNAVAILABLE : { candidates: single(hits) };
     }
     case 'top-rated': {
@@ -504,7 +507,7 @@ async function sourceCandidates(
           textSearchConfig: deps.policy.settings(market).textSearchConfig,
           text: null,
           categoryIds,
-          limit: depth * 2,
+          limit: SHOWCASE_BROWSE_DEPTH,
           offset: 0,
         }),
       );
@@ -514,13 +517,19 @@ async function sourceCandidates(
       const brand = await deps.brands.productIdsOfBrand(context, source.brandId);
       if (brand === null) return UNAVAILABLE;
       const hits = await read(scope, () =>
-        deps.shelves.browseByProducts(market, brand.productIds, null, depth * 2, 0),
+        deps.shelves.browseByProducts(market, brand.productIds, null, SHOWCASE_BROWSE_DEPTH, 0),
       );
       return hits === UNAVAILABLE ? UNAVAILABLE : { candidates: single(hits) };
     }
     case 'seller': {
       const hits = await read(scope, () =>
-        deps.shelves.browseBySeller(market, source.sellerId as Id<'Seller'>, null, depth * 2, 0),
+        deps.shelves.browseBySeller(
+          market,
+          source.sellerId as Id<'Seller'>,
+          null,
+          SHOWCASE_BROWSE_DEPTH,
+          0,
+        ),
       );
       return hits === UNAVAILABLE ? UNAVAILABLE : { candidates: single(hits) };
     }
