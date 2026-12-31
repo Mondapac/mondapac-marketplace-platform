@@ -1,7 +1,7 @@
 ---
 title: Showcases
 description: Set up a row of products, brands or categories, choose when it shows, and put it on pages.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sidebar:
   order: 3
 covers:
@@ -60,6 +60,7 @@ Omid wants a row of specials for every weekend. He makes a showcase with the sou
 | What you see | Why | What to do |
 | --- | --- | --- |
 | "Not shown: too few products" | The source and the fallback found too little | Choose another source, or lower the smallest number |
+| "Not shown: its source is not available", on the row in the page editor | The products of the source could not be read at the last check. A check runs every 15 minutes | Wait for the next check. If it stays, tell your developer, or choose another source |
 | "Fix these before publishing" | The title claims something, or the colours are hard to read | Read the lines under it and correct them |
 | "A published page still shows this showcase." | It cannot be archived while buyers see it | Take it off the page, publish the page, then archive it |
 | "This page already holds 8 showcases." | A page has a limit | Remove one from the page first |

@@ -32,7 +32,8 @@ Bank details stay at Stripe. Mondapac never sees them, so they are not on this p
 | **Pending** | The account exists, but is not finished or Stripe is still checking it |
 | **Enabled** | The account works |
 | **Restricted** | Stripe needs something before it pays again |
-| **Rejected** | Stripe refused the account, or it was closed |
+| **Rejected** | Stripe refused the account |
+| **Closed** | The account is closed at Stripe. The **Rejected** view lists it too |
 
 **Details due** is how many things Stripe still wants from the seller. **Payouts paused** and **Waiting until** show the waiting time after a change of bank account.
 

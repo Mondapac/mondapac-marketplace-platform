@@ -24,6 +24,7 @@ import { AuditLogDirectory } from './audit-log-directory';
 import type { AuditLogDependencies } from './audit-log-flow';
 import { AUDIT_ENTRIES_PER_HOUR } from './ports/audit-entry-limit';
 import { StaticAdminNames } from './testing/in-memory-security';
+import { ListAuditLogChoices } from './use-cases/list-audit-log-choices.use-case';
 import { ListAuditLog } from './use-cases/list-audit-log.use-case';
 import { ViewAuditLogEntry } from './use-cases/view-audit-log-entry.use-case';
 
@@ -208,7 +209,40 @@ describe.each([['AU'], ['ZZ']] as const)('the audit log in market %s', (code) =>
         },
       },
       clock: new FixedClock(T0),
+      markets,
     };
+  });
+
+  it('offers the modules, areas, record types and actions it accepts, and records no view', async () => {
+    const result = await new ListAuditLogChoices(gate, deps).execute(contextOf(), undefined);
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        modules: ['sellers', 'wallet'],
+        areas: ['money', 'sellers'],
+        targetTypes: ['sellers.seller', 'sellers.seller-file', 'wallet.credit'],
+        actions: expect.arrayContaining([
+          {
+            action: 'wallet.admin-credit.issued',
+            label: 'Store credit given',
+            module: 'wallet',
+            area: 'money',
+            kind: 'change',
+          },
+          expect.objectContaining({ action: 'sellers.seller-file.exported', area: null }),
+        ]) as unknown,
+      },
+    });
+    expect(written).toEqual([]);
+    gateAllows = false;
+    expect((await new ListAuditLogChoices(gate, deps).execute(contextOf(), undefined)).ok).toBe(
+      false,
+    );
+  });
+
+  it('gives the currency of the Market with a record', async () => {
+    const result = await view();
+    expect(result.ok && result.value.currency).toBe(markets.get(market.marketId).defaultCurrency);
   });
 
   describe('the list', () => {
