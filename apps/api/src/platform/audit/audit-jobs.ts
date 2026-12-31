@@ -51,6 +51,8 @@ export function auditVerifyJob(
 ): JobDefinition {
   const logger = new Logger('AuditVerifier');
   const lastFull = new Map<string, Temporal.Instant>();
+  /** Markets whose full verification takes several runs, with a finding in an earlier one. */
+  const foundOnTheWay = new Set<string>();
   return {
     name: AUDIT_VERIFY_JOB,
     every: VERIFY_JOB_EVERY,
@@ -67,9 +69,16 @@ export function auditVerifyJob(
       const report = await verifier.verify(context, mode);
       // Only a completed full run counts: one that ran out of budget is retried full on the
       // next tick (Mohammad, round 2 C1).
-      if (mode !== 'full' || !report.complete) return;
+      if (mode !== 'full') return;
       const { outsideCopy, epoch, pinnedHead: chainSeq, findings } = report;
-      if (outsideCopy === 'read' && chainSeq !== null && findings.length === 0) {
+      if (!report.complete) {
+        if (findings.length > 0) foundOnTheWay.add(marketId);
+        return;
+      }
+      if (outsideCopy === 'read' && findings.length === 0) {
+        // This run may have read only the rest of the copy. And a chain that is still empty gets
+        // its sign as soon as it has a head, not a day later.
+        if (foundOnTheWay.delete(marketId) || chainSeq === null) return;
         try {
           await anchors.verified({ marketId, epoch, chainSeq, at: clock.now() });
         } catch (error) {
@@ -83,6 +92,7 @@ export function auditVerifyJob(
           return;
         }
       }
+      foundOnTheWay.delete(marketId);
       lastFull.set(marketId, started);
     },
   };

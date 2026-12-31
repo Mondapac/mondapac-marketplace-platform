@@ -55,11 +55,15 @@ aws cloudformation deploy --stack-name audit-anchor-trial \
 When it fails: read the events of the stack in the console, delete the stack, correct the value, and run it again.
 
 **The two emails.** AWS sends each person a link to confirm. Do not click it: such a subscription can be ended by anybody who gets
-a forwarded alarm. Each person sends you the part after `Token=` in the link, and you run, for each:
+a forwarded alarm. Each person sends you the part after `Token=` in the link, and you run, for each (the topic is `AlarmTopic` in the outputs of
+the stack):
 
 ```bash
 aws sns confirm-subscription --topic-arn <topic> --token <token> --authenticate-on-unsubscribe true
+aws sns get-subscription-attributes --subscription-arn <the answer> --query Attributes.ConfirmationWasAuthenticated
 ```
+
+The second one must say `true`. If not, a mail scanner opened the link first: delete the subscription, and add it again.
 
 Then ring the alarm once by hand. Both people must get both emails:
 
@@ -94,10 +98,11 @@ AUDIT_ANCHOR_READ_ACCESS_KEY_ID=
 AUDIT_ANCHOR_READ_SECRET_ACCESS_KEY=
 ```
 
-In the commands below, `dc` stands for `docker compose --env-file .env.production -f docker-compose.prod.yml` (with the backup
-file too, where the backups are on). Start the worker again and look at it:
+Start the worker again and look at it. The first line makes the short command `dc`, also used below; name the backup file in it too,
+where the backups are on:
 
 ```bash
+dc() { docker compose --env-file .env.production -f docker-compose.prod.yml "$@"; }
 dc up -d --no-build worker
 dc ps worker
 dc logs --since 5m worker | grep -e audit.anchor -e AUDIT_ANCHOR
@@ -145,22 +150,31 @@ Close this shell at the end.
 - [ ] (real) The key pair of the server's own role or files is refused on this bucket.
 - [ ] (real) `dc exec worker node dist/audit-verify.js --market AU --full` ends with `0`. Its answer has
       `"outsideCopy":"read"`, `anchorsRead` above 0, and `newestAnchor` at or just below `pinnedHead`.
-- [ ] Measure: put 1 000 objects under `audit-anchors/AU/1/`, with the keys `9000000000000000001` and on, and run that command
-      again. It ends with `2`, because they are not the sealer's. In its output, `audit.anchor.read` has `versions` and
-      `ms`. More than 360 versions a second is enough to read 7 years of one Market (about 64 000) in one run of 3 minutes;
-      with less, a full check takes two or more hours, one part each hour. Note the number here.
 - [ ] (real) The email "OK" of the alarm came, to both people, within about 2 hours of the start of the worker.
 - [ ] Disable the rule of the monitor (EventBridge). The alarm comes within about 2 hours: a monitor that stopped is
       an alarm too. Enable it again. Note the time it took.
 - [ ] Stop the worker when it has run over one midnight UTC. The alarm comes about an hour after the heartbeat is 25 hours old,
       so at about 02:00 UTC the next day. Start it again: "OK" comes.
-- [ ] Hold the lock of the **sealer**, as a taken-over API could, from before one midnight UTC. In one session of `psql`, as the
-      superuser: `BEGIN; SELECT pg_advisory_xact_lock(-1898058480644453056);` and leave it open. The log of the worker has
+- [ ] Hold the lock of the **sealer**, as a taken-over API could, from before one midnight UTC. In one session of
+      `dc exec postgres psql -U postgres mondapac`: `BEGIN; SELECT pg_advisory_xact_lock(-1898058480644453056);` and leave it open. The log of the worker has
       `job.starved` after 15 minutes, and the alarm comes as above.
 - [ ] The same with the lock of the **verifier**, `-4695542868400013594`: `job.starved` after about 3 hours, and the alarm about
       an hour after the last `verified` object is 28 hours old.
 
-These numbers are the locks of the jobs `platform.audit-seal` and `platform.audit-verify` (`jobLockKey` in the code).
+- [ ] **Last of all**, measure on the trial. These objects are not the sealer's, so from then on every check has findings and the
+      alarm rings and stays on: the trial is over after it.
+
+      ```bash
+      for n in $(seq -w 1 1000); do s3api put-object --bucket <trial bucket> --key audit-anchors/AU/1/900000000000000$n \
+        --body /x.json --if-none-match '*' > /dev/null; done
+      ```
+
+      Then run `audit-verify --full` as above; it ends with `2`. In its output, `audit.anchor.read` has `versions` and `ms`. More
+      than 360 versions a second is enough to read 7 years of one Market (about 64 000) in one run of 3 minutes. With less, a full
+      check takes more runs, one each hour. Below 180, ask Kazem before the real start: the alarm allows for about 3 runs. Note
+      the number here.
+
+The two long numbers are the locks of the jobs `platform.audit-seal` and `platform.audit-verify` (`jobLockKey` in the code).
 
 ## 6. When the alarm comes
 
@@ -197,7 +211,8 @@ attack: stopping the copy is the first thing somebody does who wants to rewrite 
    The worker (`mondapac_worker_login`) holds the first for seconds, at most one minute, and the second for at most 10 minutes. Any other login that holds it,
    above all `mondapac_api`, or the worker for longer, is a break-in: save this answer, then follow
    [incident-response.md](../incident-response.md) as S1. Only then end the session with `pg_terminate_backend(<pid>)`.
-5. When it is solved, run `audit-verify --full` as in section 5. The gap stays a gap: changes made in it before the next copy
+5. When it is solved, run `audit-verify --full` as in section 5, then start the worker again: its first check is a full one and gives
+   the sign the alarm waits for. The gap stays a gap: changes made in it before the next copy
    have no proof from outside. Write the first and last time of it into the incident log.
 
 `audit.anchor.failed` of the sealer comes once when an outage starts and once a day while it lasts, not each minute. In between the log has
@@ -212,7 +227,9 @@ the position in the finding with the object: the copy is the one to believe if i
 Many findings at once, with `"missing":"TooManyRecentAnchors"` or `"ReadingContinues"` in `audit.anchor.read`: somebody floods
 the bucket with the write key. Replace the key (section 8). The real copies stay, and every check still compares them: first
 the last days, then a part of the rest, and the next full one goes on there. But the planted objects stay for 7 years, so the
-checks keep naming them. When they are in the way, move to a new bucket (section 8).
+checks keep naming them. So no `verified` is
+written, and the alarm stays on and hides every later fault. Read the log of the monitor each day, and move to a new bucket soon
+(section 8).
 
 ## 8. A leaked or old key
 
@@ -222,7 +239,7 @@ hashes, no content of the audit log. Both work only from the address of the serv
 
 One kind of planted object does lasting harm: a heartbeat for a day that is still to come. That name is then taken, so
 the real heartbeat of that day is refused (`audit.anchor.mismatch`) and the alarm rings on that day. After a write key was
-abused, list `audit-anchors/<market>/heartbeat/` with `A`. If there are dates after today, or the flood of section 7 is in the
+abused, list `heartbeat/` and `verified/` of the Market with `A`. If there are dates after today, or the flood of section 7 is in the
 way, make a **new bucket**: the same template with a new stack name and bucket name, new keys, the checks marked (real), then the six
 lines on the server. The worker puts a copy there at its start. Keep the old bucket: it is the only proof for the time
 before. Run `audit-verify --full` against it once more, with the old settings, just before the change. When the new

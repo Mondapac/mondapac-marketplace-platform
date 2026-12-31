@@ -319,6 +319,9 @@ Resources:
       OKActions: [!Ref Alarms]
 
 Outputs:
+  AlarmTopic:
+    Description: For the confirmation of the two emails
+    Value: !Ref Alarms
   WriteUserName:
     Description: Make its access key by hand (AUDIT_ANCHOR_WRITE_...)
     Value: !Ref WriteUser

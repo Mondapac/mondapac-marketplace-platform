@@ -92,7 +92,7 @@ describe('the audit jobs', () => {
       .fn()
       .mockImplementationOnce((_context: JobContext, mode: VerifyMode) => {
         modes.push(mode);
-        return Promise.resolve({ complete: false });
+        return Promise.resolve({ complete: false, findings: [] });
       })
       .mockImplementation((_context: JobContext, mode: VerifyMode) => {
         modes.push(mode);
@@ -148,6 +148,37 @@ describe('the audit jobs', () => {
       const { anchor, job } = setUp(report);
       await job.run(jobContextOf('AU'));
       expect(anchor.verifiedChains).toEqual([]);
+    });
+
+    it('remembers a finding of an earlier part when the copy is read in several runs', async () => {
+      const { clock, anchor, verify, job } = setUp({});
+      verify.mockResolvedValueOnce({
+        ...clean,
+        complete: false,
+        outsideCopy: 'incomplete',
+        findings: [{}],
+      });
+      const signs: number[] = [];
+      for (let run = 0; run < 3; run += 1) {
+        await job.run(jobContextOf('AU'));
+        signs.push(anchor.verifiedChains.length);
+        clock.advance(Temporal.Duration.from({ hours: 1 }));
+      }
+      expect(signs).toEqual([0, 0, 1]);
+      expect(verify.mock.calls.map(([, mode]: unknown[]) => mode)).toEqual([
+        'full',
+        'full',
+        'full',
+      ]);
+    });
+
+    it('verifies an empty chain fully again an hour later, so its first sign is not a day late', async () => {
+      const { clock, anchor, verify, job } = setUp({});
+      verify.mockResolvedValueOnce({ ...clean, pinnedHead: null });
+      await job.run(jobContextOf('AU'));
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      await job.run(jobContextOf('AU'));
+      expect(anchor.verifiedChains).toHaveLength(1);
     });
 
     it('alerts and verifies fully again when that cannot be sent', async () => {
