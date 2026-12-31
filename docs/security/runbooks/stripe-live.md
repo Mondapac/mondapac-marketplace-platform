@@ -59,7 +59,8 @@ Make a restricted key in live mode (`rk_live_`), not a full secret key. What the
 A payout run on a live server decides nothing for every seller, logs `commission-payouts.prerequisites-unavailable` and tries again. The money
 stays in our Stripe balance. Before `LIVE_SELLER_PAYOUTS_OPEN` may change (own pull request, Hassan's review):
 
-- FE-20261231-payout-account-changed-mail (HP-2) and the seller's "this wasn't me" report;
+- done on 31 December 2026: the mail about a changed payout account (HP-2) and the seller's "this wasn't me" report. Try both once on the
+  live endpoint, with a bank change and a closed test account;
 - a working ABN register and the monthly check, and Mondapac's own tax status ("Before live payouts in Australia" in
   `docs/modules/commission-payouts/notes.md`);
 - the register items whose trigger is "before live payouts", among them FE-20261227-recheck-account-change-before-netting,

@@ -314,8 +314,8 @@ As 3.3. Dispute amounts and `fundsWithdrawn` are read through `disputeOf(system,
 
 > **Replaced on 2026-12-31 by ADR-0086 where the two differ.** The penetration test is passed (the owner's word) and a server can run in
 > live mode (`STRIPE_MODE=live`) for buyers' payments and refunds. As built: no `LIVE_MODE_ALLOWED` and no `livemode` CHECK (HY1) ever
-> existed; the mode is a value of the server, and every adapter and event is held to it. HP-2 is **not built**, so real payouts to
-> sellers stay closed in code (`LIVE_SELLER_PAYOUTS_OPEN`). HP-10 is a step of `docs/security/runbooks/stripe-live.md`.
+> existed; the mode is a value of the server, and every adapter and event is held to it. HP-2 **is built** (4.16); real payouts to
+> sellers stay closed in code (`LIVE_SELLER_PAYOUTS_OPEN`) until their own change with the security review. HP-10 is a step of `docs/security/runbooks/stripe-live.md`.
 
 - `PaymentsPolicy.mode` accepts only `test` in Phase 5. Live mode is refused at boot by a code constant (`LIVE_MODE_ALLOWED = false` in `payments/infrastructure/provider/`), whose change is its own PR with Hassan's sign-off, after the independent pen test passes and Bagher's release gate.
 - Every webhook's `livemode` must equal the Market's mode; a mismatch is refused with 400 and alerts (5.2). A key whose prefix is not the test prefix is refused at boot (Stripe secret keys start `sk_test_` in test mode; adapter check). **HP-10/HP-11:** the boot check accepts `rk_test_` or `sk_test_` for the secret key and `pk_test_` for the publishable key.
@@ -351,6 +351,28 @@ The admin page Stripe events lists the stored events of one Market and puts a `f
 
 ### 4.15 An event that never comes (2026-12-31)
 `payments.reconcile-card-payments` (worker, every minute, rule `system`) asks ordering for the orders with a PaymentIntent of which no payment event came ten minutes after checkout (`claimUnconfirmedPayments`: each order for one caller, at most 20, then every 5 minutes, and after eleven tries less and less often, up to 6 hours). It reads the PaymentIntent and settles the order with the same code as the event would (`confirmHeld`, `cancelEmpty`): held or taken confirms, `requires_payment_method` or `canceled` cancels, `requires_action` and `processing` change nothing. The PaymentIntent must be of the server's Stripe mode, of this Market and of this very order. The safety sweep (ADR-0055) still ends an order whose buyer left the bank's page. When an order is still open at the sixteenth try, ordering tells the admins once (`ordering.order-payment-stuck.v1`).
+
+### 4.16 A changed payout account and "this wasn't me", as built (HP-2, 2026-12-31)
+
+Where 4.6, 6 and 7 differ, this is what the code does.
+
+- **Every stored change after the first bank account** (`added`, `updated`, `removed`, and the new kind `closed`) publishes
+  `payments.payout-account-changed.v1` (`changeId`, `sellerId`) in the unit that stores it. Notifications mails every active owner at the
+  address of identity (`notifications.seller-payout-account-changed`): no bank data, not what changed, one link to the seller panel, no
+  preference, wording fixed.
+- **A closed account** is heard through the Connect event `account.application.deauthorized`. Stripe is asked again first; an account
+  that it still shows as fit is not closed on the word of an event. The account becomes `rejected`, with a change of kind `closed`.
+- **Report** (`payments.report-payout-account-change`, the owner, and `...-for-seller`, an admin): one per change and **channel**. Support's report stands
+  beside the owner's, also after that one was withdrawn or settled, so whoever holds the panel cannot use it up (Hassan, 2026-12-31;
+  before, one per change). The one that speaks for the change: open before settled, support before the panel.
+- While a report is open, `instructTransfer` refuses with `account-under-review`, and commission-payouts places a system hold
+  `admin-review` on the seller, once per report. The report extends the payout pause at Stripe to 14 days after the change, never beyond and never shorter.
+- **Withdraw** (owner, two-step code) changes nothing about the money. **Settle** (admin, two-step code): `owner-confirmed` needs the withdrawal of a
+  panel report and ends the pause at the ordinary waiting time, except on a rejected account; `account-closed` needs a rejected
+  account and settles every open report of the change. The hold is released by hand.
+- Admins get the bell and the alert `admin.payout-account-reported` when a change is reported, taken back, or its pause ends with the report open.
+- Permission and step-up key of the admin steps: `payments.payout-account-report.manage` (not `payments.connected-account.close`).
+- Not built: closing an account from the admin panel and its replacement (`replaced`), FE-20261231-payout-account-close-and-replace.
 
 ## 5. Webhooks
 
@@ -846,5 +868,5 @@ Transfer execution to sellers, Stripe test mode only. What exists in code:
 - **Webhook.** The platform endpoint also takes `transfer.created` and `transfer.reversed` (subscribe it to both). The payload only routes: the worker re-reads the transfer, requires test mode and a row of this Market matching key, destination, amount and currency; a transfer that matches no row is `rejected` with the s2 alert `payments.transfer.alert` (`transfer-unmatched`) and never creates a row.
 - **Alerts** are the security event `payments.transfer.alert` (s2) with a closed `kind`: `amount-out-of-range`, `insufficient-platform-balance`, `daily-total-over-threshold` (executed total of the Market's day in `defaultTimeZone` above `payments.dailyTransferAlertThreshold`), `fence-breached`, `partial-match`, `hmac-key-missing`, `transfer-unmatched`.
 - **Market config** (required, all Markets): `payments.maxTransferAmount`, `payments.dailyTransferAlertThreshold` (both in the Market currency) and `payments.transferSendLeaseSeconds` (30 to 900).
-- **Not built**: `transfer_reversals` as a table (the reversed amount is a column), the "this wasn't me" report table (`account-under-review` is reserved in the refusal codes), commission-payouts' consumer of these calls, live mode.
+- **Not built**: `transfer_reversals` as a table (the reversed amount is a column), commission-payouts' consumer of these calls, live mode.
 - **Payout settings event (2026-10-28, Hassan's F-3 re-check item (b)).** The Connect endpoint also takes `balance_settings.updated` (subscribe it). The payload only names the account: the worker re-reads the account like `account.updated`, so a payout schedule changed outside payments while a pause holds is marked for a new pause at once (the next `sync-payout-schedules` run writes it under a `:r<n>` key). The daily reconciliation stays the backstop.

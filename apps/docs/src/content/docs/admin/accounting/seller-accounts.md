@@ -1,7 +1,7 @@
 ---
 title: Check a seller's Stripe account
 description: See which sellers can receive money, read an account at Stripe again, and remind a seller who has not finished.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 covers:
   - admin:/payout-accounts
   - admin:/payout-accounts/[sellerId]
@@ -9,6 +9,8 @@ sources:
   - apps/admin/messages/en.json#payments
   - apps/admin/src/payments/accounts-list.tsx
   - apps/admin/src/payments/account-detail.tsx
+  - apps/admin/src/payments/change-report.tsx
+  - apps/api/src/modules/payments/application/account-report-flow.ts
   - apps/api/src/modules/payments/domain/account-follow-up.ts
   - apps/api/src/modules/payments/application/account-follow-up-flow.ts
 ---
@@ -16,7 +18,7 @@ sources:
 We pay every seller through an account of their own at Stripe. The seller opens it in the seller panel, under **Payout account**. This page shows which accounts are ready and which still need something.
 
 - <i class="i-wallet"></i> **Where:** in the menu of the admin panel, under **Accounting**, select **Seller accounts**.
-- <i class="i-users"></i> **Who can use it:** admins whose role has `payments.connected-account.view`. **Check now** and **Remind seller** also need `payments.connected-account.follow-up`.
+- <i class="i-users"></i> **Who can use it:** admins whose role has `payments.connected-account.view`. **Check now** and **Remind seller** also need `payments.connected-account.follow-up`. The steps of a "This wasn't me" need `payments.payout-account-report.manage` and a two-step code.
 
 Bank details stay at Stripe. Mondapac never sees them, so they are not on this page.
 
@@ -28,7 +30,7 @@ Bank details stay at Stripe. Mondapac never sees them, so they are not on this p
 | **Pending** | The account exists, but is not finished or Stripe is still checking it |
 | **Enabled** | The account works |
 | **Restricted** | Stripe needs something before it pays again |
-| **Rejected** | Stripe refused the account |
+| **Rejected** | Stripe refused the account, or it was closed |
 
 **Details due** is how many things Stripe still wants from the seller. **Payouts paused** and **Waiting until** show the waiting time after a change of bank account.
 
@@ -44,6 +46,29 @@ If somebody checked the same account a moment ago, you see that result. A check 
 ## Remind a seller
 
 **Remind seller** is there when the seller still has something to do. It sends one email to the store owner, at most once a day. The email says that the payout account is not finished and has a button to the seller panel.
+
+## When a seller says "This wasn't me"
+
+The store owner gets an email about every change of the payout account, and when the account is closed. In the seller panel the owner can answer **This wasn't me**. You then get a notice, and the page of the account shows **Reported: "This wasn't me"**.
+
+From that moment Mondapac sends the seller no money. If the change is less than 14 days old, payouts at Stripe also stop until 14 days after the change. The payouts of the seller get a hold of the kind **Admin review**.
+
+**Report it for the seller.** Use this when the owner calls you and cannot use the seller panel, or when somebody else may be using it. Make sure that you speak with the owner. Next to the change, select **Report for the seller** and enter your code. The seller panel cannot take this report back. You can do this also when the seller panel already reported the change.
+
+**Settle a report.** There are two ways, each with a two-step code:
+
+| Step | When you can use it |
+| --- | --- |
+| **Settle: the change was the owner's** | The owner took the report back in the seller panel with **It was me**. Contact the owner in another way first, for example by phone |
+| **Settle: the account is closed** | The payout account is closed at Stripe |
+
+A report that you made for the seller ends only with a closed account.
+
+To settle does not release the hold. When you are sure, release it in [Payouts](/admin/accounting/payouts/).
+
+:::caution[After 14 days]
+The stop at Stripe ends 14 days after the change, also when the report is still open. You get a notice. Money that is already in the Stripe account can then go to the bank. Mondapac still sends nothing.
+:::
 
 ## Go to the seller's other pages
 
@@ -61,4 +86,6 @@ Lina writes that she gave Stripe her last document. Sara searches "Lina", opens 
 | "… its bank account could not be compared with the last one." | Stripe shows no bank account, or the comparison did not work | Look at the account in Stripe. If it has a bank account, tell the developers |
 | "This seller was already reminded today." | An admin sent the reminder of today | Try again tomorrow, or write to the seller yourself |
 | "Too many tries. Wait a while and try again." | There is a limit on checks and reminders in an hour | Wait an hour |
+| "The store owner has not taken the report back in the seller panel, so it cannot be settled this way." | Only the owner can say that the change was theirs | Ask the owner to select **It was me** in the seller panel |
+| "The payout account is not closed at Stripe. Use Check now, then try again." | Our copy may be old, or the account is still open | Close the account in Stripe, select **Check now** and try again |
 | "Stripe rejected this account. A reminder cannot fix that." | Stripe will not work with this account | Talk to the seller and to Stripe |

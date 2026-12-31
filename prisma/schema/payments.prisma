@@ -136,7 +136,7 @@ model PaymentsPayoutAccountChange {
 }
 
 /// "This wasn't me": a change of the payout account that its owner, or support for the owner, says was
-/// not theirs (condition HP-2). One per change, never deleted; each step is written once (trigger).
+/// not theirs (condition HP-2). One per change and channel, never deleted; each step is written once (trigger).
 model PaymentsPayoutAccountChangeReport {
   marketId                  String    @map("market_id") @db.VarChar(8)
   id                        String    @db.Uuid

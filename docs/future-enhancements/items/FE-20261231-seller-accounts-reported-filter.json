@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-seller-accounts-reported-filter",
+  "area": "seller",
+  "title": "Filter for reported accounts in Seller accounts",
+  "desc": "The list does not show which accounts have an open \"this wasn't me\"; an admin finds them through the notice only.",
+  "src": "docs/design/domain/payments.md 4.16",
+  "date": "2026-12-31",
+  "trig": "More than a few reports a month",
+  "prio": "پایین",
+  "status": "موکول"
+}

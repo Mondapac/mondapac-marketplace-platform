@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-payout-account-close-and-replace",
+  "area": "seller",
+  "title": "Close a payout account from the admin panel and connect a new one",
+  "desc": "Today an admin closes the account in Stripe. A seller whose account is closed cannot connect a new one, so a report of support ends the seller's payouts for good until a developer helps. Needs close-connected-account and the change kind replaced (design 3.4, HP-3).",
+  "src": "docs/design/domain/payments.md 4.16",
+  "date": "2026-12-31",
+  "trig": "Before live payouts open",
+  "prio": "بالا",
+  "status": "موکول"
+}
