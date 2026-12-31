@@ -57,7 +57,11 @@ export async function takeApprovalBack(
     context,
     SellerCultureApprovalTakenBackAudit.entry(approved.sellerId, {
       before: { status: 'approved' },
-      after: { cultureId: approved.cultureId, status: 'requested' },
+      after: {
+        cultureId: approved.cultureId,
+        status: 'requested',
+        boundSubjectId: approved.sellerId,
+      },
     }),
   );
   return true;

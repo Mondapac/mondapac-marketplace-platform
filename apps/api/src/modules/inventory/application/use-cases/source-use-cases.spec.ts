@@ -216,7 +216,7 @@ describe.each(['AU', 'ZZ'] as const)('inventory source use cases in market %s', 
     expect(t.units).toEqual([{}]);
   });
 
-  it('audits a new and an edited source: ids and changed parts, never the name or address', async () => {
+  it('audits a new, an edited and a moved source: ids and changed parts, never the name or address', async () => {
     const t = setUp();
     const s = seller(t);
     const added = view(
@@ -232,9 +232,23 @@ describe.each(['AU', 'ZZ'] as const)('inventory source use cases in market %s', 
     const saved = view(await t.edit.execute(s.context, { expectedVersion: 2, ...edited }));
     // The same values again change nothing, so they leave no row.
     view(await t.edit.execute(s.context, { expectedVersion: saved.version, ...edited }));
+    const order = [sourceId, added.sources[0]!.id];
+    const moved = view(
+      await t.reorder.execute(s.context, {
+        expectedVersion: saved.version,
+        orderedSourceIds: order,
+      }),
+    );
+    // The same order again changes nothing.
+    view(
+      await t.reorder.execute(s.context, {
+        expectedVersion: moved.version,
+        orderedSourceIds: order,
+      }),
+    );
     // A stale write is refused, so it leaves none either.
     t.inventories.staleOnSave = true;
-    await t.create.execute(s.context, { expectedVersion: saved.version, ...body('Late') });
+    await t.create.execute(s.context, { expectedVersion: moved.version, ...body('Late') });
 
     expect(t.audits).toEqual([
       expect.objectContaining({
@@ -247,6 +261,10 @@ describe.each(['AU', 'ZZ'] as const)('inventory source use cases in market %s', 
         action: 'inventory.source.edited',
         targetId: sourceId,
         after: { sellerId: s.sellerId, changedParts: ['name', 'address', 'time-zone'] },
+      }),
+      expect.objectContaining({
+        action: 'inventory.sources.reordered',
+        after: { firstSourceId: sourceId, locations: 2 },
       }),
     ]);
     expect(JSON.stringify(t.audits)).not.toMatch(/Garage|Annex|Test St|Brisbane/);

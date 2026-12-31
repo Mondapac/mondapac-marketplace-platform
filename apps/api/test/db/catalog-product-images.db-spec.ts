@@ -302,6 +302,12 @@ describe.each(TEST_MARKETS)(
       remove = new OwnProductImageDelete(gate, { ...common, drafting: draftingAnswers() });
       events = [];
       takeDown = new ProductImageTakeDown(gate, {
+        audit: {
+          record: (_c, entry) => {
+            adminAudit.push(entry);
+            return Promise.resolve();
+          },
+        },
         unitOfWork: persistence.unitOfWork,
         images,
         objectStore: store,

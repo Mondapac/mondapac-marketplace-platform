@@ -299,6 +299,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
     });
     remove = new OwnProductImageDelete(gate, { ...common, drafting: draftingAnswers() });
     takeDown = new ProductImageTakeDown(gate, {
+      audit: { record: () => Promise.resolve() },
       unitOfWork: persistence.unitOfWork,
       images,
       objectStore: store,

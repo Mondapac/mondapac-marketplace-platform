@@ -1,3 +1,4 @@
+import { auditedPopulation } from '../../src/modules/identity/domain/audit';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -442,6 +443,30 @@ describe.each(TEST_MARKETS)(
           [code, accountId, correlationId],
         );
         expect(records.rows).toEqual([{ outcome: 'password-reset', session_id: null }]);
+        // The audit log names a panel account's reset, through the real writer: no actor, and the
+        // account as the bound subject (W4a). A buyer's stays in the sign-in records.
+        const audited = await sql.query(
+          `SELECT actor_type, actor_id, target_id, after FROM platform.audit_log
+            WHERE market_id = $1 AND action = 'identity.account.password-changed'
+              AND correlation_id = $2`,
+          [code, correlationId],
+        );
+        expect(audited.rows).toEqual(
+          auditedPopulation(population) === null
+            ? []
+            : [
+                {
+                  actor_type: 'ANONYMOUS',
+                  actor_id: null,
+                  target_id: accountId,
+                  after: expect.objectContaining({
+                    population,
+                    cause: 'reset',
+                    boundSubjectId: accountId,
+                  }) as unknown,
+                },
+              ],
+        );
         expect(logs[0]!.mock.calls).toContainEqual([
           expect.objectContaining({
             msg: `identity.${population}-reset-password`,

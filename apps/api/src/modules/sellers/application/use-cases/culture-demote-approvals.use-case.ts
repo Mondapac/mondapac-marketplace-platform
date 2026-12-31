@@ -1,6 +1,7 @@
+import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
-import type { AuditWriter } from '../../../../platform/audit/audit-writer';
+import { AuditWriteRefusedError, type AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -31,6 +32,8 @@ export interface CultureDemoteApprovalsDependencies {
   readonly audit: AuditWriter;
   readonly clock: Clock;
 }
+
+const logger = new Logger('CultureDemoteApprovals');
 
 export const DEMOTE_BATCH = 200;
 export const DEMOTE_MAX_BATCHES = 10;
@@ -112,7 +115,17 @@ export async function demoteApprovals(
     );
     if (!left.ok) return err({ code: 'sellers.unavailable' });
     return ok({ demoted, remaining: left.value.length > 0 });
-  } catch {
+  } catch (error) {
+    // The approvals stay as they were and the caller tries again: the cause must be visible.
+    logger.error({
+      msg: 'sellers.culture-demote-approvals.failed',
+      error: error instanceof Error ? error.name : 'unknown',
+      ...(error instanceof AuditWriteRefusedError ? { reason: error.reason } : {}),
+      cultureId: id.value,
+      demoted,
+      marketId: market.marketId,
+      correlationId: context.correlationId,
+    });
     return err({ code: 'sellers.unavailable' });
   }
 }

@@ -30,6 +30,7 @@ import type { SellerCertificateDirectory } from '../ports/seller-certificate-dir
 import type { SellerCultureRepository } from '../ports/seller-culture.repository';
 import type { SellerFileRepository } from '../ports/seller-file.repository';
 import { CultureApprovedMembers } from './culture-approved-members.use-case';
+import { SELLERS_AUDIT_ACTIONS } from '../../domain/audit';
 import { CultureDemoteApprovals, DEMOTE_BATCH } from './culture-demote-approvals.use-case';
 import { CultureDemoteApprovalsSystem } from './culture-demote-approvals-system.use-case';
 import { RecheckCultureCertificates } from './recheck-culture-certificates.use-case';
@@ -166,7 +167,14 @@ function setUp(code: string) {
   const audits: AuditEntry[] = [];
   const events: PendingEvent[] = [];
   const audit: AuditWriter = {
-    record: (_c, entry) => {
+    record: (context, entry) => {
+      // As the real writer (W4a): the action takes the actor, and a row without one names a subject.
+      const { kind } = context.actor;
+      const definition = SELLERS_AUDIT_ACTIONS.find(({ action }) => action === entry.action);
+      if (definition?.actors.includes(kind) !== true) throw new Error('actor-not-allowed');
+      if (kind === 'anonymous' && entry.after?.['boundSubjectId'] === undefined) {
+        throw new Error('bound-subject-missing');
+      }
       audits.push(entry);
       return Promise.resolve();
     },
@@ -385,7 +393,7 @@ const takenBack = (sellerId: Id<'Seller'>, cultureId: Id<'Culture'>) => ({
   action: 'sellers.seller-culture.approval-taken-back',
   targetId: sellerId,
   before: { status: 'approved' },
-  after: { cultureId, status: 'requested' },
+  after: { cultureId, status: 'requested', boundSubjectId: sellerId },
 });
 
 beforeAll(() => {
@@ -964,6 +972,9 @@ describe.each([
       expect(await t.demoteApprovals.execute(t.anonymous, { cultureId: plain.id })).toEqual(
         ok({ demoted: 0, remaining: false }),
       );
+      expect(
+        t.audits.filter((row) => row.action === takenBack(sellerId, plain.id).action),
+      ).toHaveLength(1);
       expect(await t.demoteApprovals.execute(t.anonymous, { cultureId: 'nope' })).toMatchObject({
         ok: false,
       });
@@ -1052,8 +1063,10 @@ describe.each([
       ]);
       expect(t.audits.at(-1)).toMatchObject(takenBack(sellerId, certified.id));
       // A repeated delivery converges.
+      const rowsBefore = t.audits.length;
       expect(await t.recheck.execute(t.system, { sellerId })).toEqual(ok({ demoted: 0 }));
       expect(t.events.length).toBe(before + 1);
+      expect(t.audits).toHaveLength(rowsBefore);
     });
 
     it('re-check: a certificate of another type is no certificate of the culture type', async () => {

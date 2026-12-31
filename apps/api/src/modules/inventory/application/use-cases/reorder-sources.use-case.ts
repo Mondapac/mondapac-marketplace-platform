@@ -2,8 +2,10 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { INVENTORY_SOURCE_EDIT } from '../../contracts/permissions';
+import { SourcesReorderedAudit } from '../../domain/audit';
 import type { SellerInventory } from '../../domain/seller-inventory';
 import type { InventoryPolicyProvider } from '../ports/inventory-policy-provider';
 import type { SellerInventoryRepository } from '../ports/seller-inventory.repository';
@@ -39,6 +41,7 @@ export interface ReorderSourcesDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly inventories: SellerInventoryRepository;
   readonly policies: InventoryPolicyProvider;
+  readonly audit: AuditWriter;
 }
 
 /**
@@ -103,6 +106,12 @@ export class ReorderSources extends UseCase<
           return ok(sourcesViewOf(inventory, max));
         }
         if ((await this.deps.inventories.save(market, changed)) === 'stale') return err(STALE);
+        await this.deps.audit.record(
+          context,
+          SourcesReorderedAudit.entry(changed.state.id, {
+            after: { firstSourceId: checked.ordered[0]!, locations: checked.ordered.length },
+          }),
+        );
         return ok(sourcesViewOf(changed, max));
       },
     );

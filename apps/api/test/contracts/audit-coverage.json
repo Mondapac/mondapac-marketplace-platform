@@ -1,13 +1,17 @@
 [
   {
-    "reason": "A counter or a cache is the only thing it writes: a daily allowance, a rate limit, a count of views or a translation read. Nothing a person decided changes.",
+    "reason": "A counter or a cache is the only thing it writes: a daily allowance, a rate limit, a count of views or of searches without a result, or a translation read. Nothing a person decided changes.",
     "useCases": [
+      "assistant.read-guest-list-photo",
+      "assistant.read-list-photo",
       "assistant.read-seller-price-file",
       "catalog.admin-description-draft",
       "catalog.attribute-import-check",
+      "catalog.claim-terms-impact-count",
       "catalog.own-description-draft",
       "catalog.own-food-barcode-lookup",
       "catalog.own-food-label-read",
+      "catalog.own-offer-submit-preview",
       "commission-payouts.view-owed-to-sellers",
       "customers.count-personal-data-reveal",
       "languages.read-catalogue-version",
@@ -20,29 +24,33 @@
       "notifications.send-campaign-mail-sample",
       "pricing.preview-regular-prices",
       "pricing.view-typical-prices",
+      "search.search-products",
       "sellers.my-file-check-slug",
       "sellers.my-file-validate-identifier",
       "sellers.store-closing-preview"
     ]
   },
   {
-    "reason": "It only reads. The unit is read-write for a consistent read of several tables, or because the shared read flow records for another caller that has its own audit row.",
+    "reason": "It only reads. The unit is read-write for a consistent read of several tables, to refresh the stored copy of a setting, or because the shared read flow records for another caller that has its own audit row.",
     "useCases": [
       "reporting.list-deliveries",
       "reporting.view-marketplace-own-tax",
       "reporting.view-tax-report",
       "sellers.seller-list-export",
-      "sellers.seller-list-query"
+      "sellers.seller-list-query",
+      "settings.view-connections",
+      "settings.view-mail-sending"
     ]
   },
   {
-    "reason": "Another module writes the audit row of the same act: identity for a customer's sign-in and name, and the page that shows the address.",
+    "reason": "Another module writes the audit row of the same act: identity for a customer's sign-in and name, the page that shows the address, and ordering for a courier that an admin books again.",
     "useCases": [
       "customers.admin-customer-password-reset",
       "customers.admin-customer-rename",
       "customers.admin-customer-sign-in-reveal",
       "customers.admin-customer-sign-out",
-      "customers.note-address-shown"
+      "customers.note-address-shown",
+      "shipping.rebook-carrier-delivery"
     ]
   },
   {
@@ -72,13 +80,17 @@
     ]
   },
   {
-    "reason": "A step of a product that is not published yet: working copies, pictures, food facts and import rows. The product record keeps who saved it and when; the submission and the review have their own rows.",
+    "reason": "A step of a product that is not published yet: the draft, its pictures, food facts and import rows. The draft keeps who saved it last and when; the submission and the decision of the reviewer have their own rows.",
     "later": "FE-20261231-audit-rows-of-daily-steps",
     "useCases": [
       "catalog.own-food-facts-confirm",
+      "catalog.own-import-add-photo",
+      "catalog.own-import-check",
       "catalog.own-import-discard",
       "catalog.own-import-resume",
       "catalog.own-import-row-save",
+      "catalog.own-product-create",
+      "catalog.own-product-delete",
       "catalog.own-product-image-delete",
       "catalog.own-product-image-remove-background",
       "catalog.own-product-image-studio-choice",
@@ -86,10 +98,12 @@
       "catalog.own-product-save-draft",
       "catalog.own-product-set-own-brand",
       "catalog.platform-food-facts-confirm",
+      "catalog.platform-import-add-photo",
+      "catalog.platform-import-check",
       "catalog.platform-import-discard",
       "catalog.platform-import-resume",
       "catalog.platform-import-row-save",
-      "catalog.platform-product-discard",
+      "catalog.platform-product-create",
       "catalog.platform-product-image-upload",
       "catalog.platform-product-save-draft"
     ]
@@ -97,14 +111,19 @@
   {
     "reason": "The business activity keeps its own list of revisions with the admin and the time of each step.",
     "later": "FE-20261231-audit-rows-of-daily-steps",
-    "useCases": ["catalog.business-activity-activate", "catalog.business-activity-delete"]
+    "useCases": [
+      "catalog.business-activity-activate",
+      "catalog.business-activity-create",
+      "catalog.business-activity-deactivate",
+      "catalog.business-activity-delete",
+      "catalog.business-activity-edit"
+    ]
   },
   {
     "reason": "The seller's side of a certificate. The certificate record keeps its state and its time; every decision of the platform on it is audited.",
     "later": "FE-20261231-audit-rows-of-daily-steps",
     "useCases": [
       "certification.own-certificate-create",
-      "certification.own-certificate-delete-draft",
       "certification.own-certificate-remove-document",
       "certification.own-certificate-save-draft",
       "certification.own-certificate-submit",
@@ -117,15 +136,11 @@
     "reason": "A daily step of a seller's team on an order, a stock level or a review. The order's history, the stock ledger or the reply itself is the record.",
     "later": "FE-20261231-audit-rows-of-daily-steps",
     "useCases": [
-      "inventory.reorder-sources",
       "inventory.set-stock-level",
       "ordering.seller-accept-order",
       "ordering.seller-confirm-pickup",
       "ordering.seller-deliver-order",
       "ordering.seller-mark-order-ready",
-      "reviews.create-reply-template",
-      "reviews.delete-reply-template",
-      "reviews.edit-reply-template",
       "reviews.edit-review-reply",
       "reviews.reply-to-review",
       "reviews.report-review"
@@ -141,14 +156,11 @@
     "useCases": [
       "legal.accept-seller-documents",
       "legal.accept-seller-terms",
-      "legal.set-email-preferences",
-      "legal.set-push-consent",
-      "legal.withdraw-marketing-email-by-link",
       "sellers.accept-own-terms"
     ]
   },
   {
-    "reason": "The connected account at Stripe is made or opened, and no payout detail changes here: the change of a payout account has its own audited use case.",
+    "reason": "The connected account at Stripe is made with the email of the owner, or its page is opened. The payment account keeps when it was made; the person enters the payout details at Stripe, and a change of them has its own audited use case.",
     "useCases": ["payments.connect-payout-account", "payments.open-payout-account-link"]
   },
   {
@@ -156,8 +168,7 @@
     "useCases": [
       "promotions.compare-referral-again",
       "sellers.refresh-own-seller-health",
-      "sellers.request-seller-health-recalculation",
-      "settings.test-connection"
+      "sellers.request-seller-health-recalculation"
     ]
   },
   {
@@ -176,42 +187,23 @@
     ]
   },
   {
-    "reason": "One step of signing in, signing out or signing up. The sign-in records hold every attempt with its time and address, and the step that gives access, an account or a new factor has its own row.",
+    "reason": "A step of signing in or of making the person's own account. By design (platform-audit.md 5) neither writes an audit row: a sign-in is in the sign-in records and the session, and a new account keeps its time and announces itself with an event.",
     "useCases": [
       "identity.complete-email-sign-up",
       "identity.complete-seller-sign-in",
       "identity.confirm-one-tap-sign-up",
-      "identity.confirm-seller-second-factor",
-      "identity.dismiss-one-tap",
-      "identity.find-agent-join-invitation",
-      "identity.link-sign-in-provider",
       "identity.open-seller-sign-up",
       "identity.register-customer",
       "identity.register-seller",
-      "identity.request-customer-verification",
-      "identity.request-password-reset",
-      "identity.request-seller-sign-up",
-      "identity.request-seller-verification",
-      "identity.resend-seller-sign-up-code",
       "identity.sign-in-with-one-tap",
       "identity.sign-in-with-provider",
-      "identity.sign-out",
-      "identity.sign-out-agent",
-      "identity.start-admin-invitation-acceptance",
-      "identity.start-agent-invitation-acceptance",
-      "identity.start-credit-confirmation",
-      "identity.start-email-sign-in",
-      "identity.start-second-factor-enrolment",
-      "identity.start-second-factor-replacement",
-      "identity.start-seller-second-factor-enrolment",
       "identity.verify-credit-confirmation",
       "identity.verify-email-sign-in-code",
-      "identity.verify-seller-sign-up-code",
-      "identity.verify-seller-step-up"
+      "identity.verify-seller-sign-up-code"
     ]
   },
   {
-    "reason": "A buyer's or a visitor's own act in the store, and never an act of staff or of a seller. The cart, order, review, credit or address itself is the record.",
+    "reason": "A buyer's or a visitor's own act in the store, and never an act of staff or of a seller. The cart, order, review, report, credit, address or connected sign-in method itself is the record.",
     "useCases": [
       "assistant.send-guest-message",
       "assistant.submit-guest-feedback",
@@ -225,6 +217,7 @@
       "cart.save-for-later",
       "cart.set-guest-line-quantity",
       "cart.set-line-quantity",
+      "catalog.report-diet-mistake",
       "commission-payouts.hold-commission-rewards",
       "customers.create-address",
       "customers.delete-address",
@@ -243,6 +236,7 @@
       "engagement.unfollow-store",
       "identity.change-customer-language",
       "identity.change-storefront-appearance",
+      "identity.link-sign-in-provider",
       "inventory.release-own-reservation",
       "inventory.reserve",
       "loyalty.redeem-points",
@@ -299,9 +293,84 @@
   {
     "reason": "A visitor who has no account yet joins or leaves a waiting list, or stops the reminders about an unfinished application.",
     "useCases": [
+      "sellers.confirm-area-waiting",
       "sellers.leave-area-waiting",
       "sellers.request-area-waiting",
       "sellers.stop-application-reminders"
+    ]
+  },
+  {
+    "reason": "A change of the seller's own Offer that puts no claim on it: the Offer is made, put on a shelf, or loses a tag. The history of the Offer keeps each change with the account and the time; the submission and every decision on it have their own rows.",
+    "later": "FE-20261231-audit-rows-of-daily-steps",
+    "useCases": [
+      "catalog.own-offer-create-on-platform-product",
+      "catalog.own-offer-remove-suspended-tag",
+      "catalog.own-offer-remove-tag",
+      "catalog.own-offer-set-shelf"
+    ]
+  },
+  {
+    "reason": "Which units of their own Offer a seller sells. The time is kept, not the person; no price, claim or stock number changes here.",
+    "later": "FE-20261231-audit-rows-of-daily-steps",
+    "useCases": ["catalog.own-offer-set-sell-units"]
+  },
+  {
+    "reason": "The curated list of topics for products: a name and a text, no money, access or personal data. The topic keeps who made it and when it last changed, not who edited it.",
+    "later": "FE-20261231-audit-rows-of-daily-steps",
+    "useCases": ["catalog.topic-create", "catalog.topic-edit"]
+  },
+  {
+    "reason": "Removes a certificate that was never submitted, with its files. Nobody relied on it and no decision was made on it, so nothing of it is kept, not even who removed it.",
+    "later": "FE-20261231-audit-rows-of-daily-steps",
+    "useCases": ["certification.own-certificate-delete-draft"]
+  },
+  {
+    "reason": "A seller's own ready text for replies. Nobody sees it before a reply is sent, and the reply is the record. A deleted text leaves no trace.",
+    "later": "FE-20261231-audit-rows-of-daily-steps",
+    "useCases": [
+      "reviews.create-reply-template",
+      "reviews.delete-reply-template",
+      "reviews.edit-reply-template"
+    ]
+  },
+  {
+    "reason": "A person's own choice about emails and notices. Each choice is kept in an append-only record with the account or address, the choice, its source and the time.",
+    "useCases": [
+      "legal.set-email-preferences",
+      "legal.set-push-consent",
+      "legal.withdraw-marketing-email-by-link"
+    ]
+  },
+  {
+    "reason": "Tries the stored connection to an outside service once. The sealed secret is used and never shown, no setting changes, and the check that is stored keeps who tried it, when and the outcome.",
+    "useCases": ["settings.test-connection"]
+  },
+  {
+    "reason": "Proves the second factor again before a sensitive act, or starts the change to a new device. The act that needed the proof, and the change of the device, write their own rows; a wrong code is counted and locks the account's codes.",
+    "useCases": [
+      "identity.confirm-seller-second-factor",
+      "identity.start-second-factor-replacement",
+      "identity.verify-seller-step-up"
+    ]
+  },
+  {
+    "reason": "Asks for a mail or a code, opens an invitation, or ends the person's own session. It gives no access. The mail, the code or the session keeps its time; the requests are counted and limited.",
+    "useCases": [
+      "identity.dismiss-one-tap",
+      "identity.find-agent-join-invitation",
+      "identity.request-customer-verification",
+      "identity.request-password-reset",
+      "identity.request-seller-sign-up",
+      "identity.request-seller-verification",
+      "identity.resend-seller-sign-up-code",
+      "identity.sign-out",
+      "identity.sign-out-agent",
+      "identity.start-admin-invitation-acceptance",
+      "identity.start-agent-invitation-acceptance",
+      "identity.start-credit-confirmation",
+      "identity.start-email-sign-in",
+      "identity.start-second-factor-enrolment",
+      "identity.start-seller-second-factor-enrolment"
     ]
   }
 ]

@@ -261,6 +261,7 @@ describe.each(TEST_MARKETS)(
         requests: new PrismaTagReevaluationRequests(persistence.service),
       });
       approve = new ProductRevisionApprove(gate, {
+        audit: { record: () => Promise.resolve() },
         treeReader,
         taxRules,
         taxAcceptances: new PrismaProductTaxAcceptanceStore(persistence.service),
@@ -283,6 +284,7 @@ describe.each(TEST_MARKETS)(
         evaluator,
       });
       requestChanges = new ProductRevisionRequestChanges(gate, {
+        audit: { record: () => Promise.resolve() },
         unitOfWork: persistence.unitOfWork,
         products,
         revisions,

@@ -171,7 +171,12 @@ function useCaseProvider<D, U>(
       policies: true,
       audit: true,
     }),
-    useCaseProvider(ReorderSources, { unitOfWork: true, inventories: true, policies: true }),
+    useCaseProvider(ReorderSources, {
+      unitOfWork: true,
+      inventories: true,
+      policies: true,
+      audit: true,
+    }),
     useCaseProvider(SetStockLevel, {
       unitOfWork: true,
       inventories: true,

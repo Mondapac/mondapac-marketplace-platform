@@ -42,7 +42,7 @@ describe('audit coverage of the use cases', () => {
 
       // Neither side may be empty because the walk stopped seeing the code.
       expect(coverage.length).toBeGreaterThan(2_000);
-      expect(coverage.filter(({ audits }) => audits).length).toBeGreaterThan(600);
+      expect(coverage.filter(({ audits }) => audits).length).toBeGreaterThan(750);
 
       expect({
         // Changes something, writes no audit row and is not on the list.
@@ -66,7 +66,7 @@ describe('audit coverage of the use cases', () => {
   });
 
   it(
-    'follows helpers, bound ports and system use cases, and is not fooled by a row that is not its own',
+    'follows helpers, private methods, bound ports and system use cases, and is not fooled by a row that is not its own',
     () => {
       const coverage = auditCoverage(FIXTURE);
       expect(
@@ -76,9 +76,12 @@ describe('audit coverage of the use cases', () => {
       ).toEqual({
         'alpha.audits-behind-a-port': { changes: true, audits: true },
         'alpha.audits-in-a-helper': { changes: true, audits: true },
+        'alpha.audits-in-a-private-method': { changes: true, audits: true },
+        'alpha.changes-in-a-private-method': { changes: true, audits: false },
         'alpha.changes-silently': { changes: true, audits: false },
         'alpha.reads-only': { changes: false, audits: false },
         'alpha.runs-a-system-use-case': { changes: true, audits: true },
+        'beta.changes-with-anothers-row': { changes: true, audits: false },
         'beta.changes-with-anothers-stamps': { changes: true, audits: false },
         'beta.changes-with-unwired-memos': { changes: true, audits: false },
       });

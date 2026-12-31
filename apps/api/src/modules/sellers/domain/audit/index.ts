@@ -95,15 +95,19 @@ export const SellerCultureDecidedAudit = defineAuditAction({
 /**
  * An approval was taken back right after it was written, because the culture had changed meanwhile
  * (the guard of ADR-0048; PR 4.1): without this row the log would end on "approved".
+ * Catalog's last resort runs as `ANONYMOUS` (the gate gives an in-process call of that rule no
+ * person), so the row names the seller in `boundSubjectId` (W4a), and the correlation id leads to
+ * the admin's own change of the culture.
  */
 export const SellerCultureApprovalTakenBackAudit = defineAuditAction({
   action: 'sellers.seller-culture.approval-taken-back',
   targetType: SELLER_TARGET,
-  actors: ['authenticated', 'system'],
+  actors: ['authenticated', 'anonymous', 'system'],
   before: { status: auditField.enumOf(['approved'] as const) },
   after: {
     cultureId: auditField.id(),
     status: auditField.enumOf(['requested'] as const),
+    boundSubjectId: auditField.id(),
   },
 });
 

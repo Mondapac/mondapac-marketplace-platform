@@ -7,10 +7,17 @@ import * as ts from 'typescript';
 // each use case's `handle`: the functions it calls, the ports it uses (to what the wiring binds to
 // them) and the use cases of the system rule it runs. A use case CHANGES when a read-write unit of
 // work is on that way (`UnitOfWork.run` without `readOnly: true`, or `runOnce`), and it AUDITS when
-// a call of `AuditWriter.record` is. No database and no wiring runs.
+// a call of `AuditWriter.record` in its own module (or a shared helper of the platform) is: the row
+// of another module never counts. No database and no wiring runs.
 //
-// What it does not see: whether the row is written on EVERY branch, or in the same unit as the
-// change. The use case's own tests hold that. It is a net against the use case that nobody thought
+// What it does not see:
+// - whether the row is written on EVERY branch, or in the same unit as the change. A row for a view
+//   or a refusal of the same use case counts too;
+// - whether it is the row of THIS act: a helper that several use cases share answers for all of them;
+// - what another use case does that this one runs with `.execute` (a bulk use case): only system use
+//   cases are followed, the others are judged under their own name;
+// - what stands behind another module's facade.
+// The use case's own tests hold those. It is a net against the use case that nobody thought
 // about, not a proof of each row.
 
 const API_ROOT = path.resolve(__dirname, '../..');
@@ -26,7 +33,10 @@ export interface UseCaseCoverage {
   /** `<module>.<file stem>`, the name the use case declares. */
   readonly name: string;
   readonly changes: boolean;
+  /** It reaches a row of its own module (or of a shared helper of the platform). */
   readonly audits: boolean;
+  /** The other modules whose rows it reaches, when it reaches none of its own. */
+  readonly rowsOf: readonly string[];
 }
 
 /** What one function body does and mentions. */
@@ -117,7 +127,7 @@ class SourceGraph {
     this.markWiring();
   }
 
-  /** Follows one use case from `handle`. An audit row ends the walk: nothing more is asked. */
+  /** Follows one use case from `handle`. A row of its own module ends the walk. */
   coverageOf(useCase: { name: string; module: string; handle: ts.Node }): UseCaseCoverage {
     const seen = new Map<ts.Node, Set<string>>();
     const reached = new Set<ts.Node>();
@@ -138,11 +148,17 @@ class SourceGraph {
     };
 
     let changes = false;
+    const rowsOf = new Set<string>();
     push(useCase.handle, useCase.module);
     for (let at = 0; at < queue.length; at += 1) {
       const [node, module] = queue[at]!;
       const body = this.bodyOf(node);
-      if (body.audits) return { name: useCase.name, changes: true, audits: true };
+      if (body.audits) {
+        if (module === useCase.module) {
+          return { name: useCase.name, changes: true, audits: true, rowsOf: [] };
+        }
+        rowsOf.add(module);
+      }
       changes ||= body.changes;
       for (const named of body.names) push(named, module);
       for (const port of body.ports) {
@@ -155,7 +171,7 @@ class SourceGraph {
         }
       }
     }
-    return { name: useCase.name, changes, audits: false };
+    return { name: useCase.name, changes, audits: false, rowsOf: [...rowsOf].sort() };
   }
 
   /**
@@ -351,7 +367,8 @@ class SourceGraph {
           if (handle !== undefined) names.add(handle);
         }
       }
-      if (ts.isIdentifier(node)) {
+      // `this.#record(...)` too: most use cases do their work in a private method.
+      if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) {
         for (const declared of this.declarationsAt(node)) {
           if (!this.inTree(declared)) continue;
           if (isPortMember(declared)) ports.add(declared);

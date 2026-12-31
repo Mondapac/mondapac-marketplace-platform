@@ -30,8 +30,17 @@ export const SourceEditedAudit = defineAuditAction({
   },
 });
 
+/** A seller changed the order the locations fill an order in. Target: the seller's stock. */
+export const SourcesReorderedAudit = defineAuditAction({
+  action: 'inventory.sources.reordered',
+  targetType: 'inventory.seller-inventory',
+  actors: ['authenticated'],
+  after: { firstSourceId: auditField.id(), locations: auditField.integer() },
+});
+
 /** Every audited action of inventory, for its module's registration. */
 export const INVENTORY_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.freeze([
   SourceCreatedAudit,
   SourceEditedAudit,
+  SourcesReorderedAudit,
 ]);

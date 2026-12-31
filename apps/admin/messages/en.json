@@ -49361,6 +49361,7 @@
           "withdrawn": "Withdrew an offer change"
         },
         "offer": {
+          "attestation-recorded": "Recorded a seller's sealed original statement",
           "post-review-approved": "Approved an offer in the check after publishing",
           "review-referred": "Checked an offer against the review rules",
           "taken-down": "Took down an offer"
@@ -49400,13 +49401,16 @@
         },
         "product": {
           "category-overridden": "Moved a product to another category",
+          "changes-requested": "Asked for changes to a seller's product",
           "diet-review-approved": "Approved the diet facts of a product",
           "diet-review-rejected": "Rejected the diet facts of a product",
+          "draft-discarded": "Discarded a draft platform product",
           "image-deleted": "Deleted a product photo",
           "image-looks-fine-changed": "Changed whether a product photo is marked as fine",
           "image-original-forced-changed": "Changed whether a product photo must stay original",
           "image-studio-choice-changed": "Chose which version of a product photo to show",
           "image-studio-reprocess-requested": "Asked to process a product photo again",
+          "image-taken-down": "Took down a product photo",
           "links-changed": "Changed the related products of a product",
           "paused": "Paused a product",
           "resumed": "Resumed a product",
@@ -49415,6 +49419,7 @@
           "tax-difference-accepted": "Accepted a product's tax that differs from its category",
           "tax-difference-reopened": "Reopened a product's tax difference",
           "type-changed": "Changed the type of a product",
+          "version-approved": "Approved a version of a seller's product",
           "withdrawn": "Withdrew a seller's product"
         },
         "saved-filter": {
@@ -49752,6 +49757,9 @@
         "source": {
           "created": "Added a stock location",
           "edited": "Edited a stock location"
+        },
+        "sources": {
+          "reordered": "Changed the order of the stock locations"
         }
       },
       "languages": {
@@ -51119,6 +51127,7 @@
         "seller-access": "Seller access"
       },
       "inventory": {
+        "seller-inventory": "Seller's stock",
         "source": "Stock location"
       },
       "languages": {
@@ -51333,6 +51342,7 @@
       "asked-at": "Asked",
       "attempts-before": "Attempts before",
       "attention": "Problem",
+      "attested": "Sealed original stated",
       "attribute-count": "Number of attributes",
       "audience": "Audience",
       "author": "Written by",
@@ -51434,6 +51444,7 @@
       "difference-accepted": "Difference accepted",
       "difference-bps": "Difference from the standard rate",
       "difference-days": "Time to fix a difference",
+      "discarded": "Discarded",
       "display-style": "Display style",
       "dispute-id": "Dispute ID",
       "disputed-count": "Lines disputed",
@@ -51469,6 +51480,7 @@
       "filter-count": "Number of filters",
       "findings": "Findings",
       "first-save": "First save",
+      "first-source-id": "First stock location ID",
       "fleet": "Courier",
       "fleet-count": "Number of couriers",
       "fleets": "Couriers changed",
@@ -51519,6 +51531,7 @@
       "hours-until-minute": "Until time",
       "hours-weekdays": "Weekdays",
       "human-review": "Only texts that need a human review",
+      "image-id": "Photo ID",
       "images-changed": "Pictures changed",
       "in-force-answer-id": "Answer in force ID",
       "in-force-period-id": "Period in force ID",
@@ -51565,6 +51578,7 @@
       "live-segment-use": "Used by a live promotion",
       "local-minute": "Time of day",
       "locale-count": "Number of languages",
+      "locations": "Stock locations",
       "looks-fine": "Marked as fine",
       "loss-bearer": "Loss paid by",
       "loss-reason-code": "Reason for the loss",
@@ -51780,6 +51794,7 @@
       "reversal": "Changes an earlier decision",
       "review-due-at": "Review due",
       "review-due-days": "Time to review",
+      "revision-id": "Version ID",
       "revision-ids": "Revision IDs",
       "reward-amount": "Discount amount",
       "reward-bps": "Discount rate",
@@ -51895,6 +51910,7 @@
       "target-category-id": "New category ID",
       "tax": "Tax",
       "tax-categories-changed": "Tax categories changed",
+      "tax-category-differs": "Tax category differs from its category",
       "tax-draft-id": "Tax draft ID",
       "template": "Template",
       "terms-updated-at": "Terms updated",
