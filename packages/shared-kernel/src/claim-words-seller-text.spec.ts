@@ -1,4 +1,5 @@
 import { hasClaimWord, hasClaimWordInSellerText } from './index';
+import { timeProblem } from './linear-time.fixture';
 
 const refused = (texts: readonly string[]) => texts.filter(hasClaimWordInSellerText);
 
@@ -128,14 +129,10 @@ describe('a claim in a name or a code that a seller writes', () => {
   });
 
   it('stays fast on a long run of letters or signs', () => {
-    const start = Date.now();
-    for (const text of [
-      'a'.repeat(5000),
-      'هبدون '.repeat(900),
-      '清.'.repeat(2500),
-      'no'.repeat(2500),
-    ])
-      hasClaimWordInSellerText(text);
-    expect(Date.now() - start).toBeLessThan(3000);
-  });
+    for (const word of ['a', 'هبدون ', '清.', 'no']) {
+      expect(
+        timeProblem(hasClaimWordInSellerText, { word, length: 5400, limitMillis: 750 }),
+      ).toBeNull();
+    }
+  }, 60_000);
 });
