@@ -340,7 +340,7 @@
     "useCases": ["settings.test-connection"]
   },
   {
-    "reason": "Proves again who acts, by the second factor or by a mailed code, before a sensitive act, or starts the change to a new device. Nothing else changes; a wrong code is counted and locks the codes. The act has its own row, or stands on this list under its own reason (the payout page, a buyer's own credit).",
+    "reason": "Proves again who acts, by the second factor or by a mailed code, before a sensitive act, or starts the change to a new device. Nothing else changes; a wrong code is counted and locks the codes. The act has its own row, or stands on this list under its own reason (a buyer's own credit).",
     "useCases": [
       "identity.confirm-seller-second-factor",
       "identity.start-second-factor-replacement",

@@ -1168,10 +1168,13 @@ function useCaseProvider<D, U>(
       accounts: true,
       externalIdentities: true,
       sessions: true,
+      records: true,
+      securityEvents: true,
       signInProviders: true,
       signInSwitches: true,
       flowSecrets: true,
       clock: true,
+      ids: true,
     }),
     useCaseProvider(SignOut, {
       unitOfWork: true,

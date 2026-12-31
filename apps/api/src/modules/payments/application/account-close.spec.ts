@@ -247,10 +247,10 @@ describe.each(['AU', 'ZZ'] as const)('closing a payout account in market %s', (c
       });
       expect(row().payoutsPausedUntil).toEqual(paused);
       expect(h.accounts.replaced).toMatchObject([{ accountRef: ACCOUNT, by: PERSON }]);
-      expect(h.audit.rows.at(-1)).toMatchObject({
-        action: 'payments.connected-account.replaced',
-        after: { accountNumber: 2 },
-      });
+      expect(h.audit.rows.slice(-2)).toMatchObject([
+        { action: 'payments.connected-account.replaced', after: { accountNumber: 2 } },
+        { action: 'payments.payout-page.requested', after: { accountCreated: true } },
+      ]);
       // A second click opens the page of the same account.
       expect((await connect()).ok).toBe(true);
       expect(h.accounts.replaced).toHaveLength(1);

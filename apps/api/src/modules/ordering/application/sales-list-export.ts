@@ -9,6 +9,9 @@ import {
   type ExportFile,
   type SheetWriter,
 } from '../../../platform/list-export';
+import type { AuditWriter } from '../../../platform/audit/audit-writer';
+import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import { SalesListExported, type SalesListExportName } from '../domain/audit';
 import { ORDERING_ORDER_VIEW } from '../contracts/permissions';
 import { decimalOf } from './orders-csv';
 import type { MarketZones } from './ports/ship-to-retention.repository';
@@ -54,7 +57,7 @@ export interface SalesExportPage<Row> {
 
 export interface SalesListExportSpec<Row> {
   /** The file name without the day, for example `shipments`. */
-  readonly name: string;
+  readonly name: SalesListExportName;
   readonly sheetName: string;
   /** The list's own filter keys (no paging or sort keys: the file is newest first). */
   readonly filterKeys: ReadonlySet<string>;
@@ -77,6 +80,8 @@ export type SalesExportFailure =
   | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number };
 
 export interface SalesExportDependencies {
+  readonly unitOfWork: UnitOfWork;
+  readonly audit: AuditWriter;
   readonly clock: Clock;
   readonly sheetWriter: SheetWriter;
   readonly zones: MarketZones;
@@ -198,7 +203,7 @@ function chooseColumns<Row>(
  * filter nor `format`, `columns`, `ids`, `zone` is refused, paging and sort included), the size is
  * read first with a one-row page of the list (more than 10,000 rows is `batch.too-large` with the
  * total), and the file then streams newest first, {@link SALES_EXPORT_PAGE} rows a page, through
- * the same list. A read that fails while streaming fails the file (the route ends the download),
+ * the same list. One audit row is written before the file starts. A read that fails while streaming fails the file (the route ends the download),
  * so a short file never looks whole.
  */
 export async function salesListExport<Row>(
@@ -261,6 +266,23 @@ export async function salesListExport<Row>(
   if (!size.ok) return size;
 
   const chosen = columns.value;
+  // Before the file is handed over: no audit row, no file.
+  const recorded = await deps.unitOfWork.run<undefined, never>(context.market, async () => {
+    await deps.audit.record(
+      context,
+      SalesListExported.entry('sales-list-export', {
+        after: {
+          list: spec.name,
+          format: format.value,
+          rowCount: total,
+          selection: ids === null ? 'filter' : 'ids',
+          withCustomers: chosen.some((column) => column.key === 'customer'),
+        },
+      }),
+    );
+    return ok(undefined);
+  });
+  if (!recorded.ok) return recorded;
   const at: CellContext = { zone };
   const header = chosen.flatMap((column) => column.headers);
   const groups = (async function* () {

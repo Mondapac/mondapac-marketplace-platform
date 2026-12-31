@@ -26,6 +26,18 @@ export const PayoutChangeRecorded = defineAuditAction({
   },
 });
 
+/**
+ * The Seller Owner proved who they are and asked for the payout page at Stripe, where the bank account
+ * is entered. `accountCreated`: this request also had the seller's account made at Stripe
+ * (two requests at the same time both say so: they made one account with one key). No Stripe id, no email.
+ */
+export const PayoutPageRequested = defineAuditAction({
+  action: 'payments.payout-page.requested',
+  targetType: CONNECTED_ACCOUNT_TARGET,
+  actors: ['authenticated'],
+  after: { accountCreated: auditField.boolean() },
+});
+
 /** An admin asked Stripe to close a seller's account, with a code: kept before Stripe is asked. */
 export const ConnectedAccountCloseRequested = defineAuditAction({
   action: 'payments.connected-account.close-requested',
@@ -241,6 +253,7 @@ export const CustomerDisputesExported = defineAuditAction({
 
 export const PAYMENTS_AUDIT_ACTIONS = [
   PayoutChangeRecorded,
+  PayoutPageRequested,
   ConnectedAccountChecked,
   ConnectedAccountCloseRequested,
   ConnectedAccountClosed,

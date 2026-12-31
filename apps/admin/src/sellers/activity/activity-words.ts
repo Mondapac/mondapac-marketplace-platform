@@ -49,6 +49,7 @@ const SECTIONS = [
   'code-words.action.payments.payout-change',
   'code-words.action.payments.payout-change-report',
   'code-words.action.payments.payout-pause',
+  'code-words.action.payments.payout-page',
   'code-words.action.payments.payout-schedule',
   'code-words.action.payments.transfer',
   'code-words.action.payments.transfer-permit',

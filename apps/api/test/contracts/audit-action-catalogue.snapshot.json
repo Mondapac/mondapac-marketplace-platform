@@ -5391,6 +5391,20 @@
     }
   },
   {
+    "action": "ordering.sales-list.exported",
+    "targetType": "ordering.sales-list-export",
+    "targetId": "enumOf(sales-list-export)",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "list": "enumOf(shipments|order-parts|order-confirmations|credit-notes|refunds|delivery-costs)",
+      "format": "enumOf(csv|xlsx)",
+      "rowCount": "integer",
+      "selection": "enumOf(ids|filter)",
+      "withCustomers": "boolean"
+    }
+  },
+  {
     "action": "ordering.payment-window.changed",
     "targetType": "ordering.payment-window",
     "targetId": "enumOf(payment-window)",
@@ -5590,6 +5604,16 @@
     "before": null,
     "after": {
       "accountNumber": "integer"
+    }
+  },
+  {
+    "action": "payments.payout-page.requested",
+    "targetType": "payments.connected-account",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "accountCreated": "boolean"
     }
   },
   {
