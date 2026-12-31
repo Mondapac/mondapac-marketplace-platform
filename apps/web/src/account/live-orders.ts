@@ -1,5 +1,6 @@
 import { isOrderReference, isPartReference } from './order-reference.ts';
 import { unitKey, type Departments } from '../cart/live-cart.ts';
+import type { PhotoUrl } from '../storefront/photos.ts';
 import type {
   DeliveryMethod,
   PartCancelKind,
@@ -141,7 +142,21 @@ function partStatus(
   return typeof readyAt === 'string' && INSTANT.test(readyAt) ? 'confirmed' : 'paid';
 }
 
-function lineOf(value: unknown, unnamed: string, departments: Departments): OrderLine | null {
+/** The thumbnail of a line's product (`productId`, `primaryImageId`); undefined without a photo. */
+function linePhotoOf(line: Json, photo: PhotoUrl | null): string | undefined {
+  const { productId, primaryImageId } = line;
+  if (photo === null || typeof productId !== 'string' || typeof primaryImageId !== 'string') {
+    return undefined;
+  }
+  return photo(productId, primaryImageId, 'thumb');
+}
+
+function lineOf(
+  value: unknown,
+  unnamed: string,
+  departments: Departments,
+  photo: PhotoUrl | null,
+): OrderLine | null {
   if (!isRecord(value)) return null;
   const offerId =
     typeof value.offerId === 'string' && UUID.test(value.offerId) ? value.offerId : null;
@@ -153,6 +168,7 @@ function lineOf(value: unknown, unnamed: string, departments: Departments): Orde
   if (typeof quantity !== 'number' || !Number.isSafeInteger(quantity) || quantity < 1) return null;
   const name = text(value.productName);
   const label = text(value.variantLabel, 100);
+  const imageUrl = linePhotoOf(value, photo);
   return {
     // The sell unit's cart key, so Buy again adds the same unit.
     offerId: unitKey({ offerId: offerId.toLowerCase(), variantId: variantId.toLowerCase() }),
@@ -163,6 +179,7 @@ function lineOf(value: unknown, unnamed: string, departments: Departments): Orde
         : undefined) ?? '',
     quantity,
     unitPrice,
+    ...(imageUrl === undefined ? {} : { imageUrl }),
   };
 }
 
@@ -172,6 +189,7 @@ export function accountOrderOf(
   labels: { readonly unnamedItem: string; readonly unnamedSeller: string },
   deliveredTo = '',
   departments: Departments = {},
+  photo: PhotoUrl | null = null,
 ): AccountOrder | null {
   if (!isRecord(body)) return null;
   const orderId = typeof body.orderId === 'string' && UUID.test(body.orderId) ? body.orderId : null;
@@ -234,7 +252,7 @@ export function accountOrderOf(
     const deliveryFee = moneyOf(seller.shipping);
     const discount = optionalMoney(seller.discount);
     const deliveryDiscount = optionalMoney(seller.shippingDiscount);
-    const lines = seller.lines.map((line) => lineOf(line, labels.unnamedItem, departments));
+    const lines = seller.lines.map((line) => lineOf(line, labels.unnamedItem, departments, photo));
     if (!isPartReference(seller.reference)) return null;
     if (sellerId === null || status === null || deliveryMethod === null || deliveryFee === null) {
       return null;
@@ -354,10 +372,11 @@ export function accountOrdersOf(
   body: unknown,
   labels: { readonly unnamedItem: string; readonly unnamedSeller: string },
   departments: Departments = {},
+  photo: PhotoUrl | null = null,
 ): AccountOrder[] | null {
   if (!isRecord(body) || !Array.isArray(body.orders)) return null;
   return body.orders.flatMap((order) => {
-    const shown = accountOrderOf(order, labels, '', departments);
+    const shown = accountOrderOf(order, labels, '', departments, photo);
     return shown === null ? [] : [shown];
   });
 }

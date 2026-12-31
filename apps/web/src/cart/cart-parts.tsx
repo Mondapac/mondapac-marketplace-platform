@@ -14,7 +14,6 @@ import type {
   Money,
   AppliedDiscount,
   CartCoupon,
-  CartItem,
   DiscountCodeAnswer,
   DiscountLine,
   FreeDelivery,
@@ -29,7 +28,11 @@ import { isCouponReference, mayStillWork } from './discount-code.ts';
  * A line's photo, or its department's illustration when there is none or the photo cannot be
  * loaded (BUG-F12: a broken-image icon in the order summary).
  */
-export function ItemThumb({ item }: { readonly item: CartItem }) {
+export function ItemThumb({
+  item,
+}: {
+  readonly item: { readonly imageUrl?: string | undefined; readonly category: string };
+}) {
   const [broken, setBroken] = useState<string | null>(null);
   return (
     <span className="cim" aria-hidden="true">

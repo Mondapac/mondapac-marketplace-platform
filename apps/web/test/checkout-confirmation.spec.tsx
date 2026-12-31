@@ -121,6 +121,11 @@ describe('confirmation page of a card payment (BUG-044)', () => {
     ).toBeTruthy();
     expect(screen.getAllByText('Waiting for the seller to confirm')).toHaveLength(2);
     expect(screen.getByRole('heading', { name: 'Payment summary' })).toBeTruthy();
+    // Every line shows its product's photo.
+    const photos = [...document.querySelectorAll('.dord li img')];
+    expect(photos.map((img) => img.getAttribute('src'))).toEqual(
+      ['brisket', 'sourdough'].map((id) => SAMPLE_CART_SOURCE.items[id]!.imageUrl),
+    );
     // Settled: no more reads.
     await wait(60_000);
     expect(fetch).toHaveBeenCalledTimes(3);

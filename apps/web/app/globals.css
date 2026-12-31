@@ -6635,9 +6635,23 @@ p.csave {
   font-weight: 800;
 }
 .dord ul {
+  display: grid;
+  gap: 8px;
   margin: 0;
-  padding-inline-start: 18px;
+  padding: 0;
+  list-style: none;
   color: var(--sf-slate);
+}
+.dord li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.dord .cim {
+  width: 48px;
+  height: 48px;
+  grid-row: auto;
 }
 .dord .badge {
   background: var(--sf-mist);

@@ -4,9 +4,9 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { ItemThumb } from '../cart/cart-parts.tsx';
 import { formatDate } from '../format/date.ts';
 import { formatInstantDay } from '../format/instant.ts';
-import { CategoryArt } from '../icons/category-icon.tsx';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import type { AccountSource, OrderPartStatus, OrderStatus } from '../storefront/types.ts';
@@ -184,15 +184,7 @@ export function LineThumb({
   readonly imageUrl?: string | undefined;
   readonly category: string;
 }) {
-  return (
-    <span className="cim" aria-hidden="true">
-      {imageUrl ? (
-        <img src={imageUrl} alt="" width={64} height={64} loading="lazy" decoding="async" />
-      ) : (
-        <CategoryArt code={category} />
-      )}
-    </span>
-  );
+  return <ItemThumb item={{ imageUrl, category }} />;
 }
 
 /** Formats an ISO date of the account pages ("19 Oct 2026", or "13 Oct" without the year). */
