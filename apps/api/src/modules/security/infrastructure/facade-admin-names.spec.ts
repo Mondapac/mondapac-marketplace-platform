@@ -50,6 +50,18 @@ describe.each(TEST_MARKET_IDS)('FacadeAdminNames (%s)', (marketId) => {
     expect((await new FacadeAdminNames(facade).namesOf(context, ids)).size).toBe(0);
   });
 
+  it('tells a file that identity did not answer, and does not take it for "no names"', async () => {
+    const named = (...answers: Parameters<typeof identity>) =>
+      new FacadeAdminNames(identity(...answers).facade).namesIfAnswered(context, [id(1)]);
+    expect(await named(() => ok([]))).toEqual(new Map());
+    expect(await named(() => err({ kind: 'access-denied' }))).toBeNull();
+    expect(
+      await named(() => {
+        throw new Error('pool exhausted');
+      }),
+    ).toBeNull();
+  });
+
   it('gives no names, and does not throw, when identity fails', async () => {
     const { facade } = identity(() => {
       throw new Error('pool exhausted');

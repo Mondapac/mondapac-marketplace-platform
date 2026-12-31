@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityList, type ActivityListProps } from './activity-list.tsx';
 import { readAddress, writeAddress, type ActivityAddress, type ActivityQuery } from './address.ts';
 import { EntryPanel } from './entry-panel.tsx';
-import type { ActivityRow } from './types.ts';
+import { EXPORT_PERMISSION, type ActivityRow } from './types.ts';
 
 /** Marks the history step an opened record made: closing the drawer then goes back over it. */
 const OPENED = { activityEntry: true };
@@ -18,7 +18,7 @@ export function ActivityView({
   search,
   permissionKeys,
   ...list
-}: Omit<ActivityListProps, 'start' | 'onOpen' | 'onQuery'> & {
+}: Omit<ActivityListProps, 'start' | 'canExport' | 'onOpen' | 'onQuery'> & {
   /** The query string the page was opened with. */
   readonly search: string;
   readonly permissionKeys: readonly string[];
@@ -111,6 +111,7 @@ export function ActivityView({
           start={start.query}
           onOpen={onOpen}
           onQuery={onQuery}
+          canExport={permissionKeys.includes(EXPORT_PERMISSION)}
           {...list}
         />
       </section>

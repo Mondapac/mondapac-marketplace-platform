@@ -2,6 +2,8 @@
 // instants are ISO strings. A row names the changed fields and never holds a value.
 
 export const VIEW_PERMISSION = 'security.audit-log.view';
+/** Protected: a Platform Administrator gives it to a role. */
+export const EXPORT_PERMISSION = 'security.audit-log.export';
 export const TEAM_VIEW_PERMISSION = 'identity.admin-account.view';
 export const ACTIVITY_PATH = '/security/activity';
 export const LOG_ENDPOINT = 'security/admin/audit-log';

@@ -3,8 +3,8 @@ import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 // The whole audit of one Market, read for the admin Activity page (docs/design/domain/
 // platform-audit.md 10, Q4). Platform code: it knows no module, so the consumer resolves views,
 // areas and a text search to a list of actions before it asks, and decides which values its viewer
-// may see. Two things leave this reader raw, for that one consumer: the sides of one record
-// ({@link AuditLogReader.entry}). A list row holds field NAMES only.
+// may see. The sides of a record leave this reader raw, for that one consumer
+// ({@link AuditLogReader.entry}, {@link AuditLogReader.records}). A list row holds field NAMES only.
 
 export const AUDIT_LOG_ACTOR_TYPES = ['USER', 'SYSTEM', 'ANONYMOUS'] as const;
 export type AuditLogActorType = (typeof AUDIT_LOG_ACTOR_TYPES)[number];
@@ -93,10 +93,14 @@ export interface AuditLogSealInfo {
   readonly sealedAt: Temporal.Instant;
 }
 
-/** One record in full. The sides are raw: the consumer shows only what its viewer may see. */
-export interface AuditLogEntry extends AuditLogRow {
+/** A row with its sides. They are raw: the consumer shows only what its viewer may see. */
+export interface AuditLogRecord extends AuditLogRow {
   readonly before: Readonly<Record<string, unknown>> | null;
   readonly after: Readonly<Record<string, unknown>> | null;
+}
+
+/** One record in full. */
+export interface AuditLogEntry extends AuditLogRecord {
   /** Null while the row waits for the sealer. */
   readonly seal: AuditLogSealInfo | null;
 }
@@ -136,6 +140,8 @@ export interface AuditLogReader {
   ): Promise<readonly string[]>;
   /** The rows of `ids` in that order, at most {@link MAX_AUDIT_LOG_PAGE}; an unknown id is absent. */
   byIds(market: MarketContext, ids: readonly string[]): Promise<readonly AuditLogRow[]>;
+  /** As {@link byIds}, with the sides of each row: for a file of records. */
+  records(market: MarketContext, ids: readonly string[]): Promise<readonly AuditLogRecord[]>;
   /** One record, or null when the Market has none with that id. */
   entry(market: MarketContext, id: string): Promise<AuditLogEntry | null>;
   /** Whether the account already did `action` to the target since the moment. */

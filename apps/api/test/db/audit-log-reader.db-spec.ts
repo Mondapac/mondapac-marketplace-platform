@@ -257,6 +257,19 @@ describe.each(TEST_MARKETS)('the audit log reader in market %s', (code) => {
     expect(entry).toMatchObject({ id: row.id, seal: null, after: { count: 1 } });
     expect(await inUnit(() => reader.entry(other, row.id), other)).toBeNull();
     expect(await inUnit(() => reader.byIds(other, [row.id]), other)).toEqual([]);
+    expect(await inUnit(() => reader.records(other, [row.id]), other)).toEqual([]);
+  });
+
+  it('gives the records of a file with their sides, in the order asked', async () => {
+    const wanted = [all[2]!, all[0]!, all[1]!].map((one) => one.id);
+    const records = await inUnit(() => reader.records(market, wanted));
+    expect(records.map((one) => one.id)).toEqual(wanted);
+    for (const record of records) {
+      const entry = (await inUnit(() => reader.entry(market, record.id)))!;
+      expect({ ...record, seal: entry.seal }).toEqual(entry);
+    }
+    const many = Array.from({ length: 501 }, () => wanted[0]!);
+    await expect(inUnit(() => reader.records(market, many))).rejects.toThrow();
   });
 
   it('reads a long list of actions by time with the same answer', async () => {

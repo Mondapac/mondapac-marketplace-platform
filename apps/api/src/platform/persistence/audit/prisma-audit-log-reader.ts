@@ -16,6 +16,7 @@ import {
   type AuditLogFilter,
   type AuditLogOwnAct,
   type AuditLogReader,
+  type AuditLogRecord,
   type AuditLogRow,
   type AuditLogWindow,
 } from '../../audit/audit-log-reader';
@@ -120,6 +121,14 @@ class PrismaAuditLogReader implements AuditLogReader {
   }
 
   async byIds(market: MarketContext, ids: readonly string[]): Promise<readonly AuditLogRow[]> {
+    return (await this.#rowsOf(market, ids)).map(rowOf);
+  }
+
+  async records(market: MarketContext, ids: readonly string[]): Promise<readonly AuditLogRecord[]> {
+    return (await this.#rowsOf(market, ids)).map(recordOf);
+  }
+
+  async #rowsOf(market: MarketContext, ids: readonly string[]): Promise<readonly Row[]> {
     if (!bounded(ids.length, 0, MAX_AUDIT_LOG_PAGE)) {
       throw new AuditLogRefusedError('window-invalid');
     }
@@ -131,7 +140,7 @@ class PrismaAuditLogReader implements AuditLogReader {
     const found = new Map(rows.map((row) => [row.id, row]));
     return ids.flatMap((id) => {
       const row = found.get(id);
-      return row === undefined ? [] : [rowOf(row)];
+      return row === undefined ? [] : [row];
     });
   }
 
@@ -148,9 +157,7 @@ class PrismaAuditLogReader implements AuditLogReader {
       select: { epoch: true, chainSeq: true, sealedAt: true },
     });
     return {
-      ...rowOf(row),
-      before: sideOf(row.before),
-      after: sideOf(row.after),
+      ...recordOf(row),
       seal:
         seal === null
           ? null
@@ -379,6 +386,12 @@ function rowOf(row: Row): AuditLogRow {
     fields: changedFieldNames(row.before, row.after, NOTHING_IGNORED),
   };
 }
+
+const recordOf = (row: Row): AuditLogRecord => ({
+  ...rowOf(row),
+  before: sideOf(row.before),
+  after: sideOf(row.after),
+});
 
 /** When one index range per action is read rather than the log by time. */
 export interface AuditLogRanges {

@@ -453,4 +453,8 @@ export class StaticAdminNames implements AdminNames {
       new Map(accountIds.flatMap((id) => (this.names[id] ? [[id, this.names[id]] as const] : []))),
     );
   }
+  async namesIfAnswered(context: CallContext, accountIds: readonly string[]) {
+    const names = await this.namesOf(context, accountIds);
+    return this.refusing ? null : names;
+  }
 }

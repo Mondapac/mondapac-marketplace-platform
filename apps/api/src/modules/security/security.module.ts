@@ -11,12 +11,15 @@ import {
   AuditActionCatalogue,
   registerAuditActions,
 } from '../../platform/audit/audit-action-catalogue';
+import { AUDIT_LOG_WORDS } from '../../platform/audit/audit-action-words';
 import { AUDIT_LOG_READER } from '../../platform/audit/audit-log-reader';
 import { AuditTargetNames } from '../../platform/audit/audit-target-names';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
   AUTHORISATION_CHECK,
   registerPermissions,
+  registerStepUpActions,
+  STEP_UP_CONSUMER,
   USE_CASE_GATE,
   type UseCaseGate,
 } from '../../platform/authz';
@@ -36,7 +39,11 @@ import {
   AuditLogDirectory,
   type AuditActionTexts,
 } from './application/audit-log-directory';
-import type { AuditLogDependencies } from './application/audit-log-flow';
+import {
+  AUDIT_LOG_FILE_WORDS,
+  type AuditLogExportDependencies,
+  type AuditLogWords,
+} from './application/audit-log-export-flow';
 import { ADMIN_NAMES } from './application/ports/admin-names';
 import { AUDIT_ENTRY_LIMIT, type AuditEntryLimit } from './application/ports/audit-entry-limit';
 import { ALERT_MESSENGER } from './application/ports/alert-messenger';
@@ -50,6 +57,7 @@ import {
 } from './application/backup-report-flow';
 import { BACKUP_REPORT_REPOSITORY } from './application/ports/backup-report.repository';
 import { AuditBackupRuns } from './application/use-cases/audit-backup-runs.use-case';
+import { ExportAuditLog } from './application/use-cases/export-audit-log.use-case';
 import { ExportBackupRuns } from './application/use-cases/export-backup-runs.use-case';
 import { QueryBackupRuns } from './application/use-cases/query-backup-runs.use-case';
 import { ViewBackupStatus } from './application/use-cases/view-backup-status.use-case';
@@ -72,6 +80,7 @@ import { ViewOnCall } from './application/use-cases/view-on-call.use-case';
 import { ViewSecurityAlert } from './application/use-cases/view-security-alert.use-case';
 import { ViewSecuritySummary } from './application/use-cases/view-security-summary.use-case';
 import { SECURITY_AUDIT_ACTIONS, SECURITY_PERMISSIONS } from './contracts';
+import { SECURITY_STEP_UP_ACTIONS } from './contracts/step-up';
 import { AUDIT_ACTION_LABELS } from './infrastructure/audit-action-labels';
 import { SubjectAuditEntryLimit } from './infrastructure/subject-audit-entry-limit';
 import { securityProviders } from './infrastructure/security-providers';
@@ -178,7 +187,7 @@ function backupUseCaseProvider<U>(type: BackupUseCaseClass<U>): FactoryProvider<
   };
 }
 
-const AUDIT_LOG_PORTS: readonly [keyof AuditLogDependencies, InjectionToken][] = [
+const AUDIT_LOG_PORTS: readonly [keyof AuditLogExportDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['log', AUDIT_LOG_READER],
   ['catalogue', AuditActionCatalogue],
@@ -190,11 +199,14 @@ const AUDIT_LOG_PORTS: readonly [keyof AuditLogDependencies, InjectionToken][] =
   ['audit', AUDIT_WRITER],
   ['clock', CLOCK],
   ['markets', MarketRegistry],
+  ['stepUp', STEP_UP_CONSUMER],
+  ['sheetWriter', SHEET_WRITER],
+  ['words', AUDIT_LOG_FILE_WORDS],
 ];
 
-/** The Activity list and one record of it share one dependency object. */
+/** The Activity list, one record of it and its file share one dependency object. */
 function auditLogUseCaseProvider<U>(
-  type: new (gate: UseCaseGate, deps: AuditLogDependencies) => U,
+  type: new (gate: UseCaseGate, deps: AuditLogExportDependencies) => U,
 ): FactoryProvider<U> {
   return {
     provide: type,
@@ -204,7 +216,7 @@ function auditLogUseCaseProvider<U>(
         gate,
         Object.fromEntries(
           AUDIT_LOG_PORTS.map(([name], index) => [name, values[index]]),
-        ) as unknown as AuditLogDependencies,
+        ) as unknown as AuditLogExportDependencies,
       ),
   };
 }
@@ -255,8 +267,11 @@ function auditLogUseCaseProvider<U>(
     auditLogUseCaseProvider(ListAuditLog),
     auditLogUseCaseProvider(ViewAuditLogEntry),
     auditLogUseCaseProvider(ListAuditLogChoices),
+    auditLogUseCaseProvider(ExportAuditLog),
+    { provide: AUDIT_LOG_FILE_WORDS, useValue: AUDIT_LOG_WORDS satisfies AuditLogWords },
     registerAuditActions('security', SECURITY_AUDIT_ACTIONS),
     registerPermissions('security', SECURITY_PERMISSIONS),
+    registerStepUpActions('security', SECURITY_STEP_UP_ACTIONS),
     registerLists('security', [
       ...SECURITY_ALERT_LISTS,
       ...SECURITY_AUDIT_LOG_LISTS,

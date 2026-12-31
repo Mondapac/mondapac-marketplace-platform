@@ -18950,6 +18950,11 @@
           "cancel": "cancel a change of a delivery limit"
         }
       },
+      "security": {
+        "audit-log": {
+          "export": "export records of the audit log"
+        }
+      },
       "memberships": {
         "member": {
           "export": "export the club members",
@@ -34004,6 +34009,19 @@
         "all-open": "All matching records selected"
       },
       "no-access": "You don’t have access to Activity."
+    },
+    "export": {
+      "title": "Export {count, plural, one {# record} other {# records}}",
+      "title-all": "Export all matching records",
+      "body": "The file has the columns shown, and what your role may see of the values before and after. One file holds up to 10,000 records. The export asks for your two-step code and is recorded.",
+      "done": "{count, plural, one {Exported # record.} other {Exported # records.}}",
+      "error": {
+        "too-large": "Too many records to export: one file holds up to {max, number}. Choose a shorter time, add a filter or select fewer records.",
+        "enrol": "Set up two-step verification on your profile to export records.",
+        "denied": "You don’t have access to export records.",
+        "cancelled": "Export cancelled.",
+        "unavailable": "The file could not be made. Try again."
+      }
     },
     "entry": {
       "title": "Record",
@@ -50508,6 +50526,7 @@
         },
         "audit-log": {
           "entry-viewed": "Viewed a record of the audit log",
+          "exported": "Exported records of the audit log",
           "viewed": "Viewed the audit log"
         },
         "backup": {

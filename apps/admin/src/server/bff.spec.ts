@@ -8661,6 +8661,36 @@ describe('relay of coupons and apology coupons (marketing plan PR 1.4)', () => {
   });
 });
 
+describe('relay of the audit log as a file (Audit log PR 1.4)', () => {
+  const send = async (method: string, body?: string) => {
+    const upstream = upstreamOk();
+    const target = 'security/admin/audit-log/export';
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(body === undefined ? {} : { body }),
+      }),
+      target.split('/'),
+      upstream,
+    );
+    return { status: response.status, address: upstream.mock.calls[0]?.[0] };
+  };
+
+  it('passes the export, with 200 chosen records in the body', async () => {
+    const ids = Array.from({ length: 200 }, () => '01990000-0000-7000-8000-0000000000a1');
+    expect(await send('POST', JSON.stringify({ format: 'csv', ids }))).toEqual({
+      status: 200,
+      address: 'http://api.test/security/admin/audit-log/export',
+    });
+  });
+
+  it('makes no file from a link', async () => {
+    expect((await send('GET')).address).not.toBe('http://api.test/security/admin/audit-log/export');
+  });
+});
+
 describe('relay of the points program (marketing plan PR 6.2)', () => {
   const program = 'loyalty/admin/program';
   const send = async (method: string, target: string) => {
