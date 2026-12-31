@@ -5857,8 +5857,12 @@ a.strig {
   gap: 16px;
   min-width: 0;
 }
+/* An implicit column grows to its widest unbreakable line (a long seller name) and pushes every row
+   past the card's edge. The summary's grids therefore name a column that may shrink. */
 .cs {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 12px;
   min-width: 0;
   background: var(--sf-white);
@@ -6150,7 +6154,8 @@ p.csave {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   grid-column: 2;
 }
 .qs {
@@ -6831,22 +6836,37 @@ p.csave {
   }
 }
 @media (min-width: 700px) {
+  .cim {
+    width: 72px;
+    height: 72px;
+  }
+  .frow.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* A cart line puts its stepper and price beside the name when its card has the room: beside the
+   side menu and the summary the card is narrow on a wide screen too. */
+.cli {
+  container: cart-lines / inline-size;
+}
+@container cart-lines (min-width: 540px) {
   .ci {
     grid-template-columns: 72px minmax(0, 1fr) auto;
     align-items: center;
   }
-  .cim {
+  .ci .cim {
     grid-row: 1;
-    width: 72px;
-    height: 72px;
   }
   .cqp {
     grid-column: 3;
     grid-row: 1;
     gap: 28px;
   }
-  .frow.two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@container cart-lines (max-width: 539.98px) {
+  .ci .cim {
+    width: 64px;
+    height: 64px;
   }
 }
 @media (min-width: 1000px) {
@@ -16216,6 +16236,7 @@ button.login {
 /* Checkout order summary grouped by seller (multi-seller summary, part B). */
 .sgs {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 .sgband {
@@ -16237,6 +16258,7 @@ button.login {
 }
 .sgrp {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--sf-line);
@@ -16260,9 +16282,7 @@ button.login {
   display: block;
   font-size: calc(14px * var(--fs));
   font-weight: 800;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .sgh small {
   color: var(--sf-slate);
