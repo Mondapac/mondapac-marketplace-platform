@@ -94,13 +94,6 @@ export const AuditLogEntryViewed = defineAuditAction({
   actors: ['authenticated'],
 });
 
-/** An admin asked for a check of the audit log. The target is the request. */
-export const AuditCheckRequested = defineAuditAction({
-  action: 'security.audit-integrity.check-requested',
-  targetType: 'security.audit-check',
-  actors: ['authenticated'],
-});
-
 /** An admin took records of the audit log out as a file (with a fresh two-step code). */
 export const AuditLogExported = defineAuditAction({
   action: 'security.audit-log.exported',
@@ -114,6 +107,13 @@ export const AuditLogExported = defineAuditAction({
     stepUpSessionId: auditField.id(),
     stepUpVerifiedAt: auditField.instant(),
   },
+});
+
+/** An admin asked for a check of the audit log. The target is the request. */
+export const AuditCheckRequested = defineAuditAction({
+  action: 'security.audit-integrity.check-requested',
+  targetType: 'security.audit-check',
+  actors: ['authenticated'],
 });
 
 /** An admin took the list of checks of the audit log out as a file (with a fresh two-step code). */

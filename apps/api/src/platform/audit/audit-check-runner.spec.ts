@@ -171,7 +171,7 @@ describe.each(TEST_MARKETS)('the audit check when the database fails, in market 
     } as VerifyReport;
     const finding = { ...broken, marketId: code };
     const endedAs = (s: ReturnType<typeof setUp>) =>
-      s.store.finish.mock.calls.map((call) => (call[3] as { state: string }).state);
+      s.store.finish.mock.calls.map((call) => ((call as unknown[])[3] as { state: string }).state);
 
     it('tells the outside copy that the whole chain was compared and is clean', async () => {
       const s = setUp();

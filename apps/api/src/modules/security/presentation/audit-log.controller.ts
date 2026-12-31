@@ -192,7 +192,10 @@ export class AdminAuditLogController {
     ...ERROR,
     description: 'access.denied, second-factor.required or second-factor.enrolment-required',
   })
-  @ApiNotFoundResponse({ ...ERROR, description: 'security.audit-entry-not-found (one of ids)' })
+  @ApiNotFoundResponse({
+    ...ERROR,
+    description: 'security.audit-entry-not-found (one of ids, or nothing matches)',
+  })
   @ApiPayloadTooLargeResponse({ ...ERROR, description: 'batch.too-large (details.max)' })
   @ApiServiceUnavailableResponse({ ...ERROR, description: 'security.names-unavailable' })
   async download(

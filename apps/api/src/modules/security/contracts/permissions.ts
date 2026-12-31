@@ -58,6 +58,16 @@ export const SECURITY_AUDIT_LOG_VIEW = definePermission('security', {
 });
 
 /**
+ * Take the Activity list out as a file, with the values its reader may see. Protected, and asked
+ * beside the view key: a file leaves the platform, and nobody can take it back.
+ */
+export const SECURITY_AUDIT_LOG_EXPORT = definePermission('security', {
+  key: 'security.audit-log.export',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
  * See what the last checks of the audit log found. Protected, and seeded for the Platform
  * Administrator only, like the audit log itself: a finding names records of every module.
  */
@@ -77,16 +87,6 @@ export const SECURITY_AUDIT_INTEGRITY_RUN = definePermission('security', {
 /** Share a saved filter of the list of checks with every admin who can see the checks. */
 export const SECURITY_AUDIT_INTEGRITY_SAVED_FILTER_SHARE = definePermission('security', {
   key: 'security.audit-integrity-saved-filter.share',
-  scope: 'platform',
-  protected: true,
-});
-
-/**
- * Take the Activity list out as a file, with the values its reader may see. Protected, and asked
- * beside the view key: a file leaves the platform, and nobody can take it back.
- */
-export const SECURITY_AUDIT_LOG_EXPORT = definePermission('security', {
-  key: 'security.audit-log.export',
   scope: 'platform',
   protected: true,
 });
