@@ -505,7 +505,7 @@ Panel only: no API change, no migration.
 - **Before the first release with `purge: true`, AU included, and before another Market:** migrate, then stop every older
   worker and API node before a new worker starts, unless they all run main of 2026-12-27 (`0cf94e27`) or later. An older node has no subscriber for
   the event: the application would be gone and its drafts, prices, certificates or accounts would stay.
-- **A stack without a worker** purges nothing, so it keeps `SELLER_DRAFTING_BEFORE_APPROVAL=off` (`docker-compose.prod.yml`).
+- **A stack without a worker** purges nothing, so it keeps `SELLER_DRAFTING_BEFORE_APPROVAL=off`. `docker-compose.prod.yml` has a worker since 2026-12-31.
 - **After the mark** `identity` gives the seller no invitation and no further application (R-7): both answer
   `seller.unknown` from the moment the file is deleted, before the access itself is erased. It asks through a port that
   `SellerPurgeMarkBindingModule` binds; when `sellers` cannot answer, nothing is given.

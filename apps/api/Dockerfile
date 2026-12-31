@@ -32,18 +32,29 @@ RUN node scripts/check-built-kernel.mjs \
   && node scripts/check-built-parser.mjs \
   && node scripts/check-built-manifest.mjs
 
-# Kept with devDependencies (the `prisma` CLI included) so `docker build --target migrate` can run
-# `pnpm run db:migrate` as a one-off deploy step (docker-compose.prod.yml's `migrate` service);
-# `prisma migrate deploy` needs no further build, only the already-generated client and schema.
-FROM build AS migrate
-CMD ["pnpm", "run", "db:migrate"]
+# `docker build --target migrate` runs the migrations as a one-off deploy step (docker-compose.prod.yml's
+# `migrate` service). `prisma migrate deploy` needs the `prisma` CLI, a development package of the
+# root, with the schema and the migrations, and nothing that is built.
+FROM fetch AS migrate-files
+COPY . .
+# `pnpm fetch` leaves every package in node_modules: start without them.
+RUN rm -rf node_modules && CI=true pnpm install --frozen-lockfile --offline --filter .
+RUN cp scripts/deploy/keep-runtime-files.mjs /tmp/ && node /tmp/keep-runtime-files.mjs migrate /repo
+
+FROM base AS migrate
+COPY --from=migrate-files --chown=node:node /repo /repo
+USER node
+CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
 
 FROM build AS prune
-# Prunes devDependencies from node_modules in place, offline from the store `fetch` populated.
-RUN CI=true pnpm install --prod --frozen-lockfile --offline --ignore-scripts
+# Installs again, offline from the store `fetch` filled: only the packages this app needs to run, so
+# no development tool and no package of another app is in the image.
+RUN rm -rf node_modules apps/*/node_modules packages/*/node_modules \
+  && CI=true pnpm install --prod --frozen-lockfile --offline --ignore-scripts --filter "@mondapac/api..."
+# Only what the program runs on: no docs, tests, tools or other apps (fails when something is left).
+RUN cp scripts/deploy/keep-runtime-files.mjs /tmp/ && node /tmp/keep-runtime-files.mjs api /repo
 
 FROM node:24-alpine AS runtime
-RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
 WORKDIR /repo
 COPY --from=prune --chown=node:node /repo /repo
 WORKDIR /repo/apps/api

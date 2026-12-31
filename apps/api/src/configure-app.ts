@@ -669,14 +669,19 @@ export function configureApp(app: NestExpressApplication): void {
   const config = app.get<AppConfig>(APP_CONFIG);
   app.disable('x-powered-by');
   // No proxy is trusted: `req.ip` is the socket's address, and nothing reads it. Behind a BFF the
-  // client address is proven by the BFF instead (ADR-0037); never `true` (slice 0 item 6).
+  // client address is proven by the BFF instead (ADR-0037), or written by
+  // the deployment's own proxy (ADR-0082); never `true` (slice 0 item 6).
   app.set('trust proxy', false);
   app.enableShutdownHooks();
 
   app.use(app.get<HttpLogger>(HTTP_LOGGER));
   app.use(securityHeaders({ docsEnabled: config.apiDocsEnabled }));
   app.use(
-    clientAddressResolver({ trust: config.clientAddressTrust, clock: app.get<Clock>(CLOCK) }),
+    clientAddressResolver({
+      trust: config.clientAddressTrust,
+      edge: config.edgeProxy,
+      clock: app.get<Clock>(CLOCK),
+    }),
   );
   // JSON only, at most 64 KiB, objects and arrays only. No CORS middleware until origins exist.
   // inflate: false - a compressed body is refused with 415, never decompressed (Hassan L1).

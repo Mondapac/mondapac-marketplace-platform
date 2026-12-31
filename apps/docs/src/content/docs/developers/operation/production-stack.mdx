@@ -1,12 +1,15 @@
 ---
 title: Production stack
 description: Which parts run on a server, what each needs, and what the staging file starts.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sources:
   - docker-compose.prod.yml
   - apps/api/Dockerfile
   - apps/web/Dockerfile
   - .env.production.example
+  - scripts/deploy/Caddyfile
+  - scripts/deploy/server-market.mjs
+  - scripts/deploy/keep-runtime-files.mjs
 ---
 
 import Layers from '../../../../components/diagrams/Layers.astro';
@@ -34,7 +37,7 @@ This page is for the person who runs the platform on a server. No public product
         {
           icon: 'clock',
           title: 'worker',
-          text: 'Events, timed jobs, emails. Not in the staging file',
+          text: 'Events, timed jobs, emails',
         },
         {
           icon: 'image',
@@ -56,51 +59,78 @@ This page is for the person who runs the platform on a server. No public product
   ]}
 />
 
-Two kinds of public request go to the API itself: the pictures of products, and the messages of Stripe, the couriers and the mail service.
+Two kinds of public request go to the API itself: pictures, and messages from outside. The messages come from Stripe, the couriers, the mail service and the Unsubscribe button of a mail program.
+
+In the staging file the part `proxy` ([Caddy](https://caddyserver.com/)) stands in front of all this. It is the only part with an open port. It gets the HTTPS certificates, sends each public name to its app, and passes to the API only the two kinds of request above. With each request it hands on the address of the visitor, so that the limits on requests count each visitor alone. The list of public paths is in `scripts/deploy/Caddyfile`. A test compares it with the API, so a new public route cannot be forgotten.
+
+## What an image holds
+
+Each image holds only what runs: the built app, the packages it needs and, for the API, the folder `config`. Documentation, tests, the source of the API, the data builders and the other apps are left out. The script `scripts/deploy/keep-runtime-files.mjs` holds the list for each image. It deletes everything else and stops the build when something is left. When an app starts to read a new file while it runs, add that file to the list.
 
 ## Start the staging setup
 
-You need Docker, a copy of the repository and the values for the environment.
+You need Docker on two computers: a strong one with a copy of the repository, which builds, and the server, which only runs. A registry carries the images from one to the other.
+
+On the computer with the repository:
 
 1. Copy `.env.production.example` to `.env.production` and fill in the values. The comments in the file say which may stay empty. More is on [Configuration and secrets](/developers/operation/configuration/).
-2. Build the images:
+2. Point the four public names at the server.
+3. Write the Market file with the names of this server. The committed file has placeholders, so without this step the links in emails do not work:
 
    ```bash
-   docker compose --env-file .env.production -f docker-compose.prod.yml build
+   node --env-file=.env.production scripts/deploy/server-market.mjs AU server-config/markets
    ```
 
-3. Bring the tables up to date. This is a step of its own, on purpose:
+4. Build the images and send them to the registry named in `IMAGE_PREFIX`. A private registry asks for `docker login` first, here and on the server. Build for the processor of the server. For an Arm server on another kind of computer, first set `DOCKER_DEFAULT_PLATFORM=linux/arm64`:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml --profile migrate build
+   docker compose --env-file .env.production -f docker-compose.prod.yml --profile migrate push api migrate admin seller web
+   ```
+
+5. Copy these to one folder on the server, with the same paths, and nothing else: `docker-compose.prod.yml`, `.env.production`, `server-config`, `scripts/deploy/Caddyfile` and `scripts/db/bootstrap-staging.sh`.
+
+On the server, in that folder:
+
+1. Get the images:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml --profile migrate pull
+   ```
+
+2. Bring the tables up to date. This is a step of its own, on purpose:
 
    ```bash
    docker compose --env-file .env.production -f docker-compose.prod.yml run --rm migrate
    ```
 
-4. Start everything:
+3. Start everything:
 
    ```bash
-   docker compose --env-file .env.production -f docker-compose.prod.yml up -d
+   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --no-build
    ```
 
-5. Open `/health/ready` of the API. It answers `{"status":"ok"}`.
+4. Look at the state. `api` must say `healthy`:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml ps
+   ```
+
+5. On a server with AWS KMS, close the key service of the host for all other containers: step 5 in `docs/security/runbooks/subject-keys-kms.md`.
 
 ClamAV loads its list of viruses at the first start, so it needs a few minutes. The API waits for it.
 
 ## What the staging file leaves out
 
-The file is kept small. It starts no worker and sends no email, and it has no HTTPS of its own. Before a setup serves real people, add:
+The file is kept small. Before a setup serves real people, add:
 
-- <i class="i-clock"></i> a **worker**: copy the service `api`, name it `worker`, set
-  `APP_ROLE=worker`, and remove its ports and its health check. It needs the same keys as the API.
-  Then take the line `SELLER_DRAFTING_BEFORE_APPROVAL=off` out of both services
-- <i class="i-lock"></i> a proxy with HTTPS in front of the apps, and a firewall that lets in only
-  this proxy. It passes to the API only the pictures and the messages of other services. The file
-  itself opens the ports of the apps and of the API. Use the firewall of the provider, because
-  Docker can open ports past the one on the computer. Behind a proxy, also set
-  `CLIENT_ADDRESS_SOURCE=edge` with its two `EDGE_…` values for each app, and the signed client
-  address between the apps and the API ([decision record
-  37](/developers/architecture/reference/decision-records/)). The limits for each visitor need it
-- <i class="i-mail"></i> the sending of emails
+- <i class="i-mail"></i> the sending of emails: no mail goes out until an admin saved the key of
+  Amazon SES and switched it on ([Configuration and secrets](/developers/operation/configuration/))
+- <i class="i-user"></i> the first admin: the invitation is an email, so on a new, empty server
+  nobody can sign in before mail works. A way without mail is not built yet
 - <i class="i-file"></i> the backups of [Backup and recovery](/developers/operation/backup/)
+- <i class="i-lock"></i> a firewall of the provider that lets in only the ports 80 and 443
+- <i class="i-image"></i> the `photo-worker`, if the photo studio is used
 
 ## How many of each
 
@@ -113,9 +143,9 @@ Each API opens several connections to the database. Before you add another API, 
 
 ## If something goes wrong
 
-| You see                                      | Look at                                                           |
-| -------------------------------------------- | ----------------------------------------------------------------- |
-| `set in .env.production`                     | A required value is missing. The message names it                 |
-| The API starts again and again               | The log of the API. The first error names the variable            |
-| Every page of a panel answers "unknown host" | The address is not in `ADMIN_PANEL_HOSTS` or `SELLER_PANEL_HOSTS` |
-| No event is handled, no email comes          | There is no worker                                                |
+| You see                                      | Look at                                                         |
+| -------------------------------------------- | --------------------------------------------------------------- |
+| `set in .env.production`                     | A required value is missing. The message names it               |
+| The API starts again and again               | The log of the API. The first error names the variable          |
+| Every page of a panel answers "unknown host" | The address is not the one in `ADMIN_DOMAIN` or `SELLER_DOMAIN` |
+| No event is handled, no email comes          | The `worker` does not run                                       |

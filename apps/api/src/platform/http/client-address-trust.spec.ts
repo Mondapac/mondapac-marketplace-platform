@@ -4,6 +4,7 @@ import {
   ClientAddressSecret,
   parseCidr,
   parseClientAddressTrust,
+  parseEdgeProxy,
   parseIpAddress,
   type Cidr,
 } from './client-address-trust';
@@ -23,6 +24,32 @@ function cidr(text: string): Cidr {
   if (typeof parsed === 'string') throw new Error(parsed);
   return parsed;
 }
+
+describe('parseEdgeProxy (ADR-0082)', () => {
+  const trust = parseClientAddressTrust(CIDRS, `panel:${CIDRS}:${SECRET_A}`).trust;
+
+  it('accepts single addresses outside the BFF networks', () => {
+    const { edge, issues } = parseEdgeProxy('10.30.0.9/32, fd00:30::9/128', 'x-edge', trust);
+    expect(issues).toEqual([]);
+    expect(edge?.cidrs.map((each) => each.text)).toEqual(['10.30.0.9/32', 'fd00:30::9/128']);
+    expect(edge?.header).toBe('x-edge');
+  });
+
+  it.each([
+    ['10.30.0.0/24', 'x-edge', /must be one address/],
+    ['10.20.0.9/32', 'x-edge', /inside TRUSTED_BFF_CIDRS/],
+    ['10.30.0.9', 'x-edge', /is not a CIDR/],
+    ['10.30.0.9/32', undefined, /set both or neither/],
+    ['', 'x-edge', /set both or neither/],
+    ['10.30.0.9/32', 'X-Edge', /lowercase header name/],
+    ['10.30.0.9/32', 'x-forwarded-for', /cannot be x-forwarded-for/],
+    ['10.30.0.9/32', 'x-client-address', /cannot be x-client-address/],
+  ])('refuses to start with %s and %s', (cidrs, header, problem) => {
+    const { edge, issues } = parseEdgeProxy(cidrs, header, trust);
+    expect(edge).toBeNull();
+    expect(issues.join('\n')).toMatch(problem);
+  });
+});
 
 describe('parseClientAddressTrust (ADR-0037)', () => {
   it.each([
