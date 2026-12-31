@@ -217,6 +217,18 @@ export function ActivityList({
   );
 
   const fields = useMemo((): readonly PagedFilterField[] => {
+    /** The codes a filter offers: all of them, or the chosen one while the choices are not here. */
+    const codesOf = (id: string, all: readonly string[] | undefined): readonly string[] =>
+      all ?? keep(filters[id]);
+    const offered = (id: string, codes: readonly string[], field: PagedFilterField) =>
+      codes.length === 0 && filters[id] === undefined ? [] : [field];
+    const areas = codesOf('area', choices?.areas);
+    const modules = codesOf('module', choices?.modules);
+    const actions = codesOf(
+      'action',
+      choices?.actions.map((one) => one.action),
+    );
+    const targetTypes = codesOf('targetType', choices?.targetTypes);
     const chip = (field: string, value: string) =>
       ts('chip', { field: t(`field.${field}`), value });
     const byLabel = <O extends { readonly label: string }>(options: readonly O[]): O[] =>
@@ -256,9 +268,12 @@ export function ActivityList({
       options: [],
       typed: {
         control: (control) => (
+          // Its own field: a text typed for the other one must not stay in the box.
           <IdControl
+            key={id}
             control={control}
-            accepts={(text) => accepts.test(text)}
+            // The list shows the last 8 characters of an ID, and they find nothing.
+            accepts={(text) => accepts.test(text) && !(id === 'target' && isShortId(text))}
             error={t('id-error')}
           />
         ),
@@ -282,17 +297,12 @@ export function ActivityList({
         label: t('field.actorType'),
         options: ACTOR_TYPES.map((value) => ({ value, label: t(`actor-type.${value}`) })),
       },
-      {
+      ...offered('area', areas, {
         id: 'area',
         label: t('field.area'),
-        options: byLabel(
-          (choices?.areas ?? keep(filters['area'])).map((value) => ({
-            value,
-            label: codeName('area', value),
-          })),
-        ),
-      },
-      searched('action', choices?.actions.map((one) => one.action) ?? [], actionWords),
+        options: byLabel(areas.map((value) => ({ value, label: codeName('area', value) }))),
+      }),
+      ...offered('action', actions, searched('action', actions, actionWords)),
       ...(canPickSellers || seller !== undefined
         ? [
             {
@@ -314,19 +324,14 @@ export function ActivityList({
             } satisfies PagedFilterField,
           ]
         : []),
-      searched('targetType', choices?.targetTypes ?? [], targetWords),
+      ...offered('targetType', targetTypes, searched('targetType', targetTypes, targetWords)),
       byId('target', TARGET),
       byId('request', REQUEST),
-      {
+      ...offered('module', modules, {
         id: 'module',
         label: t('field.module'),
-        options: byLabel(
-          (choices?.modules ?? keep(filters['module'])).map((value) => ({
-            value,
-            label: codeName('module', value),
-          })),
-        ),
-      },
+        options: byLabel(modules.map((value) => ({ value, label: codeName('module', value) }))),
+      }),
     ];
   }, [
     actionWords,
@@ -376,4 +381,5 @@ export function ActivityList({
 }
 
 const keep = (value: string | undefined): readonly string[] => (value === undefined ? [] : [value]);
+const isShortId = (text: string): boolean => /^[0-9a-f]{8}$/i.test(text);
 const isLongId = (value: string): boolean => value.length > 24;

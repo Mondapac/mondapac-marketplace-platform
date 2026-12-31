@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityList, type ActivityListProps } from './activity-list.tsx';
 import { readAddress, writeAddress, type ActivityAddress, type ActivityQuery } from './address.ts';
@@ -22,6 +23,7 @@ export function ActivityView({
   readonly search: string;
   readonly permissionKeys: readonly string[];
 }) {
+  const t = useTranslations('activity-log.list');
   const [opened] = useState(() => readAddress(new URLSearchParams(search)));
   const [start, setStart] = useState<{ readonly query: ActivityQuery; readonly turn: number }>({
     query: opened,
@@ -29,6 +31,11 @@ export function ActivityView({
   });
   const [entry, setEntry] = useState(opened.entry);
   const now = useRef<ActivityAddress>(opened);
+  /** A step back is on its way: a second click on Close must not go back once more. */
+  const closing = useRef(false);
+  const region = useRef<HTMLElement>(null);
+  /** The turn of the list that takes the focus, after a link of the drawer replaced it. */
+  const focusTurn = useRef<number | null>(null);
 
   const write = useCallback((next: ActivityAddress, how: 'push' | 'replace', state: unknown) => {
     now.current = next;
@@ -40,6 +47,7 @@ export function ActivityView({
   useEffect(() => {
     const { pathname } = window.location;
     const back = () => {
+      closing.current = false;
       // Another page of the panel: this one is about to go.
       if (window.location.pathname !== pathname) return;
       const next = readAddress(new URLSearchParams(window.location.search));
@@ -53,6 +61,13 @@ export function ActivityView({
     return () => window.removeEventListener('popstate', back);
   }, []);
 
+  // The row that would get the focus back is gone with the old list.
+  useEffect(() => {
+    if (focusTurn.current !== start.turn) return;
+    focusTurn.current = null;
+    region.current?.focus();
+  }, [start.turn]);
+
   const onQuery = useCallback(
     ({ tab, filters }: ActivityQuery) => {
       const next = { ...now.current, tab, filters };
@@ -62,13 +77,15 @@ export function ActivityView({
   );
   const onOpen = useCallback(
     (row: ActivityRow) => {
-      write({ ...now.current, entry: row.id }, 'push', OPENED);
+      write({ ...now.current, entry: row.id }, 'push', { ...OPENED });
       setEntry(row.id);
     },
     [write],
   );
   const onClose = useCallback(() => {
+    if (closing.current) return;
     if ((window.history.state as { activityEntry?: boolean } | null)?.activityEntry === true) {
+      closing.current = true;
       window.history.back();
       return;
     }
@@ -80,20 +97,23 @@ export function ActivityView({
       const query = { tab: 'all', filters };
       write({ ...query, entry: null }, 'push', null);
       setEntry(null);
-      setStart(({ turn }) => ({ query, turn: turn + 1 }));
+      focusTurn.current = start.turn + 1;
+      setStart({ query, turn: start.turn + 1 });
     },
-    [write],
+    [start.turn, write],
   );
 
   return (
     <>
-      <ActivityList
-        key={start.turn}
-        start={start.query}
-        onOpen={onOpen}
-        onQuery={onQuery}
-        {...list}
-      />
+      <section ref={region} tabIndex={-1} aria-label={t('title')} className="outline-none">
+        <ActivityList
+          key={start.turn}
+          start={start.query}
+          onOpen={onOpen}
+          onQuery={onQuery}
+          {...list}
+        />
+      </section>
       <EntryPanel
         entryId={entry}
         zone={list.zone}

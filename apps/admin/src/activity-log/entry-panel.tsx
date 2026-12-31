@@ -99,6 +99,7 @@ function EntryBody({
   if (failure === 'failed') {
     return (
       <LoadError
+        className=""
         message={t('failed')}
         retryLabel={t('retry')}
         onRetry={() => {

@@ -68,16 +68,16 @@ export interface Person {
   readonly name: string;
 }
 
-/** The record pages an admin can open from here: the target type, the page and its key. */
+/** The record pages an admin can open from here: the target type, the key the page asks for, and the page. */
 const RECORD_PAGES: Readonly<Record<string, readonly [key: string, href: (id: string) => string]>> =
   {
     'sellers.seller': ['sellers.seller.view', (id) => `/sellers/${id}`],
     'ordering.order': ['ordering.order.view', (id) => `/orders/${id}`],
-    'catalog.product': ['catalog.product.view', (id) => `/catalog/products/${id}/edit`],
+    'catalog.product': ['catalog.platform-product.edit', (id) => `/catalog/products/${id}/edit`],
     'commission-payouts.payout': ['commission-payouts.payout.view', (id) => `/payouts/${id}`],
     'identity.role': ['identity.platform-role.view', (id) => `/settings/roles/${id}`],
     'marketing.campaign': ['marketing.campaign.view', (id) => `/campaigns/${id}`],
-    'promotions.promotion': ['promotions.promotion.view', (id) => `/promotions/${id}`],
+    'promotions.promotion': ['promotions.promotion.manage', (id) => `/promotions/${id}`],
     'security.alert': ['security.centre.view', (id) => `/security/alerts/${id}`],
   };
 

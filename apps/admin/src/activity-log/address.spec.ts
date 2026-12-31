@@ -51,6 +51,15 @@ describe('the days of the When filter', () => {
       to: '2026-12-02T14:00:00.000Z',
     });
     expect(whenRange('2026-12-01..2026-12-02', 'UTC', now)?.to).toBe('2026-12-03T00:00:00.000Z');
+    // A day of 23 hours, and one of 25, in two Markets.
+    expect(whenRange('2026-10-04..2026-10-04', 'Australia/Sydney', now)).toEqual({
+      from: '2026-10-03T14:00:00.000Z',
+      to: '2026-10-04T13:00:00.000Z',
+    });
+    expect(whenRange('2026-04-05..2026-04-05', 'Pacific/Auckland', now)).toEqual({
+      from: '2026-04-04T11:00:00.000Z',
+      to: '2026-04-05T12:00:00.000Z',
+    });
     expect(whenRange('today', 'UTC', now)?.from).toBe('2026-12-31T00:00:00.000Z');
     expect(whenRange('soon', 'UTC', now)).toBeNull();
   });

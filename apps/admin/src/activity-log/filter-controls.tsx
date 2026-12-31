@@ -83,10 +83,12 @@ export function ChoiceControl({
   readonly options: readonly SearchSelectOption[];
 }) {
   const labels = useSelectLabels();
+  const t = useTranslations('activity-log.list');
   return (
     <SearchSelect
       label={label}
       hideLabel
+      placeholder={t('choose')}
       labels={labels}
       options={options}
       value={options.find((option) => option.value === value) ?? null}
@@ -107,6 +109,7 @@ export function SellerControl({
 }) {
   const labels = useSelectLabels();
   const t = useTranslations('picker');
+  const tl = useTranslations('activity-log.list');
   const { search, onSearch } = useRowSource(value === '' ? [] : [value], storeReads(csrfToken));
   const options = search.found.map((store) => ({
     value: store.sellerId,
@@ -117,6 +120,7 @@ export function SellerControl({
     <SearchSelect
       label={label}
       hideLabel
+      placeholder={tl('choose')}
       alwaysSearch
       labels={labels}
       options={options}

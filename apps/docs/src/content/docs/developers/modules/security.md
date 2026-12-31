@@ -27,7 +27,7 @@ It does not block anybody. Limits and refusals belong to the platform code and t
 
 Every module writes an **audit record** when somebody changes something. `security` reads those records for the admin panel: a list, and one record in full. The page is **Audit Logs › Activity**.
 
-- **Who may read it.** Only a Platform Administrator, with the permission `security.audit-log.view`.
+- **Who may read it.** A role with the protected permission `security.audit-log.view`: Platform Administrator, or a role to which a Platform Administrator gave it.
 - **The list** shows the time, the person, the action, the record it is about and the names of the changed fields. It never shows a value. The filters are time, person, kind of actor, module, area, action, seller, record and request. The total stops at 10,000. One more route gives the choices of those filters with their names, and saved filters live in `lists` under `admin.security.audit-log`.
 - **One record** also shows the values from before and after. An amount, a rate, points and a postcode need the permission of the module they come from; without it the answer says `withheld`. Session ids are never shown.
 - **Reading is recorded too.** Opening the list writes one record for each admin in an hour. Opening a record writes one for each admin and record in an hour. An admin can open 300 records in an hour.

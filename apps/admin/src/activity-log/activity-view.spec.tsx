@@ -8,7 +8,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { ActivityView } from './activity-view.tsx';
-import type { ActivityEntry, ActivityRow, EntryField } from './types.ts';
+import { recordHref, type ActivityEntry, type ActivityRow, type EntryField } from './types.ts';
 
 const call = vi.mocked(callApi);
 const id = (n: number) => `01990000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -180,6 +180,66 @@ describe('the Activity list', () => {
   });
 });
 
+describe('the filter panel', () => {
+  const panelWith = async (field: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: /^Filter/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
+    const fields = screen.getAllByRole<HTMLSelectElement>('combobox', { name: 'Field' });
+    const last = fields.at(-1)!;
+    const names = [...last.options].map((option) => option.text);
+    const choose = (name: string) =>
+      fireEvent.change(last, {
+        target: { value: [...last.options].find((option) => option.text === name)!.value },
+      });
+    if (names.includes(field)) choose(field);
+    return { names, choose };
+  };
+
+  it('empties the box when the field changes, and refuses the short ID of the list', async () => {
+    open();
+    await screen.findByText('Sara Ahmadi');
+    const { choose } = await panelWith('Record ID');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'request-0001' } });
+    choose('Request ID');
+    const box = screen.getByRole<HTMLInputElement>('textbox');
+    expect(box.value).toBe('');
+    choose('Record ID');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '0000000a' } });
+    expect(screen.getByText(/This is not a whole ID/)).toBeTruthy();
+  });
+
+  it('leaves out what it has no choices for, and keeps a chosen one', async () => {
+    const answers = call.getMockImplementation()!;
+    call.mockImplementation(((method: string, path: string) =>
+      path === 'security/admin/audit-log/filters'
+        ? Promise.resolve(failure(500))
+        : answers(method as never, path)) as never);
+    open('action=sellers.minimum-order.changed');
+    await screen.findByText('Sara Ahmadi');
+    const { names } = await panelWith('Action');
+    expect(names).not.toContain('Area');
+    expect(names).not.toContain('Record type');
+    expect(names).not.toContain('Module');
+    expect(screen.getAllByText("Changed a seller's minimum order").length).toBeGreaterThan(2);
+  });
+});
+
+describe('the page of a record', () => {
+  it.each([
+    ['sellers.seller', 'sellers.seller.view', '/sellers/'],
+    ['ordering.order', 'ordering.order.view', '/orders/'],
+    ['catalog.product', 'catalog.platform-product.edit', '/catalog/products/'],
+    ['commission-payouts.payout', 'commission-payouts.payout.view', '/payouts/'],
+    ['identity.role', 'identity.platform-role.view', '/settings/roles/'],
+    ['marketing.campaign', 'marketing.campaign.view', '/campaigns/'],
+    ['promotions.promotion', 'promotions.promotion.manage', '/promotions/'],
+    ['security.alert', 'security.centre.view', '/security/alerts/'],
+  ])('of %s asks for the key of that page, %s', (type, key, start) => {
+    expect(recordHref({ type, id: SHOP }, [key])?.startsWith(`${start}${SHOP}`)).toBe(true);
+    expect(recordHref({ type, id: SHOP }, ['security.audit-log.view'])).toBeNull();
+  });
+});
+
 describe('one record', () => {
   const openFirst = async () => {
     open();
@@ -211,8 +271,28 @@ describe('one record', () => {
     expect(window.location.pathname + window.location.search).toBe('/security/activity');
   });
 
+  it('goes back once, also after a double click on Close', async () => {
+    const panel = await openFirst();
+    const back = vi.spyOn(window.history, 'back');
+    const close = within(panel).getByRole('button', { name: 'Close' });
+    fireEvent.click(close);
+    fireEvent.click(close);
+    expect(back).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    back.mockRestore();
+    expect(window.location.search).toBe('');
+    // The next record opens and closes as the first one did.
+    fireEvent.click(
+      screen.getAllByRole('button', { name: "Changed a seller's minimum order" })[0]!,
+    );
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Close' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it.each([
-    [404, 'This record was not found.'],
+    [404, /This record was not found/],
     [403, 'You don’t have access to this record.'],
     [429, /You opened many records/],
   ])('answers %i in the drawer, beside the list', async (status, text) => {
@@ -242,7 +322,9 @@ describe('one record', () => {
     expect(listed().at(-1)!.has('from')).toBe(false);
     expect(window.location.search).toBe('?request=request-0001');
     expect(screen.queryByRole('dialog')).toBeNull();
-    // Back: the record again, over the list it was opened from.
+    // The row that opened the drawer is gone: the focus goes to the new list, not to the page's top.
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Activity' }));
+    // Back: the record again, over the same view and filters (a search is not in the address).
     window.history.back();
     await waitFor(() => expect(params().get('entry')).toBe(FIRST));
     await waitFor(() => expect(listed().at(-1)!.has('from')).toBe(true));
@@ -313,7 +395,7 @@ describe('the values of a record', () => {
     ];
     expect(await cells({ fields }, 'Status')).toEqual([
       'Not recorded',
-      'Needs the permission to see it in its own page',
+      'Your role can’t see this value',
     ]);
     cleanup();
     expect((await cells({ fields }, 'Session ID'))[0]).toBe('Never shown');
@@ -326,6 +408,10 @@ describe('the values of a record', () => {
       body: entryOf({ fields: [field('reasonGiven', 'boolean', undefined, true)] }),
     };
     open(`entry=${FIRST}`);
-    expect(await screen.findByText('Kept on the record itself, not in this log.')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'Kept on the page of the seller, order or other item, not in this log.',
+      ),
+    ).toBeTruthy();
   });
 });
