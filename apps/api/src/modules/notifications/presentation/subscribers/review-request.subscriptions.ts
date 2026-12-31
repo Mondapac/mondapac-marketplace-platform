@@ -19,6 +19,7 @@ export function reviewRequestSubscriptions(record: RecordReviewRequest): Registe
     subscription({
       name: REVIEW_REQUEST_SUBSCRIBER,
       event: SellerOrderDelivered,
+      inbox: 'none',
       handle: async (event, _delivery, context) => {
         const result = await record.execute(context, {
           orderId: event.payload.orderId,

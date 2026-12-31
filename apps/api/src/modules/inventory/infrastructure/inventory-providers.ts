@@ -55,7 +55,7 @@ import {
   RATE_COUNTER_REPOSITORY,
   type RateCounterRepository,
 } from '../application/ports/rate-counter.repository';
-import { HmacRateCounterKeys, localInventorySecret } from './hmac-rate-counter-keys';
+import { HmacRateCounterKeys, inventoryStackSecret } from './hmac-rate-counter-keys';
 import { PrismaRateCounterRepository } from './prisma-rate-counter.repository';
 
 const INVENTORY_SECRET = Symbol('INVENTORY_SECRET');
@@ -136,7 +136,7 @@ export const inventoryProviders: readonly FactoryProvider[] = [
     // The local stand-in of the inventory stack secret refuses production (K1).
     provide: INVENTORY_SECRET,
     inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): Uint8Array => localInventorySecret(config),
+    useFactory: (config: AppConfig): Uint8Array => inventoryStackSecret(config),
   },
   {
     provide: RATE_COUNTER_KEYS,

@@ -20,7 +20,7 @@ import {
   THROTTLE_REPOSITORY,
   type ThrottleRepository,
 } from '../../application/ports/throttle.repository';
-import { HmacThrottleKeys, localThrottleSecret } from './hmac-throttle-keys';
+import { HmacThrottleKeys, identityThrottleSecret } from './hmac-throttle-keys';
 import { PrismaSessionRepository } from './prisma-session.repository';
 import { PrismaSignInRecordRepository } from './prisma-sign-in-record.repository';
 import { PrismaThrottleRepository } from './prisma-throttle.repository';
@@ -57,6 +57,6 @@ export const sessionProviders: readonly FactoryProvider[] = [
     provide: THROTTLE_KEYS,
     inject: [APP_CONFIG],
     useFactory: (config: AppConfig): ThrottleKeys =>
-      new HmacThrottleKeys(localThrottleSecret(config)),
+      new HmacThrottleKeys(identityThrottleSecret(config)),
   },
 ];

@@ -11,6 +11,9 @@ const PRODUCTION_REDIS = {
   REDIS_PASSWORD: 'a-long-secret-from-k1',
 };
 
+/** The server's own secret a production configuration needs (ADR-0084); not a real value. */
+const STACK_SECRET = '0123456789abcdef'.repeat(4);
+
 /** Loads config with a valid DATABASE_URL and APP_ROLE unless the test overrides them. */
 function loadAppConfig(env: Record<string, string | undefined>) {
   return load({ DATABASE_URL, APP_ROLE: 'api', ...env });
@@ -65,6 +68,7 @@ describe('loadAppConfig', () => {
       externalAccountHmac: { keys: {}, currentVersion: null },
       agentsHmac: { keys: {}, currentVersion: null },
       emailMarkHmac: { keys: {}, currentVersion: null },
+      stackSecret: null,
       promotionsCodePepper: null,
       assistantPreviewTokenKey: null,
       securityOnCallFile: null,
@@ -128,6 +132,7 @@ describe('loadAppConfig', () => {
           HOSTED_MARKETS: 'AU',
           NODE_ENV: 'production',
           CLAMD_HOST: 'clamd',
+          STACK_SECRET,
           REDIS_URL: 'rediss://cache.internal',
           REDIS_USERNAME: 'mondapac-rate-limit',
           REDIS_PASSWORD: 'a-long-secret-from-k1',
@@ -416,6 +421,7 @@ describe('loadAppConfig', () => {
         HOSTED_MARKETS: 'AU',
         NODE_ENV: 'production',
         CLAMD_HOST: 'clamav',
+        STACK_SECRET,
         ...PRODUCTION_REDIS,
       };
       expect(
@@ -1363,6 +1369,47 @@ describe('loadAppConfig', () => {
     );
   });
 
+  it('requires a stack secret of 32 bytes in hex in production, and accepts no other form', () => {
+    const production = {
+      HOSTED_MARKETS: 'AU',
+      NODE_ENV: 'production',
+      CLAMD_HOST: 'clamav',
+      ...PRODUCTION_REDIS,
+    };
+    expect(loadAppConfig({ ...production, STACK_SECRET }).stackSecret).toBe(STACK_SECRET);
+    expect(() => loadAppConfig(production)).toThrow(/STACK_SECRET: required when NODE_ENV/);
+    for (const value of ['', 'a'.repeat(63), 'g'.repeat(64), `${'A'.repeat(64)}`]) {
+      expect(() => loadAppConfig({ ...production, STACK_SECRET: value })).toThrow(/STACK_SECRET/);
+    }
+    // The refused value is a secret all the same: the message never repeats it.
+    expect(() => loadAppConfig({ ...production, STACK_SECRET: 'not-hex-value' })).not.toThrow(
+      /not-hex-value/,
+    );
+  });
+
+  it.each([
+    'PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K1',
+    'AGENTS_HMAC_KEY_K1',
+    'IDENTITY_EMAIL_MARK_HMAC_KEY_K2',
+    'PROMOTIONS_CODE_PEPPER',
+    'ASSISTANT_PREVIEW_TOKEN_KEY',
+  ])('refuses the published example value of %s in production, without repeating it', (name) => {
+    const production = {
+      HOSTED_MARKETS: 'AU',
+      NODE_ENV: 'production',
+      CLAMD_HOST: 'clamav',
+      STACK_SECRET,
+      ...PRODUCTION_REDIS,
+    };
+    const example = 'dev-only-replace-me-0123456789abcdef';
+    const refused = () => loadAppConfig({ ...production, [name]: example });
+    expect(refused).toThrow(`${name}: a dev-only placeholder is refused`);
+    expect(refused).not.toThrow(example);
+    expect(() =>
+      loadAppConfig({ ...production, [name]: example.replace('dev-', 'our-') }),
+    ).not.toThrow();
+  });
+
   it('requires the virus scanner in production, so no certificate file is stored unscanned', () => {
     expect(() => loadAppConfig({ HOSTED_MARKETS: 'AU', NODE_ENV: 'production' })).toThrow(
       'CLAMD_HOST',
@@ -1372,6 +1419,7 @@ describe('loadAppConfig', () => {
         HOSTED_MARKETS: 'AU',
         NODE_ENV: 'production',
         CLAMD_HOST: 'clamav',
+        STACK_SECRET,
         ...PRODUCTION_REDIS,
       }).malwareScanner,
     ).not.toBeNull();
@@ -1511,6 +1559,7 @@ describe('loadAppConfig', () => {
           NODE_ENV: nodeEnv,
           HOSTED_MARKETS: 'AU',
           CLAMD_HOST: 'clamav',
+          STACK_SECRET,
           ...PRODUCTION_REDIS,
           MIGRATION_DATABASE_URL: value,
         });
