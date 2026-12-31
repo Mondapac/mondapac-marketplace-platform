@@ -2986,6 +2986,10 @@
     "rule": "system"
   },
   {
+    "name": "ordering.claim-unconfirmed-payments",
+    "rule": "system"
+  },
+  {
     "name": "ordering.comparable-payments",
     "rule": "system"
   },
@@ -3374,6 +3378,10 @@
   {
     "name": "payments.receive-stripe-event",
     "rule": "anonymous"
+  },
+  {
+    "name": "payments.reconcile-card-payments",
+    "rule": "system"
   },
   {
     "name": "payments.record-missed-transfers",

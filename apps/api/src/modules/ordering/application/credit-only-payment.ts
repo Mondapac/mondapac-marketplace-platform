@@ -35,7 +35,7 @@ export function creditOnlyStep(
               isLinked: (fresh) => fresh.paymentState === 'authorised',
               linked: async (saved) => {
                 const now = deps.clock.now();
-                await deps.orders.scheduleCreditFinish(
+                await deps.orders.schedulePaymentFinish(
                   context.market,
                   saved.id,
                   now.add(FINISH_AFTER),
