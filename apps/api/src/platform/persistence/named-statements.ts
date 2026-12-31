@@ -914,7 +914,8 @@ export interface NamedStatements {
   /**
    * A page of payouts by id after `after`, compared with the seller ledger and with the journal of
    * payout money, in one snapshot, at most `limit` faults (accounting 1.4):
-   * - `order-paid`: a payout took for a seller order what the seller ledger never said it was worth;
+   * - `order-paid`: a payout took for a seller order what the seller ledger did not say it was worth when
+   *   the payout was made;
    * - `journal-payable`, `-transit`, `-cash`: an account of the journal does not say what the
    *   payout's orders and its state say.
    * Reads only; takes no lock.
@@ -2175,6 +2176,14 @@ export const SIGNED_LEDGER_AMOUNT = Prisma.raw(`CASE WHEN l.kind IN (
                  'commission-tax', 'seller-points', 'seller-points-tax')
                THEN -l.amount ELSE l.amount END`);
 
+/**
+ * A payout carries the time its run began and reads the ledger during the run, so a row written up to
+ * this long after that time may be in its amount: the longest run, with room.
+ */
+const PAYOUT_READS_WITHIN = Prisma.raw(`interval '15 minutes'`);
+/** A ledger row carries the time its unit began: one this much older may not have been there to read. */
+const LEDGER_COMMITS_WITHIN = Prisma.raw(`interval '2 minutes'`);
+
 /** The statement of `commission-payouts.payout-book-faults`: the page, then its two comparisons. */
 export function payoutBookFaultsStatement(
   market: MarketContext,
@@ -2187,14 +2196,14 @@ export function payoutBookFaultsStatement(
   // are a debt of the seller, not the payout's own money.
   return Prisma.sql`
     WITH page AS (
-      SELECT p.id, p.seller_id, p.currency, p.state, p.transfer_minor,
+      SELECT p.id, p.seller_id, p.currency, p.state, p.transfer_minor, p.created_at,
              p.state IN ('instructing', 'instructed', 'paid', 'settled-by-netting') AS counted
         FROM "commission_payouts"."payouts" AS p
        WHERE p.market_id = ${marketId} AND p.tenant_id = ${tenantId} AND p.id > ${after}::uuid
        ORDER BY p.id
        LIMIT ${page}::int4
     ), items AS (
-      SELECT i.payout_id, i.seller_order_id, i.amount_minor, g.seller_id, g.currency
+      SELECT i.payout_id, i.seller_order_id, i.amount_minor, g.seller_id, g.currency, g.created_at
         FROM page AS g
         JOIN "commission_payouts"."payout_items" AS i
           ON i.market_id = ${marketId} AND i.tenant_id = ${tenantId} AND i.payout_id = g.id
@@ -2210,9 +2219,12 @@ export function payoutBookFaultsStatement(
        WHERE j.kind IN ('payout-instructed', 'payout-netting', 'payout-unwound', 'transfer-settled')
        GROUP BY j.payout_id
     ), worth AS (
-      SELECT i.payout_id, i.seller_order_id,
+      -- What each order was worth from one ledger row to the next.
+      SELECT i.payout_id, i.seller_order_id, l.recorded_at AS since,
              SUM(${SIGNED_LEDGER_AMOUNT})
-               OVER (PARTITION BY i.payout_id, i.seller_order_id ORDER BY l.recorded_at) AS total
+               OVER (PARTITION BY i.payout_id, i.seller_order_id ORDER BY l.recorded_at) AS total,
+             LEAD(l.recorded_at)
+               OVER (PARTITION BY i.payout_id, i.seller_order_id ORDER BY l.recorded_at) AS until
         FROM items AS i
         JOIN "commission_payouts"."ledger_entries" AS l
           ON l.market_id = ${marketId} AND l.tenant_id = ${tenantId}
@@ -2220,8 +2232,14 @@ export function payoutBookFaultsStatement(
          AND l.currency = i.currency
     ), orders AS (
       SELECT i.seller_order_id, i.seller_id, i.currency, i.amount_minor,
-             COALESCE(MAX(w.total), 0) AS most,
-             COALESCE(BOOL_OR(w.total = i.amount_minor), false) AS said
+             COALESCE(MAX(w.total) FILTER (
+               WHERE w.since <= i.created_at AND (w.until IS NULL OR w.until > i.created_at)
+             ), 0) AS worth,
+             COALESCE(BOOL_OR(
+               w.total = i.amount_minor
+               AND w.since <= i.created_at + ${PAYOUT_READS_WITHIN}
+               AND (w.until IS NULL OR w.until >= i.created_at - ${LEDGER_COMMITS_WITHIN})
+             ), false) AS said
         FROM items AS i
         LEFT JOIN worth AS w
           ON w.payout_id = i.payout_id AND w.seller_order_id = i.seller_order_id
@@ -2238,7 +2256,7 @@ export function payoutBookFaultsStatement(
         LEFT JOIN posted AS j ON j.payout_id = g.id
     ), faults AS (
       SELECT 'order-paid' AS kind, o.seller_order_id AS subject_id, o.seller_id, o.currency,
-             o.most AS expected, o.amount_minor AS actual
+             o.worth AS expected, o.amount_minor AS actual
         FROM orders AS o WHERE NOT o.said
       UNION ALL
       SELECT 'journal-payable', b.id, b.seller_id, b.currency, b.payable, b.posted_payable

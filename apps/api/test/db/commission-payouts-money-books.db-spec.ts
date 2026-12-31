@@ -230,7 +230,7 @@ describe.each(TEST_MARKETS)('money books in market %s (database)', (code) => {
       expect(await faultsOf([item.sellerOrderId])).toEqual([]);
     });
 
-    it('finds an order paid with an amount its ledger never said, also of another seller', async () => {
+    it('finds an order paid with an amount its ledger did not say, also of another seller', async () => {
       const sellerId = ids.next<'Seller'>();
       const wrong = { ...(await order(sellerId, 9000n)), amount: 9001n };
       const unknown = { sellerOrderId: ids.next<'SellerOrder'>(), amount: 500n };
@@ -261,6 +261,44 @@ describe.each(TEST_MARKETS)('money books in market %s (database)', (code) => {
       // The same answer in small pages; the other Market never sees them.
       expect(await faultsOf(subjects, 2)).toHaveLength(3);
       expect(await faultsOf(subjects, 1000, other)).toEqual([]);
+    });
+
+    it('finds an old amount: the ledger had gone down before the payout was made', async () => {
+      const sellerId = ids.next<'Seller'>();
+      const paidLate = async (reducedAt: Temporal.Instant) => {
+        const sellerOrderId = ids.next<'SellerOrder'>();
+        await write(
+          entry(sellerId, sellerOrderId, 'sale', 9000n, T0.subtract({ hours: 48 })),
+          entry(sellerId, sellerOrderId, 'refund-sale', 4000n, reducedAt),
+        );
+        return { sellerOrderId, amount: 9000n };
+      };
+      const old = await paidLate(T0.subtract({ minutes: 3 }));
+      const atOnce = await paidLate(T0.subtract({ minutes: 1 }));
+      // Worth 9000 only since a row that came long after the payout was made.
+      const early = { ...(await order(sellerId, 8000n)), amount: 9000n };
+      await write(
+        entry(sellerId, early.sellerOrderId, 'sale', 1000n, T0.add({ minutes: 16 })),
+      );
+      const duringRun = { ...(await order(sellerId, 8000n)), amount: 9000n };
+      await write(
+        entry(sellerId, duringRun.sellerOrderId, 'sale', 1000n, T0.add({ minutes: 9 })),
+      );
+      const items = [old, atOnce, early, duringRun];
+      await payoutIn('paid', sellerId, items);
+      const found = await faultsOf(items.map(({ sellerOrderId }) => sellerOrderId));
+      expect(
+        found.map(({ subjectRef, ours, stripe }) => [
+          subjectRef,
+          ours!.amountMinor,
+          stripe!.amountMinor,
+        ]),
+      ).toEqual(
+        [
+          [old.sellerOrderId, 5000n, 9000n],
+          [early.sellerOrderId, 8000n, 9000n],
+        ].sort(([a], [b]) => (String(a) < String(b) ? -1 : 1)),
+      );
     });
 
     it('finds a journal that does not say what the payout says', async () => {
