@@ -121,7 +121,7 @@ ALTER TABLE "platform"."audit_check_runs"
   ADD CONSTRAINT "audit_check_runs_numbers_check"
     CHECK ("seals_checked" >= 0 AND "findings" >= 0 AND "from_seq" >= 1 AND "pinned_head" >= 1),
   ADD CONSTRAINT "audit_check_runs_anchors_check"
-    CHECK ("anchors" IN ('not-set-up', 'read', 'unreadable'));
+    CHECK ("anchors" IN ('not-set-up', 'read', 'recent', 'unreadable'));
 
 ALTER TABLE "platform"."audit_check_findings"
   ADD CONSTRAINT "audit_check_findings_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),

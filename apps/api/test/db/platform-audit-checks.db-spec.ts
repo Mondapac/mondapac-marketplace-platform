@@ -29,6 +29,7 @@ import { ID_GENERATOR } from '../../src/platform/ids/ids.module';
 import { PLATFORM_TENANT_ID } from '../../src/platform/market-context/tenant';
 import { PrismaAuditChecks } from '../../src/platform/persistence/audit/prisma-audit-checks';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
+import { RecordingAnchor } from '../support/in-memory-audit-chain';
 import { testAppConfig, TEST_MARKETS } from '../support/test-config';
 import { asWorkerLogin, ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
@@ -80,12 +81,17 @@ describe('the results of the audit check', () => {
             findings,
             findingTotals: totals,
             totalsAtLeast: [],
-            anchors: 'not-set-up',
+            anchorsMissing: null,
+            epoch: 1,
+            outsideCopy: 'not-set-up',
+            anchorsRead: 0,
+            newestAnchor: null,
             complete: true,
             ...answer,
           };
         },
       } as unknown as AuditVerifier,
+      new RecordingAnchor(),
       app.get<IdGenerator>(ID_GENERATOR),
       clock,
     );
@@ -411,11 +417,11 @@ describe('the results of the audit check', () => {
     it('checks in full after a check that did not complete, and only that one clears it', async () => {
       await runner.scheduled(context);
       later({ hours: 1 });
-      answer = { complete: false, anchors: 'unreadable' };
+      answer = { complete: false, outsideCopy: 'incomplete', anchorsMissing: 'Unknown' };
       await runner.scheduled(context);
       expect(await findings()).toEqual(['audit.anchor.unreadable open']);
       later({ hours: 1 });
-      answer = { anchors: 'read' };
+      answer = { outsideCopy: 'read' };
       await runner.scheduled(context);
       expect(modes).toEqual(['full', 'incremental', 'full']);
       expect(await findings()).toEqual(['audit.anchor.unreadable cleared']);

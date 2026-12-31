@@ -26,6 +26,7 @@ import {
   type AnchorSource,
   type ChainAnchor,
   type StoredAnchor,
+  type VerifiedChain,
 } from '../../src/platform/audit/anchor-sink';
 import type { UnitOfWork, UnitOfWorkOptions } from '../../src/platform/unit-of-work/unit-of-work';
 
@@ -436,6 +437,14 @@ export class RecordingAnchor implements AnchorSink, AnchorSource {
     if (this.conflict) return Promise.reject(new AnchorConflictError());
     if (this.down) return Promise.reject(new Error('anchor unreachable'));
     this.heartbeats.push(anchor);
+    return Promise.resolve();
+  }
+
+  readonly verifiedChains: VerifiedChain[] = [];
+
+  verified(chain: VerifiedChain): Promise<void> {
+    if (this.down) return Promise.reject(new Error('anchor unreachable'));
+    this.verifiedChains.push(chain);
     return Promise.resolve();
   }
 

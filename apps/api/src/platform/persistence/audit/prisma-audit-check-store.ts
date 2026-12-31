@@ -94,6 +94,7 @@ export class PrismaAuditCheckStore implements AuditCheckStore {
         marketId: market.marketId,
         kind: 'full',
         state: 'complete',
+        pinnedHead: { not: null },
         startedAt: { lte: dateOf(now) },
       },
       orderBy: { startedAt: 'desc' },

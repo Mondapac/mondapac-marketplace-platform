@@ -5,7 +5,10 @@ import { TransactionConflictError } from '../unit-of-work/errors';
 import type { UnitOfWork } from '../unit-of-work/unit-of-work';
 import { logAuditAlert, type AuditAlertCode } from './audit-alerts';
 import {
+  ANCHOR_ALERT_AGAIN_AFTER,
+  ANCHOR_ALERT_EVERY,
   ANCHOR_RETRY_EVERY,
+  ANCHOR_SEND_MS,
   CHECKPOINT_EVERY,
   CHECKPOINT_ROWS,
   CURRENT_EPOCH,
@@ -49,6 +52,9 @@ import {
 /** The part of a run's time in which a new batch may still start; the rest is margin. */
 const RUN_BUDGET_MS = SEAL_JOB_MAX_RUN_MS - 15_000;
 
+/** The part of a run's time in which an anchor may still be sent, so that a run ends in time. */
+const SEND_BUDGET_MS = SEAL_JOB_MAX_RUN_MS - ANCHOR_SEND_MS;
+
 /** The far end of the uuid order: a key above every id at one instant. */
 const MAX_UUID = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
 
@@ -89,17 +95,23 @@ interface MarketState {
    * the head, would otherwise put off every anchor.
    */
   checkpoint: { readonly at: Temporal.Instant; readonly chainSeq: bigint } | null;
-  /** A checkpoint written to the database that the anchor store did not take yet. */
+  /** The last head anchored without a checkpoint row, because nothing followed it for an hour. */
+  quietAnchor: bigint | null;
+  /** A checkpoint the anchor store did not take yet. */
   unsent: AnchoredHead | null;
   /**
    * After a failed send, that kind of anchor is not sent again before this. Each has its own: a
    * checkpoint that cannot be sent must not hold back the heartbeat.
    */
   readonly retryAt: Record<AnchorKind, Temporal.Instant | null>;
-  /** Whether this process sent an anchor at all; with no `retryAt`, sending works. */
+  /** Whether the store took an anchor of this process at all; with nothing `failing`, it works. */
   anchorSent: boolean;
   /** What the run under way found, for {@link SealerFindings}. */
   found: SealerFinding[];
+  /** The kinds of anchor whose last send failed: an outage of the store while there is one. */
+  readonly failing: Set<AnchorKind>;
+  /** When `audit.anchor.failed` was last alerted, and whether that was in this outage. */
+  outageAlert: { readonly at: Temporal.Instant; readonly current: boolean } | null;
   /** The head seen at the end of the previous run; undefined before the first run. */
   lastHeadSeq: bigint | null | undefined;
   stalledRuns: number;
@@ -151,6 +163,7 @@ type BatchOutcome =
  *    alerting `audit.seal.late-row`.
  * 5. **Checkpoint,** in the unit of a batch that moved the head, when 1 hour or 10 000 seals
  *    passed since the last one of this process (or it wrote none yet); sent to the `AnchorSink` after commit.
+ *    A head that then stays quiet is anchored too, an hour after that checkpoint, with no row.
  * 6. **Heartbeat** of the current head to the `AnchorSink` once per UTC date, with no checkpoint row.
  * 7. **Lag:** `audit.seal.lagging` when the oldest settled unsealed row is older than 15 min.
  * 8. **Stalled:** `audit.seal.stalled` when rows wait (on either side of the watermark) and the
@@ -188,10 +201,7 @@ export class AuditSealer {
     try {
       const run = await this.runOnce(context, state);
       if (run.ended === 'idle' || run.ended === 'time-spent') over.push(...SEALER_CONDITIONS);
-      const { checkpoint, heartbeat } = state.retryAt;
-      if (state.anchorSent && checkpoint === null && heartbeat === null) {
-        over.push('audit.anchor.failed');
-      }
+      if (state.anchorSent && state.failing.size === 0) over.push('audit.anchor.failed');
       return run;
     } catch (error) {
       state.stalledRuns += 1;
@@ -330,9 +340,26 @@ export class AuditSealer {
     state.stalledRuns = pending && !moved ? state.stalledRuns + 1 : 0;
     this.alertStalled(marketId, state, headSeq);
 
-    // Step 5, again: a checkpoint the anchor store did not take.
-    if (state.unsent !== null && this.maySend('checkpoint', state))
+    // Step 5, again: rows that were followed by silence are anchored an hour after the last
+    // checkpoint, once. There is no checkpoint row, because the head did not move (F2). A process
+    // that sent none yet cannot know what the one before it still owed, so it sends the head now.
+    if (
+      !stopped &&
+      head !== null &&
+      state.unsent === null &&
+      head.chainSeq !== state.quietAnchor &&
+      (state.checkpoint === null ||
+        (head.chainSeq > state.checkpoint.chainSeq &&
+          Temporal.Instant.compare(started, state.checkpoint.at.add(CHECKPOINT_EVERY)) >= 0))
+    ) {
+      state.quietAnchor = head.chainSeq;
+      state.unsent = head;
+    }
+    // And a checkpoint the anchor store did not take.
+    const sendUntil = started.add({ milliseconds: SEND_BUDGET_MS });
+    if (state.unsent !== null && this.maySend('checkpoint', state, sendUntil)) {
       await this.sendCheckpoint(market, state);
+    }
 
     // Step 6: one heartbeat per UTC date, and one after a restart (the anchor's key is the date,
     // so a second one changes nothing), never for a Market whose sealing stopped.
@@ -341,7 +368,7 @@ export class AuditSealer {
       !stopped &&
       head !== null &&
       state.heartbeatDate !== today &&
-      this.maySend('heartbeat', state)
+      this.maySend('heartbeat', state, sendUntil)
     ) {
       if (await this.send('heartbeat', market, state, head)) state.heartbeatDate = today;
     }
@@ -597,14 +624,19 @@ export class AuditSealer {
     }
   }
 
-  private maySend(kind: AnchorKind, state: MarketState): boolean {
+  /** Whether a run that must end in time may send now; the next run follows in 10 seconds. */
+  private maySend(kind: AnchorKind, state: MarketState, until: Temporal.Instant): boolean {
+    const now = this.clock.now();
     const retryAt = state.retryAt[kind];
-    return retryAt === null || Temporal.Instant.compare(this.clock.now(), retryAt) >= 0;
+    return (
+      Temporal.Instant.compare(now, until) < 0 &&
+      (retryAt === null || Temporal.Instant.compare(now, retryAt) >= 0)
+    );
   }
 
   /**
-   * Sends one anchor; the sealer continues whatever happens. An outage alerts
-   * `audit.anchor.failed` (false: send again); other content under the key is
+   * Sends one anchor; the sealer continues whatever happens. A failed send answers false: send
+   * again. It alerts `audit.anchor.failed` once per outage ({@link sendFailed}); other content under the key is
    * `audit.anchor.mismatch` (true: sending again cannot change it, and the verifier reports it on
    * every run).
    */
@@ -626,34 +658,63 @@ export class AuditSealer {
       await (kind === 'checkpoint'
         ? this.anchors.checkpoint(anchor)
         : this.anchors.heartbeat(anchor));
-      state.retryAt[kind] = null;
-      state.anchorSent = true;
+      this.sendAnswered(kind, state, anchor);
       return true;
     } catch (error) {
-      const conflict = error instanceof AnchorConflictError;
-      logAuditAlert(
-        this.logger,
-        conflict ? 'audit.anchor.mismatch' : 'audit.anchor.failed',
-        { marketId: market.marketId, epoch: head.epoch, chainSeq: head.chainSeq },
-        {
-          anchor: kind,
-          ...(error instanceof AnchorStoreUnavailableError ? { reason: error.reason } : {}),
-        },
-      );
-      state.found.push(
-        conflict
-          ? {
-              code: 'audit.anchor.mismatch',
-              epoch: head.epoch,
-              chainSeq: head.chainSeq,
-              auditLogId: null,
-              observed: null,
-            }
-          : { code: 'audit.anchor.failed', ...NO_PLACE },
-      );
-      if (!conflict) state.retryAt[kind] = this.clock.now().add(ANCHOR_RETRY_EVERY);
-      return conflict;
+      if (error instanceof AnchorConflictError) {
+        logAuditAlert(this.logger, 'audit.anchor.mismatch', anchor, { anchor: kind });
+        state.found.push({
+          code: 'audit.anchor.mismatch',
+          epoch: head.epoch,
+          chainSeq: head.chainSeq,
+          auditLogId: null,
+          observed: null,
+        });
+        this.sendAnswered(kind, state, anchor);
+        return true;
+      }
+      const reason = error instanceof AnchorStoreUnavailableError ? error.reason : null;
+      this.sendFailed(kind, state, anchor, reason);
+      return false;
     }
+  }
+
+  /** The store answered. When nothing else fails, an outage is over. */
+  private sendAnswered(kind: AnchorKind, state: MarketState, { marketId }: ChainAnchor): void {
+    state.retryAt[kind] = null;
+    state.anchorSent = true;
+    if (!state.failing.delete(kind) || state.failing.size > 0) return;
+    this.logger.log({ msg: 'audit.anchor.recovered', marketId });
+    if (state.outageAlert !== null) {
+      state.outageAlert = { at: state.outageAlert.at, current: false };
+    }
+  }
+
+  /**
+   * One alert per outage, not one for each send: again only a day later while it lasts, and for a
+   * new outage at most once an hour, so a store that comes and goes does not flood either. Every
+   * other failed send is a warning line.
+   */
+  private sendFailed(
+    kind: AnchorKind,
+    state: MarketState,
+    anchor: ChainAnchor,
+    reason: string | null,
+  ): void {
+    const now = this.clock.now();
+    state.retryAt[kind] = now.add(ANCHOR_RETRY_EVERY);
+    state.failing.add(kind);
+    // Kept each time: one finding with one alert while it lasts (PA 8.1).
+    state.found.push({ code: 'audit.anchor.failed', ...NO_PLACE });
+    const last = state.outageAlert;
+    const wait = last?.current === true ? ANCHOR_ALERT_AGAIN_AFTER : ANCHOR_ALERT_EVERY;
+    const detail = { anchor: kind, ...(reason === null ? {} : { reason }) };
+    if (last !== null && Temporal.Instant.compare(now, last.at.add(wait)) < 0) {
+      this.logger.warn({ msg: 'audit.anchor.retry', marketId: anchor.marketId, ...detail });
+      return;
+    }
+    state.outageAlert = { at: now, current: true };
+    logAuditAlert(this.logger, 'audit.anchor.failed', anchor, detail);
   }
 
   /** One alert line about a place in the chain, kept for {@link SealerFindings} too. */
@@ -675,10 +736,13 @@ export class AuditSealer {
         lateScanAt: null,
         heartbeatDate: null,
         checkpoint: null,
+        quietAnchor: null,
         unsent: null,
         retryAt: { checkpoint: null, heartbeat: null },
         anchorSent: false,
         found: [],
+        failing: new Set(),
+        outageAlert: null,
         lastHeadSeq: undefined,
         stalledRuns: 0,
       };

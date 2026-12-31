@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { IdGenerator } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
-import { FakeUnitOfWork } from '../../../test/support/in-memory-audit-chain';
+import { FakeUnitOfWork, RecordingAnchor } from '../../../test/support/in-memory-audit-chain';
 import { TEST_MARKETS } from '../../../test/support/test-config';
 import { PLATFORM_TENANT_ID } from '../market-context/tenant';
 import { AuditCheckRecorder, NO_PLACE, type SealerFinding } from './audit-check-recorder';
@@ -33,6 +33,7 @@ function setUp() {
   };
   const events = { record: jest.fn().mockResolvedValue('event-1') };
   const verify = jest.fn<Promise<VerifyReport>, unknown[]>();
+  const anchor = new RecordingAnchor();
   const recorder = new AuditCheckRecorder(
     units,
     store as unknown as AuditCheckStore,
@@ -45,10 +46,11 @@ function setUp() {
     recorder,
     events,
     { verify } as unknown as AuditVerifier,
+    anchor,
     { next: () => 'run-1' } as unknown as IdGenerator,
     clock,
   );
-  return { clock, store, events, verify, recorder, runner };
+  return { clock, store, events, verify, recorder, runner, anchor };
 }
 
 describe.each(TEST_MARKETS)('the audit check when the database fails, in market %s', (code) => {
@@ -133,7 +135,8 @@ describe.each(TEST_MARKETS)('the audit check when the database fails, in market 
       findings: [at('audit.row.noncanonical'), at('audit.anchor.mismatch'), at('audit.chain.gap')],
       findingTotals: {},
       complete: true,
-      anchors: 'read',
+      anchorsMissing: null,
+      outsideCopy: 'read',
     } as unknown as VerifyReport);
     s.store.see.mockImplementationOnce(gone);
 
@@ -146,6 +149,95 @@ describe.each(TEST_MARKETS)('the audit check when the database fails, in market 
       'audit.verify.incomplete',
     ]);
     expect(s.store.finish).toHaveBeenCalledWith(market, 'run-1', START, { state: 'failed' });
+  });
+
+  describe('after a full check', () => {
+    const clean = {
+      mode: 'full',
+      complete: true,
+      outsideCopy: 'read',
+      anchorsMissing: null,
+      epoch: 1,
+      pinnedHead: 7n,
+      findings: [],
+      findingTotals: {},
+      totalsAtLeast: [],
+    } as unknown as VerifyReport;
+    const part = {
+      ...clean,
+      complete: false,
+      outsideCopy: 'incomplete',
+      anchorsMissing: 'ReadingContinues',
+    } as VerifyReport;
+    const finding = { ...broken, marketId: code };
+    const endedAs = (s: ReturnType<typeof setUp>) =>
+      s.store.finish.mock.calls.map((call) => (call[3] as { state: string }).state);
+
+    it('tells the outside copy that the whole chain was compared and is clean', async () => {
+      const s = setUp();
+      s.verify.mockResolvedValue(clean);
+      await s.runner.scheduled(context);
+      expect(s.anchor.verifiedChains).toEqual([
+        { marketId: code, epoch: 1, chainSeq: 7n, at: START },
+      ]);
+      expect(endedAs(s)).toEqual(['complete']);
+    });
+
+    it.each<[string, Partial<VerifyReport>]>([
+      ['a finding', { findings: [finding] }],
+      ['no outside copy', { outsideCopy: 'not-set-up' }],
+      ['a copy that was not read to the end', part],
+      ['an empty chain', { pinnedHead: null }],
+    ])('says nothing there with %s', async (_what, report) => {
+      const s = setUp();
+      s.verify.mockResolvedValue({ ...clean, ...report });
+      await s.runner.scheduled(context);
+      expect(s.anchor.verifiedChains).toEqual([]);
+    });
+
+    it('says nothing there after an hourly check', async () => {
+      const s = setUp();
+      s.store.newestState.mockResolvedValue('complete');
+      s.store.lastCompleteFull.mockResolvedValue(START.subtract({ hours: 1 }));
+      s.verify.mockResolvedValue({ ...clean, mode: 'incremental', outsideCopy: 'recent' });
+      await s.runner.scheduled(context);
+      expect(s.anchor.verifiedChains).toEqual([]);
+    });
+
+    it.each<[string, (s: ReturnType<typeof setUp>) => void]>([
+      ['had a finding', (s) => s.verify.mockResolvedValueOnce({ ...part, findings: [finding] })],
+      ['ended with an error', (s) => s.verify.mockImplementationOnce(gone)],
+    ])('checks the whole chain again when an earlier part %s', async (_what, first) => {
+      const s = setUp();
+      first(s);
+      s.verify.mockResolvedValue(clean);
+      const signs: number[] = [];
+      for (let run = 0; run < 3; run += 1) {
+        await s.runner.scheduled(context).catch(() => undefined);
+        signs.push(s.anchor.verifiedChains.length);
+        // The part that ends the reading clears nothing: it did not see the rest.
+        expect(s.store.clear.mock.calls.length > 0).toBe(run === 2);
+      }
+      expect(signs).toEqual([0, 0, 1]);
+      expect(endedAs(s).slice(1)).toEqual(['incomplete', 'complete']);
+    });
+
+    it('does not count when that cannot be sent, and alerts', async () => {
+      const s = setUp();
+      s.verify.mockResolvedValue(clean);
+      s.store.see.mockResolvedValue(['finding-1']);
+      s.anchor.down = true;
+      await s.runner.scheduled(context);
+      expect(errors).toHaveBeenCalledWith(
+        expect.objectContaining({ msg: 'audit.anchor.failed', anchor: 'verified' }),
+      );
+      expect(endedAs(s)).toEqual(['incomplete']);
+      expect(s.events.record).toHaveBeenCalledTimes(1);
+      s.anchor.down = false;
+      await s.runner.scheduled(context);
+      expect(s.anchor.verifiedChains).toHaveLength(1);
+      expect(endedAs(s)).toEqual(['incomplete', 'complete']);
+    });
   });
 
   it('keeps what the sealer found until the database takes it, and writes it once', async () => {

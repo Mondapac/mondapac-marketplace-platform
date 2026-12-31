@@ -18,7 +18,7 @@ export class AuditCheckRunBody {
   @ApiProperty({ nullable: true, type: Number }) sealsChecked!: number | null;
   @ApiProperty({ nullable: true, type: Number }) findings!: number | null;
   @ApiProperty({
-    enum: ['not-set-up', 'read', 'unreadable'],
+    enum: ['not-set-up', 'read', 'recent', 'unreadable'],
     nullable: true,
     type: String,
     description: 'The copy outside the database.',

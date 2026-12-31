@@ -2,10 +2,12 @@ import { Logger } from '@nestjs/common';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, IdGenerator, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork, UnitOfWorkOptions } from '../unit-of-work/unit-of-work';
-import type { AuditAlertCode } from './audit-alerts';
+import { AnchorStoreUnavailableError, type AnchorSink } from './anchor-sink';
+import { logAuditAlert, type AuditAlertCode } from './audit-alerts';
 import { FULL_VERIFY_EVERY } from './audit-chain-policy';
 import type { AuditCheckRecorder } from './audit-check-recorder';
 import type {
+  AuditAnchorState,
   AuditCheckKind,
   AuditCheckStore,
   NewAuditCheckRun,
@@ -32,6 +34,11 @@ import type { AuditFinding, AuditVerifier, VerifyReport } from './audit-verifier
  */
 export class AuditCheckRunner {
   private readonly logger = new Logger('AuditCheckRunner');
+  /**
+   * Markets with a finding, or an error, in an earlier part of a full check: reading the outside
+   * copy can take several runs of this process, so the last part alone says nothing about the rest.
+   */
+  private readonly foundOnTheWay = new Set<string>();
 
   constructor(
     private readonly unitOfWork: UnitOfWork,
@@ -39,6 +46,7 @@ export class AuditCheckRunner {
     private readonly recorder: AuditCheckRecorder,
     private readonly events: AuditFindingEvents,
     private readonly verifier: AuditVerifier,
+    private readonly anchors: AnchorSink,
     private readonly ids: IdGenerator,
     private readonly clock: Clock,
   ) {}
@@ -134,6 +142,7 @@ export class AuditCheckRunner {
         try {
           await this.verifier.verify(context, kind, (finding) => met.push(finding));
         } finally {
+          if (kind === 'full') this.foundOnTheWay.add(market.marketId);
           await this.record(context, null, met).catch(() => undefined);
         }
       }
@@ -152,17 +161,59 @@ export class AuditCheckRunner {
 
     const met: AuditFinding[] = [];
     let report: VerifyReport | null = null;
+    let counts: boolean;
     try {
       report = await this.verifier.verify(context, kind, (finding) => met.push(finding));
       await this.record(context, run.id, report.findings);
       await this.recordConditions(context, run, report);
+      counts = await this.tellOutside(context, run, report);
     } catch (error) {
+      if (kind === 'full') this.foundOnTheWay.add(market.marketId);
       // What the check met before it stopped is kept and alerted like the rest.
       if (report === null) await this.record(context, run.id, met).catch(() => undefined);
       await this.end(context, run, null, request).catch(() => undefined);
       throw error;
     }
-    await this.end(context, run, report, request);
+    await this.end(context, run, counts ? report : { ...report, complete: false }, request);
+  }
+
+  /**
+   * After a full check that compared the chain with the whole outside copy and found nothing: says
+   * so there ({@link AnchorSink.verified}), before the run counts. Answers whether a completed run
+   * counts as the last full one; one that does not is made again an hour later.
+   */
+  private async tellOutside(
+    context: CallContext,
+    run: NewAuditCheckRun,
+    report: VerifyReport,
+  ): Promise<boolean> {
+    const { marketId } = context.market;
+    if (run.kind !== 'full') return true;
+    if (!report.complete) {
+      if (report.findings.length > 0) this.foundOnTheWay.add(marketId);
+      return true;
+    }
+    const earlier = this.foundOnTheWay.delete(marketId);
+    if (report.outsideCopy !== 'read') return true;
+    // This run may have read only the rest of the copy.
+    if (earlier) return false;
+    const { epoch, pinnedHead: chainSeq } = report;
+    if (report.findings.length > 0 || chainSeq === null) return true;
+    try {
+      await this.anchors.verified({ marketId, epoch, chainSeq, at: this.clock.now() });
+      return true;
+    } catch (error) {
+      const reason = error instanceof AnchorStoreUnavailableError ? error.reason : 'Unknown';
+      logAuditAlert(
+        this.logger,
+        'audit.anchor.failed',
+        { marketId, epoch },
+        { anchor: 'verified', reason },
+      );
+      // Not the finding of the sealer's sends: that one is over as soon as the sealer can send.
+      await this.unfinished(context, run.id);
+      return false;
+    }
   }
 
   /**
@@ -199,7 +250,7 @@ export class AuditCheckRunner {
     report: VerifyReport,
   ): Promise<void> {
     // One alert for one outage: a check without the outside copy is incomplete for that reason.
-    if (report.anchors === 'unreadable') {
+    if (report.anchorsMissing !== null) {
       await this.recorder.see(context, 'audit.anchor.unreadable', [], run.id);
     } else if (!report.complete) {
       await this.unfinished(context, run.id);
@@ -245,7 +296,7 @@ export class AuditCheckRunner {
               pinnedHead: report.pinnedHead,
               sealsChecked: report.sealsChecked,
               findings: Object.values(report.findingTotals).reduce((sum, n) => sum + n, 0),
-              anchors: report.anchors,
+              anchors: anchorStateOf(report),
             },
       );
       // A run closed as abandoned meanwhile proves nothing.
@@ -276,7 +327,7 @@ export class AuditCheckRunner {
     // nothing or that a place is in order again.
     if (run.kind !== 'full' || !report.complete) return;
     const over: AuditAlertCode[] = ['audit.verify.incomplete'];
-    if (report.anchors === 'read') over.push('audit.anchor.unreadable');
+    if (report.outsideCopy === 'read') over.push('audit.anchor.unreadable');
     // Only a check writes these two, and one runs at a time: whatever is there is from before.
     await this.store.clear(market, { codes: over, notSeenSince: at.add({ milliseconds: 1 }) }, at);
     // A place only for a code whose findings were all listed.
@@ -287,7 +338,7 @@ export class AuditCheckRunner {
       (code) =>
         (report.findingTotals[code] ?? 0) === (listed.get(code) ?? 0) &&
         !report.totalsAtLeast.includes(code) &&
-        (code !== 'audit.anchor.mismatch' || report.anchors === 'read'),
+        (code !== 'audit.anchor.mismatch' || report.outsideCopy === 'read'),
     );
     await this.store.clear(market, { codes, notSeenSince, upTo: report.pinnedHead }, at);
   }
@@ -305,4 +356,10 @@ export class AuditCheckRunner {
     if (!result.ok) throw new Error('AuditCheckRunner: a unit returned err');
     return result.value;
   }
+}
+
+function anchorStateOf(report: VerifyReport): AuditAnchorState {
+  if (report.outsideCopy === 'not-set-up') return 'not-set-up';
+  if (report.anchorsMissing !== null) return 'unreadable';
+  return report.mode === 'full' ? 'read' : 'recent';
 }

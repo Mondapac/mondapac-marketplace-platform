@@ -6,8 +6,11 @@ export const AUDIT_CHECK_STORE = Symbol('AUDIT_CHECK_STORE');
 
 export type AuditCheckKind = 'full' | 'incremental';
 export type AuditCheckTrigger = 'schedule' | 'request';
-/** `not-set-up`: no copy outside the database is bound. */
-export type AuditAnchorState = 'not-set-up' | 'read' | 'unreadable';
+/**
+ * The copy outside the database: none is bound, all of it was read, the last days of it (an hourly
+ * check), or not to the end.
+ */
+export type AuditAnchorState = 'not-set-up' | 'read' | 'recent' | 'unreadable';
 
 /** Where a finding is, and the hash found there. A condition of the Market has no place. */
 export interface AuditFindingPlace {
@@ -80,7 +83,10 @@ export interface AuditCheckStore {
     outcome: AuditCheckOutcome,
   ): Promise<boolean>;
 
-  /** When the newest completed full run started, never one dated after `now`. */
+  /**
+   * When the newest completed full run started, never one dated after `now`. One of a chain that
+   * was still empty does not count: the first head is checked, and told outside, within the hour.
+   */
   lastCompleteFull(market: MarketContext, now: Temporal.Instant): Promise<Temporal.Instant | null>;
 
   /** The state of the newest run that did not start after `now`; null without one. */

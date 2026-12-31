@@ -55,6 +55,7 @@ describe('loadAppConfig', () => {
       mapboxSearchToken: null,
       mailSes: null,
       objectStore: null,
+      auditAnchor: null,
       keyWrapper: { driver: 'local' },
       connectionKeyWrapper: { driver: 'none' },
       malwareScanner: null,
@@ -1284,6 +1285,53 @@ describe('loadAppConfig', () => {
         loadAppConfig({ HOSTED_MARKETS: 'AU', APP_ROLE: 'photo-worker', ...env }),
       ).toThrow();
     }
+  });
+
+  describe('the audit log’s outside copy (platform-audit.md 8)', () => {
+    const anchor = {
+      AUDIT_ANCHOR_BUCKET: 'mondapac-audit',
+      AUDIT_ANCHOR_REGION: 'ap-southeast-2',
+      AUDIT_ANCHOR_WRITE_ACCESS_KEY_ID: 'AKIAWRITE',
+      AUDIT_ANCHOR_WRITE_SECRET_ACCESS_KEY: 'write-secret',
+      AUDIT_ANCHOR_READ_ACCESS_KEY_ID: 'AKIAREAD',
+      AUDIT_ANCHOR_READ_SECRET_ACCESS_KEY: 'read-secret',
+    };
+    const worker = { HOSTED_MARKETS: 'AU', APP_ROLE: 'worker' };
+
+    it('is read by the worker, with two keys', () => {
+      expect(loadAppConfig({ ...worker, ...anchor }).auditAnchor).toEqual({
+        bucket: 'mondapac-audit',
+        region: 'ap-southeast-2',
+        write: { accessKeyId: 'AKIAWRITE', secretAccessKey: 'write-secret' },
+        read: { accessKeyId: 'AKIAREAD', secretAccessKey: 'read-secret' },
+      });
+      expect(loadAppConfig(worker).auditAnchor).toBeNull();
+    });
+
+    it.each(['api', 'photo-worker'])('is refused by the %s, even one variable of it', (role) => {
+      const env = { HOSTED_MARKETS: 'AU', APP_ROLE: role };
+      for (const [name, value] of Object.entries(anchor)) {
+        expect(() => loadAppConfig({ ...env, [name]: value })).toThrow(
+          `${name}: only the worker may have it`,
+        );
+      }
+    });
+
+    it.each(Object.keys(anchor))('is refused without %s', (name) => {
+      expect(() => loadAppConfig({ ...worker, ...anchor, [name]: undefined })).toThrow(
+        `${name}: required`,
+      );
+    });
+
+    it.each([
+      ['one key for both', { AUDIT_ANCHOR_READ_ACCESS_KEY_ID: 'AKIAWRITE' }],
+      ['the bucket of the files', { OBJECT_STORE_S3_BUCKET: 'mondapac-audit' }],
+      ['another server than Amazon S3', { AWS_ENDPOINT_URL_S3: 'https://example.test' }],
+    ])('refuses %s, and prints no secret', (_name, over) => {
+      const load = () => loadAppConfig({ ...worker, ...anchor, ...over });
+      expect(load).toThrow(/AUDIT_ANCHOR_BUCKET|AUDIT_ANCHOR_READ_ACCESS_KEY_ID/);
+      expect(load).not.toThrow(/-secret/);
+    });
   });
 
   describe('photo cutout engine', () => {
