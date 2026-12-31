@@ -224,3 +224,11 @@ admin, one seller and 50 products (`scenarios/AU/pilot.mjs`). It runs only in a 
 
 `index.mjs --profile base` builds the pilot's set-up with no seller and no product, and with promotions
 and buyer reviews on: the raw version 1 of the platform. Steps and limits: `PILOT.md`.
+
+## The trial profile (ten sample sellers)
+
+`index.mjs --profile trial` builds version 1 with ten sample sellers, 266 products and 1004 offers. The
+product pictures come from a folder outside the repository (`TRIAL_PHOTO_DIR`). Steps and limits:
+`PILOT.md`.
+
+A set-up that stopped goes on when the same command runs again. Another profile is refused.

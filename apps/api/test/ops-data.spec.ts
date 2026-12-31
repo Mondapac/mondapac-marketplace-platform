@@ -1119,11 +1119,12 @@ describe('the ops-data trial profile (ten sample sellers)', () => {
       abn: string;
       certificate: null;
       activity: string;
-      address: { postcode: string };
+      address: { postcode: string; line1: string };
     }[];
     products: {
       key: string;
       name: string;
+      dangerousGoods: string;
       category: string;
       origin: string;
       photo: string | null;
@@ -1148,17 +1149,45 @@ describe('the ops-data trial profile (ten sample sellers)', () => {
     return parent === null || parent === undefined ? slug : departmentOf(parent);
   };
 
-  it('has ten sellers in ten postcodes, about 250 products and about 1000 offers', () => {
+  it('goes on only as the profile the set-up began with', () => {
+    const go = (state: object, profile: string) =>
+      run(`import { assertSameProfile } from './scripts/ops-data/state.mjs';
+        try { assertSameProfile(${JSON.stringify(state)}, ${profile}); console.log('goes on'); }
+        catch (error) { console.log(error.message); }`).out;
+    expect(go({}, "'trial'")).toContain('goes on');
+    expect(go({ dataVersion: 1, profile: 'trial' }, "'trial'")).toContain('goes on');
+    expect(go({ dataVersion: 1, profile: 'full' }, 'undefined')).toContain('goes on');
+    expect(go({ dataVersion: 1 }, 'undefined')).toContain('goes on');
+    expect(go({ dataVersion: 1, profile: 'base' }, "'trial'")).toContain('begun with the base');
+    expect(go({ dataVersion: 1 }, "'trial'")).toContain('a profile it does not name');
+    expect(go({ dataVersion: 1, profile: 'pilot' }, 'undefined')).toContain('not with full');
+  });
+
+  it('has invented streets, and names the goods a courier must know about', () => {
+    for (const { address } of trial.sellers) expect(address.line1).toMatch(/^\d+ Sample Street$/);
+    const danger = trial.products.filter((product) => product.dangerousGoods !== 'none');
+    expect(
+      danger.map((product) => `${product.name.split(',')[0]}: ${product.dangerousGoods}`).sort(),
+    ).toEqual([
+      'Fresh Natural spray deodorant: aerosol',
+      'Go Fresh apple spray deodorant: aerosol',
+      'Hand sanitiser with chamomile: flammable',
+      'Hand sanitiser: flammable',
+      'Original spray deodorant: aerosol',
+      'Pearl and Beauty spray deodorant: aerosol',
+      'Protect and Care spray deodorant: aerosol',
+    ]);
+  });
+
+  it('has ten sellers in ten postcodes, 266 products and 1004 offers', () => {
     expect(trial.sellers).toHaveLength(10);
     for (const field of ['key', 'email', 'abn'] as const)
       expect(new Set(trial.sellers.map((seller) => seller[field])).size).toBe(10);
     expect(new Set(trial.sellers.map((seller) => seller.address.postcode)).size).toBe(10);
     expect(new Set(trial.products.map((product) => product.key)).size).toBe(trial.products.length);
-    expect(trial.products.length).toBeGreaterThanOrEqual(240);
-    expect(trial.products.length).toBeLessThanOrEqual(270);
+    expect(trial.products).toHaveLength(266);
     const offers = Object.values(trial.offers).flat();
-    expect(offers.length).toBeGreaterThanOrEqual(950);
-    expect(offers.length).toBeLessThanOrEqual(1050);
+    expect(offers).toHaveLength(1004);
     expect(new Set(offers.map((offer) => offer.product)).size).toBe(trial.products.length);
     expect(offers.every((offer) => Number.isInteger(offer.price) && offer.price > 0)).toBe(true);
   });

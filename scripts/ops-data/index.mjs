@@ -49,7 +49,8 @@ import { promotionsPack } from './packs/promotions.mjs';
 import { sellersPack } from './packs/sellers.mjs';
 import { approveOpen, useNote } from './packs/requests.mjs';
 import { businessDetailsPack } from './packs/business.mjs';
-import { DATA_VERSION, STATE_DIR, readState, writeState } from './state.mjs';
+import { assertPhotos } from './media.mjs';
+import { DATA_VERSION, STATE_DIR, assertSameProfile, readState, writeState } from './state.mjs';
 
 /** The packs in the order they run. */
 const PACKS = [
@@ -283,6 +284,9 @@ try {
         'scripts\\pilot-local.bat build',
     );
   }
+  assertSameProfile(state, values.profile);
+  assertPhotos(SCENARIO);
+  state.profile = values.profile ?? 'full';
   state.dataVersion = DATA_VERSION;
   state.market = market;
   // The sample accounts share one known password; the pilot's accounts get a random one that the

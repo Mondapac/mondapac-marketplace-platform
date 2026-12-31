@@ -1,10 +1,10 @@
 // The "trial" profile of the AU scenario (owner request of 31 Dec 2026): version 1 with ten sample
-// sellers in different parts of Brisbane, about 250 products and about 1000 offers, to show and try
+// sellers in different parts of Brisbane, 266 products and 1004 offers, to show and try
 // the platform. The products are in trial-products.mjs; their pictures come from TRIAL_PHOTO_DIR and
 // are never in this repository.
 //
 // Every seller is a sample: a reserved mail domain, phone numbers kept for fiction and numbers that
-// only have a valid ABN's form. Nobody is certified, so no offer carries a certification tag.
+// only have a valid ABN's form. The suburbs are real, the street is not. Nobody is certified, so no offer carries a certification tag.
 import { pilotProfile } from './pilot.mjs';
 import { abn } from './sellers.mjs';
 import { TRIAL_ROWS } from './trial-products.mjs';
@@ -82,7 +82,7 @@ export const TRIAL_SELLERS = [
     'moorooka-pantry',
     'Moorooka Pantry',
     'grocery',
-    { line1: '120 Beaudesert Road', suburb: 'Moorooka', postcode: '4105' },
+    { line1: '10 Sample Street', suburb: 'Moorooka', postcode: '4105' },
     '#166534',
     'A neighbourhood grocery on the southside with rice, pulses, spices, tea and fresh food.',
     { lists: GROCERY, skips: 11, level: 100 },
@@ -92,7 +92,7 @@ export const TRIAL_SELLERS = [
     'sunnybank-family-grocer',
     'Sunnybank Family Grocer',
     'grocery',
-    { line1: '45 Mains Road', suburb: 'Sunnybank', postcode: '4109' },
+    { line1: '20 Sample Street', suburb: 'Sunnybank', postcode: '4109' },
     '#0f766e',
     'Weekly shopping for families: pantry, dairy, drinks, snacks and personal care.',
     { lists: GROCERY, skips: 9, level: 97 },
@@ -102,7 +102,7 @@ export const TRIAL_SELLERS = [
     'northside-market-chermside',
     'Northside Market Chermside',
     'grocery',
-    { line1: '300 Gympie Road', suburb: 'Chermside', postcode: '4032' },
+    { line1: '30 Sample Street', suburb: 'Chermside', postcode: '4032' },
     '#1d4ed8',
     'Groceries for the northside, from tea and sweets to fruit and frozen desserts.',
     { lists: GROCERY, skips: 8, level: 104 },
@@ -112,7 +112,7 @@ export const TRIAL_SELLERS = [
     'inala-value-foods',
     'Inala Value Foods',
     'grocery',
-    { line1: '15 Corsair Avenue', suburb: 'Inala', postcode: '4077' },
+    { line1: '40 Sample Street', suburb: 'Inala', postcode: '4077' },
     '#b45309',
     'Everyday food and household shopping at low prices.',
     { lists: GROCERY, skips: 7, level: 93 },
@@ -122,7 +122,7 @@ export const TRIAL_SELLERS = [
     'runcorn-quality-meats',
     'Runcorn Quality Meats',
     'butcher',
-    { line1: '22 Warrigal Road', suburb: 'Runcorn', postcode: '4113' },
+    { line1: '50 Sample Street', suburb: 'Runcorn', postcode: '4113' },
     '#991b1b',
     'A family butcher with beef, lamb, chicken and fresh fish every day.',
     { lists: ['meat', 'seafood'], skips: 0, level: 100 },
@@ -132,7 +132,7 @@ export const TRIAL_SELLERS = [
     'zillmere-butchery',
     'Zillmere Butchery',
     'butcher',
-    { line1: '80 Handford Road', suburb: 'Zillmere', postcode: '4034' },
+    { line1: '60 Sample Street', suburb: 'Zillmere', postcode: '4034' },
     '#7f1d1d',
     'Northside butcher with meat cut to order and whole fish.',
     { lists: ['meat', 'seafood'], skips: 0, level: 105 },
@@ -142,7 +142,7 @@ export const TRIAL_SELLERS = [
     'west-end-bakehouse',
     'West End Bakehouse',
     'bakery',
-    { line1: '95 Boundary Street', suburb: 'West End', postcode: '4101' },
+    { line1: '70 Sample Street', suburb: 'West End', postcode: '4101' },
     '#92400e',
     'Bread, pastries and cakes baked in West End each morning.',
     { lists: ['bakery'], skips: 0, level: 104 },
@@ -152,7 +152,7 @@ export const TRIAL_SELLERS = [
     'paddington-cakes',
     'Paddington Cakes',
     'bakery',
-    { line1: '210 Given Terrace', suburb: 'Paddington', postcode: '4064' },
+    { line1: '80 Sample Street', suburb: 'Paddington', postcode: '4064' },
     '#be185d',
     'Cakes, cookies and sweet things for birthdays and afternoon tea.',
     { lists: ['bakery', 'sweets-and-snacks'], skips: 0, level: 108 },
@@ -162,7 +162,7 @@ export const TRIAL_SELLERS = [
     'woolloongabba-dairy-ice-cream',
     'Woolloongabba Dairy and Ice Cream',
     'dairy-shop',
-    { line1: '60 Logan Road', suburb: 'Woolloongabba', postcode: '4102' },
+    { line1: '90 Sample Street', suburb: 'Woolloongabba', postcode: '4102' },
     '#0369a1',
     'Cheese, yoghurt, milk and house-made ice cream near the Gabba.',
     { lists: ['dairy', 'freezer'], skips: 0, level: 98 },
@@ -172,7 +172,7 @@ export const TRIAL_SELLERS = [
     'rocklea-fresh-produce',
     'Rocklea Fresh Produce',
     'greengrocer',
-    { line1: '385 Sherwood Road', suburb: 'Rocklea', postcode: '4106' },
+    { line1: '100 Sample Street', suburb: 'Rocklea', postcode: '4106' },
     '#15803d',
     'Fruit and vegetables from the markets, picked for the season.',
     { lists: ['produce'], skips: 0, level: 92 },
@@ -244,12 +244,18 @@ const ROWS = Object.entries(TRIAL_ROWS).flatMap(([department, rows]) =>
         variantAttribute: 'pack-size',
         image: null,
         photo,
-        dangerousGoods: name.includes('spray deodorant') ? 'aerosol' : 'none',
+        dangerousGoods: dangerOf(name),
         attributes: attributesOf(department, category, extra),
       },
     };
   }),
 );
+
+/** What a courier must know: a spray can, and the alcohol in hand sanitiser. */
+function dangerOf(name) {
+  if (name.includes('spray deodorant')) return 'aerosol';
+  return name.startsWith('Hand sanitiser') ? 'flammable' : 'none';
+}
 
 /** A store's price: its level, a few cents up or down by product, rounded to ten cents. */
 const priceOf = (price, level, index, sellerIndex) => {

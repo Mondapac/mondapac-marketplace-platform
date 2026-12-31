@@ -339,6 +339,9 @@ async function heldPrice(sessions, offersBySeller, scenario, state, log) {
   );
 }
 
+/** How many stores are filled at the same time. */
+const STORES_AT_ONCE = 5;
+
 export async function productsPack({
   admin,
   reviewer,
@@ -357,15 +360,22 @@ export async function productsPack({
   const offersBySeller = new Map();
   let offerCount = 0;
   let tagCount = 0;
-  for (const seller of scenario.sellers) {
+  // The API limits what one account sends a minute, so the stores are filled side by side.
+  const fill = async (seller) => {
     const session = sessions.get(seller.key);
-    if (!session || !scenario.offers[seller.key]) continue;
+    if (!session || !scenario.offers[seller.key]) return;
     const offers = await ensureOffers(admin, reviewer, scenario, seller, session, state, log);
-    tagCount += await ensureTags(session, seller, offers, scenario);
+    const tags = await ensureTags(session, seller, offers, scenario);
+    tagCount += tags;
     await ensureStockAndPrices(session, seller, offers, state, scenario);
     offersBySeller.set(seller.key, offers);
     offerCount += offers.length;
-  }
+  };
+  const waiting = [...scenario.sellers];
+  const line = async () => {
+    while (waiting.length > 0) await fill(waiting.shift());
+  };
+  await Promise.all(Array.from({ length: STORES_AT_ONCE }, line));
   log(`  ${offerCount} offers on ${offersBySeller.size} stores (${tagCount} tags added now)`);
   await heldPrice(sessions, offersBySeller, scenario, state, log);
 }

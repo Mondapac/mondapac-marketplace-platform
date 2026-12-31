@@ -145,11 +145,14 @@ on a computer cannot be moved to a server that uses AWS KMS: its keys are sealed
 
 ## The trial version (the trial profile)
 
-`--profile trial` builds version 1 with ten sample sellers in ten parts of Brisbane, about 270 products
-and about 1000 offers (`scenarios/AU/trial.mjs`, `trial-products.mjs`), a picture on each category that has products, a department for personal care
-and a group for soups. The steps are those of version 1, with the folder of the product pictures added:
+`--profile trial` builds version 1 with ten sample sellers in ten parts of Brisbane, 266 products
+and 1004 offers (`scenarios/AU/trial.mjs`, `trial-products.mjs`), a picture on each category that has
+products, a department for personal care and a group for soups. Suburbs are real, streets are not. The steps are those of version 1, with the folder of the product pictures added:
 
 `PILOT_ADMIN_EMAIL=<address> TRIAL_PHOTO_DIR=<folder> node scripts/ops-data/index.mjs --profile trial`
+
+The loader looks for every picture before it writes anything. If it stops, run the same command again;
+it goes on, and refuses another profile.
 
 The pictures show other companies' packs, so they are never committed: this repository is public. Before
 the trial is open to the public, each picture needs the right to use it, or its own replacement. The list
