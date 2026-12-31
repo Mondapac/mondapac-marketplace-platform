@@ -56,6 +56,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // page, and the Alerts page header), and the on-call view. Fixed paths, read-only.
     'security/admin/summary',
     'security/admin/on-call',
+    // The audit of the Market (security): the Activity list and what its filters offer.
+    'security/admin/audit-log',
+    'security/admin/audit-log/filters',
     // The automatic backups (security): how they stand, their runs as a super list, and its file.
     'security/admin/backups/status',
     'security/admin/backups',
@@ -2128,6 +2131,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'commission-payouts/admin/disputes/:id/work',
     // One security alert with its delivery timeline (security), read again after an act.
     'security/admin/alerts/:id',
+    // One record of the audit (security), read when it is opened beside the list.
+    'security/admin/audit-log/:id',
     // One buyer review for the moderator dialog (reviews).
     'reviews/admin/moderation/:id',
     // One seller payout (commission-payouts), read by the approve dialog.
@@ -2302,6 +2307,26 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'pageSize',
     'paging',
     'cursor',
+  ],
+  'security/admin/audit-log': [
+    'view',
+    'q',
+    'from',
+    'to',
+    'actor',
+    'actorType',
+    'module',
+    'area',
+    'action',
+    'seller',
+    'targetType',
+    'target',
+    'request',
+    'sort',
+    'direction',
+    'paging',
+    'page',
+    'pageSize',
   ],
   'security/admin/backups': [
     'view',
@@ -4747,6 +4772,27 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     // The API's own cursor: epoch milliseconds of the creation, a dot and the seller id.
     cursor: /^[0-9]{1,15}\.[0-9a-f-]{36}$/,
   },
+  'security/admin/audit-log': {
+    view: /^(all|people|system|money|access|views-exports)$/,
+    q: SEARCH_TEXT,
+    from: ISO_INSTANT,
+    to: ISO_INSTANT,
+    actor: UUID,
+    actorType: /^(account|anonymous|system)$/,
+    // Codes; the API refuses one it does not know.
+    module: /^[a-z][a-z0-9-]{0,59}$/,
+    area: /^[a-z][a-z0-9-]{0,59}$/,
+    action: /^[a-z][a-z0-9.-]{0,119}$/,
+    seller: UUID,
+    targetType: /^[a-z][a-z0-9.-]{0,119}$/,
+    target: /^[A-Za-z0-9._:-]{1,128}$/,
+    request: /^[A-Za-z0-9._-]{8,128}$/,
+    sort: /^occurred$/,
+    direction: /^(asc|desc)$/,
+    paging: /^(pages|prev-next)$/,
+    page: PAGE_NUMBER,
+    pageSize: /^([1-9][0-9]?|100)$/,
+  },
   'security/admin/backups': {
     view: /^(all|backup|drill|restore|failed)$/,
     outcome: /^(done|failed)$/,
@@ -6537,6 +6583,8 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'reporting/admin/deliveries/export',
   'payments/admin/connected-accounts/export',
   'security/admin/alerts/export',
+  // A filter dropped from the audit would show records nobody asked for.
+  'security/admin/audit-log',
   'security/admin/backups/export',
   'certification/admin/issuer-requests/export',
   'certification/admin/seller-certificates/export',

@@ -34,6 +34,14 @@ export interface DescribedAction {
   readonly kind: string;
 }
 
+/** What the pickers of the filter panel offer: codes only, in order, as the catalogue has them. */
+export interface AuditLogChoices {
+  readonly modules: readonly string[];
+  readonly areas: readonly string[];
+  readonly actions: readonly (DescribedAction & { readonly action: string })[];
+  readonly targetTypes: readonly string[];
+}
+
 /** The parts of a filter that name actions; null leaves a part out. */
 export interface ActionSelector {
   readonly view: AuditLogView;
@@ -99,6 +107,25 @@ export class AuditLogDirectory {
   }
   isTargetType(targetType: string): boolean {
     return this.catalogue.declaresTargetType(targetType);
+  }
+
+  /** Every registered action with its module, area and record types: what `parseFilter` accepts. */
+  choices(): AuditLogChoices {
+    const actions = [...this.#all()].map(([action, { label, module, area, kind }]) => ({
+      action,
+      label,
+      module,
+      area,
+      kind,
+    }));
+    const inOrder = (codes: readonly (string | null)[]): readonly string[] =>
+      [...new Set(codes.filter((code) => code !== null))].sort();
+    return {
+      modules: inOrder(actions.map(({ module }) => module)),
+      areas: inOrder(actions.map(({ area }) => area)),
+      actions,
+      targetTypes: inOrder(this.catalogue.snapshot().map(({ targetType }) => targetType)),
+    };
   }
 
   /** The actions a selector means, or null for every action (also ones no longer registered). */
