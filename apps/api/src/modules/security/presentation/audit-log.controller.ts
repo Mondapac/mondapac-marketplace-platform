@@ -1,22 +1,44 @@
-import { Controller, Get, Logger, Param, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Logger,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBody,
   ApiForbiddenResponse,
+  ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiPayloadTooLargeResponse,
   ApiQuery,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { CallContext } from '@mondapac/shared-kernel';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
+import { RequiresStepUp } from '../../../platform/authz';
 import { Call } from '../../../platform/call-context/call-context.decorator';
+import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { writeChunks } from '../../../platform/list-export';
+import {
+  AUDIT_LOG_EXPORT_KEYS,
+  ExportAuditLog,
+} from '../application/use-cases/export-audit-log.use-case';
 import { ListAuditLogChoices } from '../application/use-cases/list-audit-log-choices.use-case';
 import { AUDIT_LOG_VIEWS, ListAuditLog } from '../application/use-cases/list-audit-log.use-case';
 import { ViewAuditLogEntry } from '../application/use-cases/view-audit-log-entry.use-case';
@@ -27,15 +49,17 @@ import {
   auditLogEntryBody,
   AuditLogPageBody,
   auditLogPageBody,
+  ExportAuditLogRequest,
 } from './audit-log.dto';
-import { fail, numbersOf, refusal } from './http-answers';
+import { SECURITY_AUDIT_LOG_EXPORT_STEP_UP } from '../contracts/step-up';
+import { closedBody, fail, numbersOf, refusal } from './http-answers';
 
 const ERROR = { type: Object };
 
 /**
- * The audit of the Market for admins (docs/design/domain/platform-audit.md 10): the Activity list
- * and one record. Read only, `Cache-Control: no-store`. Logs the outcome only; never a search text,
- * an id or a value.
+ * The audit of the Market for admins (docs/design/domain/platform-audit.md 10): the Activity list,
+ * one record, and the list as a file. `Cache-Control: no-store`. Logs the outcome only; never a
+ * search text, an id or a value.
  */
 @ApiTags('security')
 @RoutePopulation('admin')
@@ -48,6 +72,7 @@ export class AdminAuditLogController {
     private readonly list: ListAuditLog,
     private readonly view: ViewAuditLogEntry,
     private readonly choices: ListAuditLogChoices,
+    private readonly exportLog: ExportAuditLog,
   ) {}
 
   #log(msg: string, context: CallContext, outcome: string): void {
@@ -139,6 +164,65 @@ export class AdminAuditLogController {
     );
     if (!result.ok) throw refusal({ ...result.error }, context, this.#logger);
     return auditLogChoicesBody(result.value);
+  }
+
+  @Post('export')
+  @HttpCode(200)
+  @RequiresStepUp(SECURITY_AUDIT_LOG_EXPORT_STEP_UP)
+  @ApiOperation({
+    summary: 'Records of the audit as a CSV or XLSX file (admin)',
+    description:
+      'Needs security.audit-log.view and the protected security.audit-log.export, and spends a ' +
+      `fresh two-step code for \`${SECURITY_AUDIT_LOG_EXPORT_STEP_UP}\`. The rows are \`ids\` (at ` +
+      'most 200) or what the filters of the list match (the same keys, in the body), at most 10,000: ' +
+      'more is refused whole. A row also has the values from before and after, by the rule of one ' +
+      'record. CSV: a text cell that starts with = + - @ gets a leading quote. Audited with the ' +
+      'admin and the count.',
+  })
+  @ApiHeader({
+    name: CSRF_HEADER,
+    required: true,
+    description: 'The CSRF token of the session',
+  })
+  @ApiBody({ type: ExportAuditLogRequest })
+  @ApiOkResponse({ description: 'activity-<date>.csv or .xlsx, as an attachment' })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description: 'access.denied, second-factor.required or second-factor.enrolment-required',
+  })
+  @ApiNotFoundResponse({ ...ERROR, description: 'security.audit-entry-not-found (one of ids)' })
+  @ApiPayloadTooLargeResponse({ ...ERROR, description: 'batch.too-large (details.max)' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'security.names-unavailable' })
+  async download(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res() response: Response,
+    @Body() body: unknown,
+  ): Promise<void> {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, AUDIT_LOG_EXPORT_KEYS);
+    if (invalid !== null) throw invalid;
+    const result = await this.exportLog.execute(context, body as Record<string, unknown>);
+    this.#log('security.export-audit-log-route', context, result.ok ? 'export' : result.error.code);
+    if (!result.ok) {
+      const { error } = result;
+      if (error.code === 'batch.too-large') throw fail(413, error.code, { max: error.max });
+      if ('actionKey' in error) throw fail(403, error.code, { actionKey: error.actionKey });
+      throw refusal({ ...error }, context, this.#logger);
+    }
+    const { filename, contentType, chunks } = result.value;
+    response.status(200);
+    response.setHeader('Content-Type', contentType);
+    response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      await writeChunks(response, chunks);
+    } catch {
+      this.#log('security.export-audit-log-route', context, 'stream-failed');
+      response.destroy();
+    }
   }
 
   @Get(':entryId')

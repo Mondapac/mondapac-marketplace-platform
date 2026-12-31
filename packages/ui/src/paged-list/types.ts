@@ -74,7 +74,10 @@ export interface PagedDateRanges {
   readonly resolve: (preset: string) => PagedInstantRange | null;
 }
 
-/** Every ticked row, on whatever page it is, or everything the list matches now. */
+/**
+ * Every ticked row, on whatever page it is, or everything the list matches now (`total` is null when
+ * the route did not count them all).
+ */
 export type PagedSelection =
   | { readonly kind: 'ids'; readonly ids: readonly string[] }
   | { readonly kind: 'all'; readonly query: PagedQuery; readonly total: number | null };
@@ -100,7 +103,8 @@ export interface PagedRowsBulkAction<Row> extends PagedBulkActionBase {
  * the rows ticked on other pages and "Select all matching" included.
  */
 export interface PagedSelectionBulkAction extends PagedBulkActionBase {
-  readonly runSelection: (selection: PagedSelection) => void;
+  /** `columns`: the optional columns on show, in their order (a file holds the same ones). */
+  readonly runSelection: (selection: PagedSelection, columns: readonly string[]) => void;
 }
 
 export type PagedBulkAction<Row> = PagedRowsBulkAction<Row> | PagedSelectionBulkAction;

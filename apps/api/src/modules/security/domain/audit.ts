@@ -101,6 +101,19 @@ export const AuditCheckRequested = defineAuditAction({
   actors: ['authenticated'],
 });
 
+/** An admin took records of the audit log out as a file (with a fresh two-step code). */
+export const AuditLogExported = defineAuditAction({
+  action: 'security.audit-log.exported',
+  targetType: 'security.audit-log',
+  targetId: auditField.enumOf([AUDIT_LOG_TARGET_ID] as const),
+  actors: ['authenticated'],
+  after: {
+    format: auditField.enumOf(['csv', 'xlsx']),
+    rowCount: auditField.integer(),
+    selection: auditField.enumOf(['rows', 'filter']),
+  },
+});
+
 export const SECURITY_AUDIT_ACTIONS = [
   AlertAcknowledged,
   AlertResolved,
@@ -110,5 +123,6 @@ export const SECURITY_AUDIT_ACTIONS = [
   BackupRunFailed,
   DatabaseRestored,
   AuditLogEntryViewed,
+  AuditLogExported,
   AuditLogViewed,
 ] as const;

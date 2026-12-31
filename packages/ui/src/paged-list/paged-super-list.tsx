@@ -638,8 +638,9 @@ export function PagedSuperList<Row>({
             onSelect: () =>
               action.runSelection(
                 selection.allMatching
-                  ? { kind: 'all', query, total }
+                  ? { kind: 'all', query, total: capped ? null : total }
                   : { kind: 'ids', ids: [...selection.selected] },
+                here(columns),
               ),
           },
     );

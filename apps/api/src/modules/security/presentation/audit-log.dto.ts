@@ -102,6 +102,22 @@ export class AuditLogEntryBody extends AuditLogRowBody {
   currency!: string;
 }
 
+export class ExportAuditLogRequest {
+  @ApiProperty({ required: false, enum: ['csv', 'xlsx'], description: 'Default csv.' })
+  format?: string;
+  @ApiProperty({
+    required: false,
+    description: 'Comma-separated, in the order shown: changed, area, module, request.',
+  })
+  columns?: string;
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description: 'Chosen records, at most 200. Without it, the filters of the list, as keys here.',
+  })
+  ids?: string[];
+}
+
 export class AuditLogActionChoiceBody {
   @ApiProperty() action!: string;
   @ApiProperty({ description: 'The action in English.' }) label!: string;
