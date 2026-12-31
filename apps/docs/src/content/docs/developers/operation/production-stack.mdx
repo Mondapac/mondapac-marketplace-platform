@@ -124,7 +124,9 @@ ClamAV loads its list of viruses at the first start, so it needs a few minutes. 
 
 A demo that only invited people may see gets one shared name and password in front of the buyer site and both panels. The proxy asks for them before any app sees the request. After that, sellers and admins still sign in as usual.
 
-1. Make the hash of the password. The command asks for the password and does not show it:
+On a server that already runs, first copy the new `docker-compose.prod.yml` and `scripts/deploy/Caddyfile` there. Older files ignore these values without a word.
+
+1. Choose a long random password, for example from `openssl rand -hex 16`, because the proxy does not limit the attempts. Then make its hash. The command asks for the password and does not show it:
 
    ```bash
    docker run --rm -it mirror.gcr.io/library/caddy:2-alpine caddy hash-password
