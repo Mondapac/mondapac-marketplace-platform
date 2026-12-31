@@ -484,7 +484,7 @@ describe.each(TEST_MARKETS)('Login as Seller in market %s', (code) => {
       const row = (view: string, recordId: string | null) =>
         expect.objectContaining({
           targetId: SELLER,
-          after: expect.objectContaining({ view, recordId }) as unknown,
+          after: expect.objectContaining({ view, pageRecordId: recordId }) as unknown,
         }) as unknown;
       expect(audited('viewed')).toEqual([
         row('orders', null),

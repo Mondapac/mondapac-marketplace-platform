@@ -999,7 +999,7 @@ export const SellerPanelClosedAudit = defineAuditAction({
 /**
  * An admin looked at a page in a seller's panel (ADR-0088): one row per opening, page and record,
  * the first time. Written before the page is answered; when it cannot be written, nothing is
- * answered. `recordId` is the order, product, offer, payout or certificate; none for a list.
+ * answered. `pageRecordId` is the order, product, offer, payout or certificate; none for a list.
  */
 export const SellerPanelViewedAudit = defineAuditAction({
   action: 'identity.seller-panel.viewed',
@@ -1008,7 +1008,7 @@ export const SellerPanelViewedAudit = defineAuditAction({
   after: {
     actingSessionId: auditField.id(),
     view: auditField.enumOf(SELLER_PANEL_VIEWS),
-    recordId: auditField.optional(auditField.id()),
+    pageRecordId: auditField.optional(auditField.id()),
   },
 });
 

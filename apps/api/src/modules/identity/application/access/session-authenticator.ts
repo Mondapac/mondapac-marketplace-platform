@@ -198,7 +198,7 @@ export class SessionAuthenticator implements Authenticator {
         await this.deps.audit.record(
           context,
           SellerPanelViewedAudit.entry(sellerId, {
-            after: { actingSessionId: actor.sessionId, view, recordId },
+            after: { actingSessionId: actor.sessionId, view, pageRecordId: recordId },
           }),
         );
       }

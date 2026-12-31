@@ -103,6 +103,8 @@ export async function serverGet<T>(
     readonly anonymous?: boolean;
     /** Gives up after this many milliseconds and answers `unavailable`; no limit when left out. */
     readonly timeoutMs?: number;
+    /** More headers of our own; never one the browser sent. */
+    readonly headers?: Readonly<Record<string, string>>;
   } = {},
 ): Promise<ServerGet<T>> {
   try {

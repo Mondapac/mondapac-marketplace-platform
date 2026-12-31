@@ -49049,7 +49049,7 @@
       "weights": "Weights",
       "acting-session-id": "Visit ID",
       "owner-account-id": "Owner account ID",
-      "record-id": "Record ID",
+      "page-record-id": "Record on the page",
       "view": "Page seen"
     },
     "action": {

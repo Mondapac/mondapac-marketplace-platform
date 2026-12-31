@@ -3597,7 +3597,7 @@
     "before": null,
     "after": {
       "actingSessionId": "id",
-      "recordId": "optional(id)",
+      "pageRecordId": "optional(id)",
       "view": "enumOf(dashboard|tasks|orders|order|products|product|offers|offer|stock|earnings|payouts|payout|commission|reviews|certificates|certificate|store-profile|store-hours|performance|settings|other)"
     }
   },
