@@ -239,6 +239,7 @@
     "tags": "Tags",
     "system-requests": "System requests",
     "security": "Security",
+    "activity": "Activity",
     "backups": "Backups",
     "customer-groups": "Customer groups",
     "deletion-requests": "Deletion requests",
@@ -33847,6 +33848,214 @@
     "col": {},
     "empty": {}
   },
+  "activity-log": {
+    "title": "Activity",
+    "no-access": "You don’t have access to Activity. It needs the permission to view the audit log (security.audit-log.view). Ask an admin who manages roles to add it to your role.",
+    "module": {
+      "agents": "Agents",
+      "assistant": "Assistant",
+      "blog": "Blog",
+      "catalog": "Catalogue",
+      "certification": "Certificates",
+      "commission-payouts": "Commission and payouts",
+      "customers": "Customers",
+      "identity": "Accounts and access",
+      "languages": "Languages",
+      "lists": "Saved filters",
+      "loyalty": "Points",
+      "marketing": "Campaigns",
+      "memberships": "Memberships",
+      "notifications": "Emails and notices",
+      "ordering": "Orders",
+      "payments": "Payments",
+      "pricing": "Prices",
+      "promotions": "Promotions",
+      "reporting": "Reports",
+      "reviews": "Reviews",
+      "security": "Security",
+      "sellers": "Sellers",
+      "settings": "Settings",
+      "shipping": "Shipping",
+      "storefront": "Storefront",
+      "system-requests": "System requests",
+      "tax": "Tax",
+      "wallet": "Store credit"
+    },
+    "actor": {
+      "acting-as": "Signed in as a seller",
+      "staff": {
+        "name": "A team member",
+        "note": "Staff"
+      },
+      "account": {
+        "name": "A customer or a seller’s team",
+        "note": "Not named"
+      },
+      "anonymous": {
+        "name": "Not signed in",
+        "note": "Visitor"
+      },
+      "system": {
+        "name": "System",
+        "note": "Automatic"
+      }
+    },
+    "when": {
+      "placeholder": "Choose a time",
+      "days": "Between two days",
+      "from": "From",
+      "to": "To",
+      "turned": "This day is before the first one.",
+      "range": "{from} to {to}"
+    },
+    "list": {
+      "title": "Activity",
+      "tabs": "Views of the activity",
+      "tab": {
+        "all": "All",
+        "people": "People",
+        "system": "System",
+        "money": "Money",
+        "access": "Access and security",
+        "views-exports": "Views and exports"
+      },
+      "search": {
+        "label": "Search activity",
+        "placeholder": "Search an action, or paste an ID or order number"
+      },
+      "chip-search": "Search: {text}",
+      "filter": {
+        "title": "Filter activity"
+      },
+      "field": {
+        "when": "When",
+        "actor": "Person",
+        "actorType": "Done by",
+        "area": "Area",
+        "action": "Action",
+        "seller": "Seller",
+        "targetType": "Record type",
+        "target": "Record ID",
+        "request": "Request ID",
+        "module": "Module"
+      },
+      "actor-type": {
+        "account": "Someone signed in",
+        "anonymous": "Someone not signed in",
+        "system": "The system"
+      },
+      "id-error": "This is not a whole ID. Open a record to copy its ID, under Technical details.",
+      "choose": "Choose one",
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "occurred": "When"
+        },
+        "occurred": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "when": "When",
+        "who": "Who",
+        "action": "Action",
+        "on": "On",
+        "changed": "Changed",
+        "area": "Area",
+        "module": "Module",
+        "request": "Request ID"
+      },
+      "more": "{count, number} more",
+      "row": "{action}, {when}",
+      "loading": "Loading activity",
+      "match": "{count, plural, one {# record matches} other {# records match}}",
+      "match-capped": "More than {count, number} records match",
+      "range": "{from}–{to} of {total}",
+      "range-capped": "{from}–{to} of more than {total}",
+      "narrow-capped": "The list stops here. Choose a shorter time or add a filter to see other records.",
+      "too-many": "More than {limit} records match. Add a filter to see the rest.",
+      "error": {
+        "unavailable": "The activity can’t be loaded right now. Try again in a minute.",
+        "refused": "A filter or the search can’t be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No activity yet",
+        "body": "Everything done in this market is listed here.",
+        "no-match": "No records match",
+        "no-match-help": "Choose a longer time or change the filters."
+      },
+      "select": {
+        "page": "Select all records on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# record selected} other {# records selected}}",
+        "all": "{count, plural, one {The # matching record is selected} other {All # matching records are selected}}",
+        "all-capped": "All matching records are selected, more than {count, number}",
+        "all-open": "All matching records are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-capped": "Select all matching, more than {count, number}",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# record selected} other {# records selected}}",
+        "all-open": "All matching records selected"
+      },
+      "no-access": "You don’t have access to Activity."
+    },
+    "entry": {
+      "title": "Record",
+      "close": "Close",
+      "loading": "Loading the record",
+      "retry": "Try again",
+      "failed": "This record can’t be loaded right now.",
+      "gone": "This record was not found. The link may be wrong, or the record belongs to another market.",
+      "denied": "You don’t have access to this record.",
+      "throttled": "You opened many records in the last hour. Wait a while, then open this one again.",
+      "who": "Who",
+      "two-step": "{note}, with two-step code",
+      "by-person": "Show all by this person",
+      "when": "When",
+      "on": "On",
+      "on-record": "Show all on this record",
+      "record": "Seal",
+      "sealed": "Sealed",
+      "number": "No. {number} in the chain",
+      "waiting": "Waiting to be sealed",
+      "waiting-help": "A record is sealed about 5 minutes after it is written.",
+      "reason": "Reason",
+      "reason-kept": "Kept on the page of the seller, order or other item, not in this log.",
+      "same-request": "Same request",
+      "others": "{count, plural, =0 {No other action was written by this request.} one {# other action was written by this request.} other {# other actions were written by this request.}}",
+      "others-many": "More than 10,000 other actions were written by this request.",
+      "show": "Show them",
+      "open": "Open the {type}",
+      "changes": "What changed",
+      "no-fields": "This record holds no fields.",
+      "field": "Field",
+      "before": "Before",
+      "after": "After",
+      "hidden": "Never shown",
+      "withheld": "Your role can’t see this value",
+      "technical": "Technical details",
+      "area": "Area",
+      "module": "Module",
+      "code": "Action code",
+      "record-id": "ID in the log",
+      "target-id": "Record ID",
+      "request-id": "Request ID"
+    }
+  },
   "backups": {
     "title": "Backups",
     "no-access": "You don’t have access to Backups. It needs the permission security.backups.view.",
@@ -37878,6 +38087,23 @@
           {
             "label": "Blog categories and tags",
             "href": "/content/blog/taxonomy"
+          }
+        ]
+      },
+      "security-activity": {
+        "title": "Activity",
+        "about": "Everything done in this market: who did it, when, on which record, and what changed. Nothing here can be changed or deleted.",
+        "good": [
+          "The list opens with the last 30 days. Take off the filter When to search all time.",
+          "Click a row to see each value before and after.",
+          "A customer and a person of a seller’s team are never named here.",
+          "Opening this list, and opening a record, are recorded too.",
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
+        "related": [
+          {
+            "label": "Security",
+            "href": "/security/alerts"
           }
         ]
       },
@@ -50988,6 +51214,7 @@
       },
       "security": {
         "alerts-saved-filter": "Alerts saved filter",
+        "audit-log-saved-filter": "Audit log saved filter",
         "alerts": "Alerts",
         "audit-log": "Audit log",
         "backups-saved-filter": "Backups saved filter",

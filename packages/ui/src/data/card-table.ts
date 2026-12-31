@@ -17,7 +17,8 @@ export const CARD_TABLE = {
   head: 'bg-muted text-fg-muted max-lg:sr-only',
   body: 'divide-y divide-line-row max-lg:block',
   row: 'max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto_auto] max-lg:items-start max-lg:gap-y-1 max-lg:p-4',
-  cell: 'px-4 py-3 align-top max-lg:p-0 max-lg:pb-1 max-lg:pe-3',
+  // First on the card also where another column comes first in the table.
+  cell: 'px-4 py-3 align-top max-lg:order-first max-lg:p-0 max-lg:pb-1 max-lg:pe-3',
   corner: 'px-4 py-3 align-top max-lg:col-start-2 max-lg:row-start-1 max-lg:p-0 max-lg:text-end',
   actionsHead: 'px-4 py-3 text-end font-medium lg:sticky lg:end-0 lg:z-10 lg:w-20 lg:bg-muted',
   actions:

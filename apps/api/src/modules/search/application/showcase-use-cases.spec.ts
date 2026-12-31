@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
@@ -13,6 +14,12 @@ import type { AccessDeclaration } from '../../../platform/authz';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import type {
+  RawReadName,
+  RawReadParams,
+  RawReadPort,
+  RawReadRow,
+} from '../../../platform/persistence/raw-reads/raw-read-port';
 import type { ShowcaseBrandCard, ShowcaseCategory } from '../../catalog';
 import type {
   LiveShowcase,
@@ -23,10 +30,11 @@ import type {
 import type { OfferHit } from '../domain/offer-document';
 import { parseShowcasesQuery, SHOWCASE_CACHE_MS } from '../domain/showcase-query';
 import { ConfigSearchPolicy } from '../infrastructure/config-search-policy';
+import { RawOfferSearchReader } from '../infrastructure/raw-offer-search.reader';
 import { PagePreviewController } from '../presentation/page-preview.controller';
 import { RATE_LIMIT_CLASS } from '../../../platform/rate-limit/rate-limit.decorator';
 import type { BrandProducts } from './ports/brand-products';
-import type { OfferSearchReader, OfferSearchRequest } from './ports/offer-search.reader';
+import type { OfferSearchRequest } from './ports/offer-search.reader';
 import type { HitSellUnits, OfferVariantReader } from './ports/offer-variant.reader';
 import type { ShelfDocumentsReader } from './ports/shelf-documents.reader';
 import type { ShelfSources, ShelfSpecial } from './ports/shelf-sources';
@@ -120,18 +128,37 @@ class MemoryShelves implements ShelfDocumentsReader {
   }
 }
 
-class StubReader implements OfferSearchReader {
-  readonly requests: OfferSearchRequest[] = [];
+/** `search.offer-browse` over the documents in memory: a category's Offers by name. */
+class MemoryRawReads implements RawReadPort {
   constructor(private readonly shelves: MemoryShelves) {}
-  search(_market: MarketContext, request: OfferSearchRequest) {
+  rawRead<K extends RawReadName>(
+    _market: MarketContext,
+    name: K,
+    params: RawReadParams<K>,
+  ): Promise<RawReadRow<K>[]> {
+    if (name !== 'search.offer-browse') return Promise.reject(new Error(`unexpected ${name}`));
+    const { categoryIds, limit, offset } = params as RawReadParams<'search.offer-browse'>;
+    const from = Number(offset);
+    const rows = this.shelves.documents
+      .filter((d) => d.categoryIds.some((c) => categoryIds.includes(c)))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .slice(from, from + Number(limit));
+    return Promise.resolve(rows as unknown as RawReadRow<K>[]);
+  }
+}
+
+/**
+ * The real reader, with its own bounds, that also keeps what it was asked. A stand-in without the
+ * bounds once hid that every category showcase asked for more than the reader gives.
+ */
+class RecordingReader extends RawOfferSearchReader {
+  readonly requests: OfferSearchRequest[] = [];
+  constructor(shelves: MemoryShelves) {
+    super(new MemoryRawReads(shelves));
+  }
+  override search(market: MarketContext, request: OfferSearchRequest) {
     this.requests.push(request);
-    const wanted = request.categoryIds === null ? null : new Set(request.categoryIds);
-    return Promise.resolve(
-      this.shelves.documents
-        .filter((d) => wanted === null || d.categoryIds.some((c) => wanted.has(c)))
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .slice(0, request.limit),
-    );
+    return super.search(market, request);
   }
 }
 
@@ -364,7 +391,7 @@ describe.each([
     };
     deps = {
       unitOfWork: new FakeUnitOfWork(),
-      reader: new StubReader(shelves),
+      reader: new RecordingReader(shelves),
       shelves,
       sources,
       visibility: {
@@ -458,6 +485,29 @@ describe.each([
     return result.value.showcases;
   };
   const offersOf = (view: ShowcaseView | undefined) => view?.items.map((item) => item.offerId);
+
+  it.each([
+    ['category', { kind: 'category', categoryId: CATEGORY, includeSubcategories: true }],
+    ['page-context', { kind: 'page-context' }],
+  ] as const)('shows a "%s" showcase, read as deep as its window', async (_kind, source) => {
+    // More documents than one search page: the first 200 by name are of another seller.
+    shelves.documents = Array.from({ length: 230 }, (_, n) =>
+      hit(n + 1, { seller: n < 200 ? SELLER_A : SELLER_B }),
+    );
+    const settings = config({ source });
+    definitions.live_ = [
+      live(SHOWCASE_1, settings),
+      live(SHOWCASE_2, { ...settings, filters: { ...settings.filters!, sellerId: SELLER_B } }),
+    ];
+
+    const [all, filtered] = await list({
+      ids: `${SHOWCASE_1},${SHOWCASE_2}`,
+      category: CATEGORY,
+    });
+
+    expect(offersOf(all)).toEqual([1, 2, 3, 4].map(offer));
+    expect(offersOf(filtered)).toEqual([201, 202, 203, 204].map(offer));
+  });
   const documentsFor = (...numbers: number[]) => {
     shelves.documents = numbers.map((n) => hit(n));
     numbers.forEach((n, index) => {
@@ -691,9 +741,9 @@ describe.each([
       const [view] = await list({ ids: SHOWCASE_1, product: product(1) });
 
       expect(offersOf(view)?.sort()).toEqual([offer(2), offer(3), offer(4)].sort());
-      const asked = (deps.reader as StubReader).requests.map((r) => r.categoryIds);
+      const asked = (deps.reader as RecordingReader).requests.map((r) => r.categoryIds);
       expect(asked).toEqual([[CATEGORY], [PARENT, CATEGORY, OTHER_CATEGORY]]);
-      expect((deps.reader as StubReader).requests.every((r) => r.limit === 200)).toBe(true);
+      expect((deps.reader as RecordingReader).requests.every((r) => r.limit === 200)).toBe(true);
     });
 
     it('shows one card per product: its cheapest Offer that can be shown, ties by Offer id', async () => {
@@ -820,9 +870,9 @@ describe.each([
       expect(second_).not.toContain(offer(2));
       expect(deps.cache.size('related')).toBe(2);
       expect(deps.cache.size('showcase')).toBe(0);
-      const reads = (deps.reader as StubReader).requests.length;
+      const reads = (deps.reader as RecordingReader).requests.length;
       await list({ ids: SHOWCASE_1, product: product(1) });
-      expect((deps.reader as StubReader).requests.length).toBe(reads);
+      expect((deps.reader as RecordingReader).requests.length).toBe(reads);
     });
   });
 
@@ -1133,14 +1183,14 @@ describe.each([
     documentsFor(1, 2);
     definitions.live_ = [live(SHOWCASE_1, config())];
     await list({ ids: SHOWCASE_1 });
-    const reads = shelves.reads.length + (deps.reader as StubReader).requests.length;
+    const reads = shelves.reads.length + (deps.reader as RecordingReader).requests.length;
     shelves.documents = [];
     expect(offersOf((await list({ ids: SHOWCASE_1 }))[0])).toEqual([offer(1), offer(2)]);
 
     // A pause and resume (a new state counter) is a new key at once.
     definitions.live_ = [live(SHOWCASE_1, config(), {}, { stateCounter: 2 })];
     expect(await list({ ids: SHOWCASE_1 })).toEqual([]);
-    expect(shelves.reads.length + (deps.reader as StubReader).requests.length).toBe(reads);
+    expect(shelves.reads.length + (deps.reader as RecordingReader).requests.length).toBe(reads);
 
     documentsFor(1, 2);
     definitions.live_ = [live(SHOWCASE_1, config(), {}, { stateCounter: 3 })];
@@ -1186,6 +1236,36 @@ describe.each([
     // The shared answer is still served from the cache.
     shelves.documents = [];
     expect((await list({ ids: SHOWCASE_1 })).map((view) => view.id)).toEqual([SHOWCASE_1]);
+  });
+
+  it('logs a read that throws, with no message or value, and leaves the showcase out', async () => {
+    documentsFor(1, 2);
+    deps = {
+      ...deps,
+      reader: { search: () => Promise.reject(new RangeError('secret detail')) },
+    };
+    definitions.live_ = [
+      live(
+        SHOWCASE_1,
+        config({ source: { kind: 'category', categoryId: CATEGORY, includeSubcategories: true } }),
+      ),
+    ];
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      expect(await list({ ids: SHOWCASE_1 })).toEqual([]);
+      expect(warn.mock.calls).toEqual([
+        [
+          {
+            msg: 'search.showcase-read.failed',
+            error: 'RangeError',
+            marketId: code,
+            correlationId: 'showcase-anon-abcd',
+          },
+        ],
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('leaves out a showcase whose source cannot be read, and does not cache it', async () => {

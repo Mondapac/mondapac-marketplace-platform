@@ -30,6 +30,11 @@ export interface PagedAnswer<Row> {
   readonly items: readonly Row[];
   /** Rows matching over all pages; null with Previous and next. */
   readonly total: number | null;
+  /**
+   * The route stopped counting at `total` and more rows match: the list shows "10,000+". Its namespace
+   * then has `match-capped`, `range-capped`, `narrow-capped` and `selection.{all,select-all}-capped`.
+   */
+  readonly totalCapped?: boolean;
   readonly page: number;
   readonly pageSize: number;
   readonly paging: ListPagingMode;
@@ -169,6 +174,11 @@ export interface PagedListConfig<Row> {
   };
   readonly sorts: readonly PagedSort[];
   readonly defaultSort: string;
+  /**
+   * The filters the list opens with ("When: last 30 days"), as chips like any other: they can be
+   * changed and taken off, and Clear all takes them off too.
+   */
+  readonly startFilters?: Readonly<Record<string, string>>;
   /** Columns always shown (the first is the card's title) and the ones an admin can hide. */
   readonly fixedColumns: readonly string[];
   readonly optionalColumns: readonly string[];
@@ -237,10 +247,11 @@ export const DEFAULT_PAGED_QUERY = (config: {
   readonly defaultSort: string;
   readonly sorts: readonly PagedSort[];
   readonly tabs: readonly string[];
+  readonly startFilters?: Readonly<Record<string, string>>;
 }): PagedQuery => ({
   tab: config.tabs[0] ?? 'all',
   q: '',
-  filters: {},
+  filters: config.startFilters ?? {},
   sort: config.defaultSort,
   direction: config.sorts.find((sort) => sort.id === config.defaultSort)?.defaultDirection ?? 'asc',
   page: 1,

@@ -53,7 +53,7 @@ export function SidePanel({
         <div className="flex h-full flex-col border-line bg-surface shadow-(--mp-shadow-elevation-floating) lg:border-s">
           <div className="flex items-start gap-2 border-b border-line px-4 py-3 sm:px-6">
             <div className="min-w-0 flex-1">
-              <h2 id={titleId} className="truncate text-lg font-semibold">
+              <h2 id={titleId} className="text-lg font-semibold wrap-anywhere lg:truncate">
                 {title}
               </h2>
               {description === undefined ? null : (
