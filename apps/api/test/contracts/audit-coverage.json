@@ -372,7 +372,7 @@
     ]
   },
   {
-    "reason": "An admin's browser takes over a seller panel that the same admin opened a moment before with a two-step code, from a link that works once. The opening is the act: it has its own row, and so has every page viewed after it.",
+    "reason": "The second half of an opening that has its own row: whoever holds the link, which works once within 60 seconds, gets the view-only visit. The visit keeps when it was entered; each page and record has a row the first time it is viewed.",
     "useCases": ["identity.enter-seller-panel"]
   }
 ]
