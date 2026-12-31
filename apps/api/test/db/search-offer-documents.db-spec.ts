@@ -7,6 +7,10 @@ import { SearchProducts } from '../../src/modules/search/application/use-cases/s
 import { SyncOfferDocuments } from '../../src/modules/search/application/use-cases/sync-offer-documents.use-case';
 import type { FeedFacts } from '../../src/modules/search/application/ports/offer-feed';
 import type { OfferDocument } from '../../src/modules/search/domain/offer-document';
+import {
+  MAX_BROWSE_LIMIT,
+  SHOWCASE_BROWSE_DEPTH,
+} from '../../src/modules/search/domain/showcase-query';
 import { ConfigSearchPolicy } from '../../src/modules/search/infrastructure/config-search-policy';
 import { PrismaOfferDocumentRepository } from '../../src/modules/search/infrastructure/prisma-offer-document.repository';
 import type { CandidateScope } from '../../src/modules/search/application/ports/offer-candidates.reader';
@@ -406,6 +410,21 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
     await expect(ask(10, -1)).rejects.toThrow(RangeError);
     await expect(ask(10, 1.5)).rejects.toThrow(RangeError);
     await expect(ask(10, 4801)).rejects.toThrow(RangeError);
+  });
+
+  it('browses a category as deep as a showcase reads it, and no deeper', async () => {
+    const shelf = id<'Category'>();
+    const all = Array.from({ length: 60 }, (_, n) =>
+      doc({ name: `Jar ${String(n).padStart(2, '0')}`, categoryIds: [shelf] }),
+    );
+    await seed(market, ...all);
+
+    const hits = await find(null, { categoryIds: [shelf], limit: SHOWCASE_BROWSE_DEPTH });
+
+    expect(names(hits)).toEqual(all.map((d) => d.name));
+    await expect(
+      find(null, { categoryIds: [shelf], limit: MAX_BROWSE_LIMIT + 1 }),
+    ).rejects.toThrow();
   });
 
   it('updates the vector on upsert, and removes documents', async () => {

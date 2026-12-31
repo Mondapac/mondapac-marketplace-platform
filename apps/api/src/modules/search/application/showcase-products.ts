@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type {
@@ -13,6 +14,7 @@ import {
   OPEN_PRODUCT_OFFERS,
   SALES_RANK_PAGE,
   SALES_RANK_READ_LIMIT,
+  SHOWCASE_BROWSE_DEPTH,
   SHOWCASE_CANDIDATE_DEPTH,
   SIMILAR_CANDIDATE_CAP,
   SIMILAR_MIN_PRODUCTS,
@@ -277,7 +279,7 @@ async function relatedCandidates(
       const brand = await deps.brands.productIdsOfBrand(context, brandId);
       if (brand === null) return UNAVAILABLE;
       const hits = await read(scope, () =>
-        deps.shelves.browseByProducts(market, brand.productIds, null, depth * 2, 0),
+        deps.shelves.browseByProducts(market, brand.productIds, null, SHOWCASE_BROWSE_DEPTH, 0),
       );
       return hits === UNAVAILABLE
         ? UNAVAILABLE
@@ -285,7 +287,7 @@ async function relatedCandidates(
     }
     case 'same-seller': {
       const hits = await read(scope, () =>
-        deps.shelves.browseBySeller(market, open.sellerId, null, depth * 2, 0),
+        deps.shelves.browseBySeller(market, open.sellerId, null, SHOWCASE_BROWSE_DEPTH, 0),
       );
       return hits === UNAVAILABLE
         ? UNAVAILABLE
@@ -376,7 +378,13 @@ async function categoriesOf(
   return (await scope.deps.categories.subtreeOf(scope.context, categoryId)) ?? UNAVAILABLE;
 }
 
-/** Runs a read of search's own read model in one read-only unit; a fault is unavailable. */
+const logger = new Logger('ShowcaseProducts');
+
+/**
+ * Runs a read of search's own read model in one read-only unit; a fault is unavailable. It is
+ * logged, because the buyer only sees that the row is missing: the error's name, the Market and the
+ * correlation id, never its message or a value.
+ */
 async function read<T>(scope: Scope, work: () => Promise<T>): Promise<T | Unavailable> {
   try {
     const result = await scope.deps.unitOfWork.run(
@@ -385,7 +393,13 @@ async function read<T>(scope: Scope, work: () => Promise<T>): Promise<T | Unavai
       { readOnly: true },
     );
     return result.ok ? result.value : UNAVAILABLE;
-  } catch {
+  } catch (error) {
+    logger.warn({
+      msg: 'search.showcase-read.failed',
+      error: error instanceof Error ? error.name : 'unknown',
+      marketId: scope.context.market.marketId,
+      correlationId: scope.context.correlationId,
+    });
     return UNAVAILABLE;
   }
 }
@@ -477,7 +491,9 @@ async function sourceCandidates(
       return { candidates: single(found) };
     }
     case 'new-arrivals': {
-      const hits = await read(scope, () => deps.documents.newest(market, null, depth * 2));
+      const hits = await read(scope, () =>
+        deps.documents.newest(market, null, SHOWCASE_BROWSE_DEPTH),
+      );
       return hits === UNAVAILABLE ? UNAVAILABLE : { candidates: single(hits) };
     }
     case 'top-rated': {
@@ -504,7 +520,7 @@ async function sourceCandidates(
           textSearchConfig: deps.policy.settings(market).textSearchConfig,
           text: null,
           categoryIds,
-          limit: depth * 2,
+          limit: SHOWCASE_BROWSE_DEPTH,
           offset: 0,
         }),
       );
@@ -514,13 +530,19 @@ async function sourceCandidates(
       const brand = await deps.brands.productIdsOfBrand(context, source.brandId);
       if (brand === null) return UNAVAILABLE;
       const hits = await read(scope, () =>
-        deps.shelves.browseByProducts(market, brand.productIds, null, depth * 2, 0),
+        deps.shelves.browseByProducts(market, brand.productIds, null, SHOWCASE_BROWSE_DEPTH, 0),
       );
       return hits === UNAVAILABLE ? UNAVAILABLE : { candidates: single(hits) };
     }
     case 'seller': {
       const hits = await read(scope, () =>
-        deps.shelves.browseBySeller(market, source.sellerId as Id<'Seller'>, null, depth * 2, 0),
+        deps.shelves.browseBySeller(
+          market,
+          source.sellerId as Id<'Seller'>,
+          null,
+          SHOWCASE_BROWSE_DEPTH,
+          0,
+        ),
       );
       return hits === UNAVAILABLE ? UNAVAILABLE : { candidates: single(hits) };
     }

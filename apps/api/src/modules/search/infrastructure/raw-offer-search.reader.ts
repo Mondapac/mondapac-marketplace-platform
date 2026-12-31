@@ -11,6 +11,7 @@ import type { OfferHit } from '../domain/offer-document';
 import { MAX_FILTER_CATEGORIES } from '../domain/category-subtree';
 import { priorMeanTimes1000 } from '../domain/rating-boost';
 import { MAX_PAGE, MAX_PAGE_SIZE } from '../domain/search-query';
+import { MAX_BROWSE_LIMIT } from '../domain/showcase-query';
 
 const hitOf = (row: RawReadRow<'search.offer-search'>): OfferHit => ({
   offerId: row.offerId as Id<'Offer'>,
@@ -42,9 +43,10 @@ export class RawOfferSearchReader implements OfferSearchReader {
       }
       return String(value);
     };
-    const limit = whole(request.limit, 1, MAX_PAGE_SIZE + 1);
-    const offset = whole(request.offset, 0, MAX_PAGE * MAX_PAGE_SIZE);
     const { text, categoryIds } = request;
+    // A text search is a buyer's page; a browse also feeds the showcases, which read deeper.
+    const limit = whole(request.limit, 1, text === null ? MAX_BROWSE_LIMIT : MAX_PAGE_SIZE + 1);
+    const offset = whole(request.offset, 0, MAX_PAGE * MAX_PAGE_SIZE);
     if (
       categoryIds !== null &&
       (categoryIds.length < 1 || categoryIds.length > MAX_FILTER_CATEGORIES)
