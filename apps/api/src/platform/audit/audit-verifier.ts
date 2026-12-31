@@ -284,7 +284,7 @@ export class AuditVerifier {
       for (const item of items) each(item);
       if (items.length >= MAX_FINDINGS_PER_CODE) atLeast.add(code);
     };
-    let complete = true;
+    let complete: boolean;
     const { anchors } = reading;
     // The same for the newest checkpoint row: read before the head, it is at or below it.
     const topCheckpoint = await this.read(market, () => this.store.latestCheckpoint(market, epoch));

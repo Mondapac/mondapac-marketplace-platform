@@ -508,7 +508,7 @@ export class RecordingAnchor implements AnchorSink, AnchorSource {
 
   genesis(marketId: string, epoch: number, text: string): Promise<void> {
     if (this.down || this.genesesDown) return Promise.reject(new Error('anchor unreachable'));
-    const stored = (this.genesisTexts.get(`${marketId}/${epoch}`) ?? []) as string[];
+    const stored = this.genesisTexts.get(`${marketId}/${epoch}`) ?? [];
     if (stored.some((version) => version !== text)) {
       return Promise.reject(new AnchorConflictError());
     }

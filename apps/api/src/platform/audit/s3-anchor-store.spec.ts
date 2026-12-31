@@ -115,7 +115,7 @@ class Bucket {
 async function undated(reading: Promise<AnchorReading>) {
   const { anchors, missing } = await reading;
   return {
-    anchors: anchors.map(({ writtenAt: _dated, ...anchor }) => anchor),
+    anchors: anchors.map(({ chainSeq, versions, damaged }) => ({ chainSeq, versions, damaged })),
     missing,
   };
 }

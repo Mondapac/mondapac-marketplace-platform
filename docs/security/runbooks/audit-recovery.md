@@ -77,7 +77,7 @@ stays open until the copy is set up, and after a restore no epoch is needed.
    dc run --rm operator node dist/audit-verify.js --market AU
    ```
 
-   Repeat the second command every two minutes until `pinnedHead` is the same twice and the log of the worker has no new
+   Repeat the second command every two minutes until `pinnedHead` is a number and the same twice, and the log of the worker has no new
    `audit.seal.lagging`: every row now has its seal, and a row with an old date that comes later is found. Only then
    `dc up -d --no-build api`, and go on with section 4, step 3.
 
