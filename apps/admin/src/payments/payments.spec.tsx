@@ -22,6 +22,7 @@ const row = (over: Partial<ConnectedAccountRow> = {}): ConnectedAccountRow => ({
   requirementsPastDue: false,
   coolingOffUntil: null,
   payoutsPaused: false,
+  closedAt: null,
   lastReadAt: '2026-10-13T01:00:00.000Z',
   createdAt: '2026-10-01T00:00:00.000Z',
   ...over,
