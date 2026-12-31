@@ -62,7 +62,8 @@ const SNAPSHOT = path.join(__dirname, 'audit-action-catalogue.snapshot.json');
  * changing and deleting of a saved filter shared with everyone, super list B0-1b; reporting: the
  * daily exports of the dashboards, dashboards v2 PR 5; marketing: the campaign changes and the
  * confirmed occasion dates, marketing plan PR 4.1; loyalty: the published points program and its
- * name, marketing plan PR 6.2, and the stop of redemptions, PR 6.3).
+ * name, marketing plan PR 6.2, and the stop of redemptions, PR 6.3; inventory: a stock location added
+ * or edited, Audit log upgrade PR 4.1).
  */
 const AUDITING_MODULES = [
   'AgentsModule',
@@ -73,6 +74,7 @@ const AUDITING_MODULES = [
   'CommissionPayoutsModule',
   'CustomersModule',
   'IdentityModule',
+  'InventoryModule',
   'LanguagesModule',
   'ListsModule',
   'LoyaltyModule',
@@ -526,7 +528,9 @@ describe('audit action catalogue of the booted application (PA 3.2)', () => {
       'identity.account.enabled',
       'identity.account.erased',
       'identity.account.other-sessions-signed-out',
+      'identity.account.password-changed',
       'identity.account.password-reset-sent-by-admin',
+      'identity.account.renamed',
       'identity.account.renamed-by-admin',
       'identity.account.sessions-ended-by-admin',
       'identity.account.sessions-ended-for-erasure',
@@ -746,6 +750,7 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
       ['CommissionPayoutsModule', 'commission-payouts'],
       ['CustomersModule', 'customers'],
       ['IdentityModule', 'identity'],
+      ['InventoryModule', 'inventory'],
       ['LanguagesModule', 'languages'],
       ['ListsModule', 'lists'],
       ['LoyaltyModule', 'loyalty'],
@@ -803,6 +808,8 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
       ['CustomersModule', 'writer'],
       ['IdentityModule', 'actions'],
       ['IdentityModule', 'writer'],
+      ['InventoryModule', 'actions'],
+      ['InventoryModule', 'writer'],
       ['LanguagesModule', 'actions'],
       ['LanguagesModule', 'writer'],
       ['ListsModule', 'actions'],
@@ -938,6 +945,8 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
       `${path.join('modules', 'customers', 'customers.module.ts')}: registerAuditActions('customers')`,
       `${path.join('modules', 'identity', 'identity.module.ts')}: auditWriterFor('identity')`,
       `${path.join('modules', 'identity', 'identity.module.ts')}: registerAuditActions('identity')`,
+      `${path.join('modules', 'inventory', 'inventory.module.ts')}: auditWriterFor('inventory')`,
+      `${path.join('modules', 'inventory', 'inventory.module.ts')}: registerAuditActions('inventory')`,
       `${path.join('modules', 'languages', 'languages.module.ts')}: auditWriterFor('languages')`,
       `${path.join('modules', 'languages', 'languages.module.ts')}: registerAuditActions('languages')`,
       `${path.join('modules', 'lists', 'lists.module.ts')}: auditWriterFor('lists')`,

@@ -239,6 +239,7 @@ describe.each(TEST_MARKETS)(
         }),
         evaluator,
         outbox: new RecordingOutbox(),
+        audit: NO_AUDIT,
         clock: new FixedClock(T1),
         editReview: prismaOfferEditReview(persistence.service, ids, NO_AUDIT),
       };

@@ -8,11 +8,13 @@ import type {
   IdGenerator,
   Result,
 } from '@mondapac/shared-kernel';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SELLERS_BUSINESS_IDENTITY_EDIT } from '../../contracts/permissions';
 import { addressFromJson } from '../../domain/address';
+import { SellerFileSubmittedAudit } from '../../domain/audit';
 import {
   parseBusinessIdentifier,
   type NormalisedIdentifier,
@@ -136,6 +138,7 @@ export interface MyFileSubmitDependencies extends RegisterLookupDependencies {
   readonly revisions: BusinessFileRevisionRepository;
   readonly changesRequests: ChangesRequestRepository;
   readonly outbox: OutboxWriter;
+  readonly audit: AuditWriter;
   readonly policy: SellerMarketPolicy;
   readonly identifierSchemes: BusinessIdentifierSchemes;
   readonly areas: ServiceAreas;
@@ -582,7 +585,7 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
     },
   ): Promise<Result<MyFileSubmitted, MyFileSubmitFailure>> {
     const { market } = context;
-    const { unitOfWork, files, revisions, slugs, outbox, ids, clock, areas } = this.deps;
+    const { unitOfWork, files, revisions, slugs, outbox, audit, ids, clock, areas } = this.deps;
     return unitOfWork.run<MyFileSubmitted, MyFileSubmitFailure>(market, async () => {
       // The shared area-set lock before any row (ADR-0060 decision 7), then the area again: an
       // area change that committed since the judgement (its exclusive lock waits for this unit
@@ -682,6 +685,10 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
       if (held === 'taken') return err({ code: 'slug.taken' });
 
       await outbox.append(context, file.pendingEvents);
+      await audit.record(
+        context,
+        SellerFileSubmittedAudit.entry(owner.sellerId, { after: { revisionId, resubmission } }),
+      );
       return ok({
         revisionNo: revision.revisionNo,
         version: file.state.version,

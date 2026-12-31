@@ -4,6 +4,7 @@ import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import { isActingAsSession } from '../acting-as';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_OWN_PRODUCT_EDIT } from '../../contracts/permissions';
@@ -24,6 +25,7 @@ import {
 } from '../tags/offer-claims';
 import type { OfferRepository } from '../ports/offer.repository';
 import type { SellerEligibilityReader } from '../ports/seller-eligibility.reader';
+import { OfferAttestationRecordedAudit } from '../../domain/audit';
 import type { SaveWorkingCopy } from '../working-copy/save-working-copy.service';
 
 /** The request as the route passes it: the Offer and the seller's choice, a closed shape (B1, L8). */
@@ -66,6 +68,7 @@ export interface OwnOfferRecordAttestationDependencies {
   readonly claims: ClaimQueryBuilder;
   readonly evaluator: ClaimEvaluator;
   readonly outbox: OutboxWriter;
+  readonly audit: AuditWriter;
   readonly clock: Clock;
 }
 
@@ -260,6 +263,13 @@ export class OwnOfferRecordAttestation extends UseCase<
           accountId: actor.accountId,
         });
         if (refusal !== null) return err({ code: 'conflict.stale' } as const);
+        // The same answer again changes nothing and writes no row.
+        if (recorded.value.length > 0) {
+          await deps.audit.record(
+            context,
+            OfferAttestationRecordedAudit.entry(offerId, { after: { attested } }),
+          );
+        }
         await deps.outbox.append(context, offer.pendingEvents);
         const at = offer.state.attestationRecordedAt;
         return ok({

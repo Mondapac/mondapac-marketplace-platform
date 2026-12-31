@@ -561,6 +561,17 @@
     }
   },
   {
+    "action": "catalog.product.changes-requested",
+    "targetType": "catalog.product",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "reasonCode": "enumOf(content-unclear|description-claim|sku-or-condition|handling-unclear|photos|category|tax-category|duplicate|other)",
+      "revisionId": "id"
+    }
+  },
+  {
     "action": "catalog.product.diet-review-approved",
     "targetType": "catalog.product",
     "targetId": "id",
@@ -759,6 +770,16 @@
     }
   },
   {
+    "action": "catalog.offer.attestation-recorded",
+    "targetType": "catalog.offer",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "attested": "boolean"
+    }
+  },
+  {
     "action": "catalog.offer.review-referred",
     "targetType": "catalog.offer",
     "targetId": "id",
@@ -927,6 +948,39 @@
     }
   },
   {
+    "action": "catalog.product.draft-created",
+    "targetType": "catalog.product",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "variantCount": "integer"
+    }
+  },
+  {
+    "action": "catalog.product.draft-discarded",
+    "targetType": "catalog.product",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "discarded": "boolean"
+    },
+    "after": {
+      "discarded": "boolean"
+    }
+  },
+  {
+    "action": "catalog.product.image-taken-down",
+    "targetType": "catalog.product",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "imageId": "id",
+      "reasonCode": "enumOf(certification-mark|misleading|rights|unsafe-or-illegal|other)"
+    }
+  },
+  {
     "action": "catalog.product.paused",
     "targetType": "catalog.product",
     "targetId": "id",
@@ -984,6 +1038,17 @@
       "offerCount": "integer",
       "scope": "enumOf(platform|seller)",
       "typeCode": "enumOf(configurable)"
+    }
+  },
+  {
+    "action": "catalog.product.version-approved",
+    "targetType": "catalog.product",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "revisionId": "id",
+      "taxCategoryDiffers": "boolean"
     }
   },
   {
@@ -3039,6 +3104,19 @@
     }
   },
   {
+    "action": "identity.account.password-changed",
+    "targetType": "identity.account",
+    "targetId": "id",
+    "actors": ["anonymous", "authenticated"],
+    "before": null,
+    "after": {
+      "boundSubjectId": "id",
+      "cause": "enumOf(change|reset)",
+      "population": "enumOf(admin|seller|agent)",
+      "revokedSessions": "integer"
+    }
+  },
+  {
     "action": "identity.account.password-reset-sent-by-admin",
     "targetType": "identity.account",
     "targetId": "id",
@@ -3046,6 +3124,16 @@
     "before": null,
     "after": {
       "linkId": "id"
+    }
+  },
+  {
+    "action": "identity.account.renamed",
+    "targetType": "identity.account",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "population": "enumOf(admin|seller|agent)"
     }
   },
   {
@@ -3599,6 +3687,39 @@
       "actingSessionId": "id",
       "pageRecordId": "optional(id)",
       "view": "enumOf(dashboard|tasks|orders|order|products|product|offers|offer|stock|earnings|payouts|payout|commission|reviews|certificates|certificate|store-profile|store-hours|performance|settings|other)"
+    }
+  },
+  {
+    "action": "inventory.source.created",
+    "targetType": "inventory.source",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "addressGiven": "boolean",
+      "sellerId": "id"
+    }
+  },
+  {
+    "action": "inventory.source.edited",
+    "targetType": "inventory.source",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "changedParts": "listOf(enumOf(name|address|time-zone), max 3)",
+      "sellerId": "id"
+    }
+  },
+  {
+    "action": "inventory.sources.reordered",
+    "targetType": "inventory.seller-inventory",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "firstSourceId": "id",
+      "locations": "integer"
     }
   },
   {
@@ -6943,6 +7064,33 @@
     }
   },
   {
+    "action": "sellers.seller-culture.approval-taken-back",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["anonymous", "authenticated", "system"],
+    "before": {
+      "status": "enumOf(approved)"
+    },
+    "after": {
+      "boundSubjectId": "id",
+      "cultureId": "id",
+      "status": "enumOf(requested)"
+    }
+  },
+  {
+    "action": "sellers.seller-culture.decided",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "status": "enumOf(requested)"
+    },
+    "after": {
+      "cultureId": "id",
+      "status": "enumOf(approved|rejected)"
+    }
+  },
+  {
     "action": "sellers.seller-file.changes-requested",
     "targetType": "sellers.seller",
     "targetId": "id",
@@ -6988,6 +7136,27 @@
     "after": {
       "answer": "enumOf(active|not-found|cancelled|unavailable)",
       "state": "enumOf(not-performed|active|negative|unavailable|stale)"
+    }
+  },
+  {
+    "action": "sellers.seller-file.submitted",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "resubmission": "boolean",
+      "revisionId": "id"
+    }
+  },
+  {
+    "action": "sellers.seller-file.withdrawn",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "revisionId": "id"
     }
   },
   {

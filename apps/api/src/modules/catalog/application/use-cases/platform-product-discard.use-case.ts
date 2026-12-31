@@ -1,11 +1,13 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_PLATFORM_PRODUCT_EDIT } from '../../contracts/permissions';
 import type { ProductRepository } from '../ports/product.repository';
+import { ProductDraftDiscardedAudit } from '../../domain/audit';
 import { adminOf, productIdOf } from '../products/product-lifecycle';
 
 export interface PlatformProductDiscardInput {
@@ -27,6 +29,7 @@ export interface PlatformProductDiscardDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly products: ProductRepository;
   readonly outbox: OutboxWriter;
+  readonly audit: AuditWriter;
   readonly clock: Clock;
 }
 
@@ -63,7 +66,7 @@ export class PlatformProductDiscard extends UseCase<
     const productId = productIdOf(input.productId);
     if (productId === null) return err({ code: 'product.not-found' });
     const { market } = context;
-    const { unitOfWork, products, outbox, clock } = this.deps;
+    const { unitOfWork, products, outbox, audit, clock } = this.deps;
     try {
       return await unitOfWork.run<PlatformProductDiscardOutput, PlatformProductDiscardFailure>(
         market,
@@ -79,6 +82,13 @@ export class PlatformProductDiscard extends UseCase<
           const discarded = product.discard(clock.now());
           if (!discarded.ok) return err({ code: 'product.not-a-draft' } as const);
           await products.save(market, product);
+          await audit.record(
+            context,
+            ProductDraftDiscardedAudit.entry(productId, {
+              before: { discarded: false },
+              after: { discarded: true },
+            }),
+          );
           await outbox.append(context, product.pendingEvents);
           return ok({ productId });
         },

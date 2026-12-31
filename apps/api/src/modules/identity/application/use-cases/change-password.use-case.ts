@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, IdGenerator, Result, Temporal } from '@mondapac/shared-kernel';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
@@ -10,6 +11,7 @@ import {
   MAX_PASSWORD_BYTES,
   type PasswordRejected,
 } from '../../domain/password-policy';
+import { AccountPasswordChangedAudit, auditedPopulation } from '../../domain/audit';
 import type { Session } from '../../domain/session';
 import {
   blockAfterFailure,
@@ -96,6 +98,8 @@ export interface ChangePasswordDependencies {
   readonly keys: ThrottleKeys;
   readonly tokens: SessionTokens;
   readonly outbox: OutboxWriter;
+  /** The row of a panel account's change (Audit log upgrade, PR 4.1). */
+  readonly audit: AuditWriter;
   readonly hasher: PasswordHasher;
   readonly commonPasswords: CommonPasswordList;
   readonly policy: IdentityMarketPolicy;
@@ -153,7 +157,8 @@ const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
  *
  * Every attempt that reaches the current password leaves a sign-in record (identity design 10.2;
  * Hassan L3) in the unit that decides it: `password.current-incorrect` or `password-changed`,
- * with the client's address, the session and the correlation id. A closing unit that throws gives
+ * with the client's address, the session and the correlation id. A panel account's change is also an
+ * audit row in the closing unit. A closing unit that throws gives
  * the reservation back before the error goes on (Mojtaba, slice 4).
  */
 export class ChangePassword extends UseCase<
@@ -465,6 +470,20 @@ export class ChangePassword extends UseCase<
         );
         await this.record(context, input.client, 'password-changed', now);
         await this.deps.outbox.append(context, current.pendingEvents);
+        const audited = auditedPopulation(population);
+        if (audited !== null) {
+          await this.deps.audit.record(
+            context,
+            AccountPasswordChangedAudit.entry(actor.accountId, {
+              after: {
+                population: audited,
+                cause: 'change',
+                revokedSessions,
+                boundSubjectId: actor.accountId,
+              },
+            }),
+          );
+        }
         return ok({ kind: 'changed', session, revokedSessions });
       }),
     );

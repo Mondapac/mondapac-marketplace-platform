@@ -49643,7 +49643,9 @@
       "acting-session-id": "Visit ID",
       "owner-account-id": "Owner account ID",
       "page-record-id": "Record on the page",
-      "view": "Page seen"
+      "view": "Page seen",
+      "culture-id": "Culture ID",
+      "resubmission": "Sent again"
     },
     "action": {
       "agents": {
@@ -49792,6 +49794,7 @@
           "withdrawn": "Withdrew an offer change"
         },
         "offer": {
+          "attestation-recorded": "Recorded a seller's sealed original statement",
           "post-review-approved": "Approved an offer in the check after publishing",
           "review-referred": "Checked an offer against the review rules",
           "taken-down": "Took down an offer"
@@ -49831,13 +49834,17 @@
         },
         "product": {
           "category-overridden": "Moved a product to another category",
+          "changes-requested": "Asked for changes to a seller's product",
           "diet-review-approved": "Approved the diet facts of a product",
           "diet-review-rejected": "Rejected the diet facts of a product",
+          "draft-created": "Started a platform product",
+          "draft-discarded": "Discarded a draft platform product",
           "image-deleted": "Deleted a product photo",
           "image-looks-fine-changed": "Changed whether a product photo is marked as fine",
           "image-original-forced-changed": "Changed whether a product photo must stay original",
           "image-studio-choice-changed": "Chose which version of a product photo to show",
           "image-studio-reprocess-requested": "Asked to process a product photo again",
+          "image-taken-down": "Took down a product photo",
           "links-changed": "Changed the related products of a product",
           "paused": "Paused a product",
           "resumed": "Resumed a product",
@@ -49846,6 +49853,7 @@
           "tax-difference-accepted": "Accepted a product's tax that differs from its category",
           "tax-difference-reopened": "Reopened a product's tax difference",
           "type-changed": "Changed the type of a product",
+          "version-approved": "Approved a version of a seller's product",
           "withdrawn": "Withdrew a seller's product"
         },
         "saved-filter": {
@@ -50101,7 +50109,9 @@
           "enabled": "Enabled an account",
           "erased": "Erased an account",
           "other-sessions-signed-out": "Signed out of all other devices",
+          "password-changed": "Changed the password of an account",
           "password-reset-sent-by-admin": "Sent a customer a password reset email",
+          "renamed": "Changed the name of an account",
           "renamed-by-admin": "Changed a customer's name",
           "sessions-ended-by-admin": "Signed a customer out of every device",
           "sessions-ended-for-erasure": "Signed a customer out before the account deletion",
@@ -50180,6 +50190,15 @@
         },
         "team-access": {
           "confirmed": "Confirmed the updated access of a seller's team"
+        }
+      },
+      "inventory": {
+        "source": {
+          "created": "Added a stock location",
+          "edited": "Edited a stock location"
+        },
+        "sources": {
+          "reordered": "Changed the order of the stock locations"
         }
       },
       "languages": {
@@ -50704,9 +50723,15 @@
         "seller-activity": {
           "exported": "Exported a seller's activity"
         },
+        "seller-culture": {
+          "approval-taken-back": "Took back a seller's approval in a culture",
+          "decided": "Decided a seller's request to join a culture"
+        },
         "seller-file": {
           "changes-requested": "Asked a seller to change the application",
-          "purged": "Deleted an abandoned seller application"
+          "purged": "Deleted an abandoned seller application",
+          "submitted": "Sent a seller application for review",
+          "withdrawn": "Withdrew a seller application"
         },
         "seller-map": {
           "postcode-opened": "Viewed the sellers of a postcode on the map"
@@ -51560,6 +51585,10 @@
         "second-factor": "Two-step sign-in",
         "seller-access": "Seller access"
       },
+      "inventory": {
+        "seller-inventory": "Seller's stock",
+        "source": "Stock location"
+      },
       "languages": {
         "market-language": "Site language",
         "panel-language": "Panel language",
@@ -51752,6 +51781,7 @@
       "added": "Added",
       "added-keys": "Permissions added",
       "added-tag-ids": "Added tag IDs",
+      "address-given": "Address given",
       "address-id": "Address ID",
       "affected-certificates": "Certificates affected",
       "after-payout-id": "Previous payout ID",
@@ -51774,6 +51804,7 @@
       "asked-at": "Asked",
       "attempts-before": "Attempts before",
       "attention": "Problem",
+      "attested": "Sealed original stated",
       "attribute-count": "Number of attributes",
       "audience": "Audience",
       "author": "Written by",
@@ -51813,6 +51844,7 @@
       "certification-mark": "Certificate mark",
       "change": "Change",
       "change-id": "Change ID",
+      "changed-parts": "Changed parts",
       "channel": "Channel",
       "check": "Check",
       "check-id": "Check ID",
@@ -51847,6 +51879,7 @@
       "credit": "Store credit",
       "credit-note-id": "Credit note ID",
       "credit-request-id": "Store credit request ID",
+      "culture-id": "Culture ID",
       "customer-account-id": "Customer account ID",
       "customers": "Customers included",
       "cutoff": "Older than",
@@ -51873,6 +51906,7 @@
       "difference-accepted": "Difference accepted",
       "difference-bps": "Difference from the standard rate",
       "difference-days": "Time to fix a difference",
+      "discarded": "Discarded",
       "display-style": "Display style",
       "dispute-id": "Dispute ID",
       "disputed-count": "Lines disputed",
@@ -51908,6 +51942,7 @@
       "filter-count": "Number of filters",
       "findings": "Findings",
       "first-save": "First save",
+      "first-source-id": "First stock location ID",
       "fleet": "Courier",
       "fleet-count": "Number of couriers",
       "fleets": "Couriers changed",
@@ -51958,6 +51993,7 @@
       "hours-until-minute": "Until time",
       "hours-weekdays": "Weekdays",
       "human-review": "Only texts that need a human review",
+      "image-id": "Photo ID",
       "images-changed": "Pictures changed",
       "in-force-answer-id": "Answer in force ID",
       "in-force-period-id": "Period in force ID",
@@ -52004,6 +52040,7 @@
       "live-segment-use": "Used by a live promotion",
       "local-minute": "Time of day",
       "locale-count": "Number of languages",
+      "locations": "Stock locations",
       "looks-fine": "Marked as fine",
       "loss-bearer": "Loss paid by",
       "loss-reason-code": "Reason for the loss",
@@ -52212,12 +52249,14 @@
       "restored": "Restored",
       "restored-from": "Restored from version",
       "restored-revision-id": "Restored revision ID",
+      "resubmission": "Sent again",
       "result": "Result",
       "retention-days": "Kept for",
       "retouch-strength": "Retouch strength",
       "reversal": "Changes an earlier decision",
       "review-due-at": "Review due",
       "review-due-days": "Time to review",
+      "revision-id": "Version ID",
       "revision-ids": "Revision IDs",
       "reward-amount": "Discount amount",
       "reward-bps": "Discount rate",
@@ -52333,6 +52372,7 @@
       "target-category-id": "New category ID",
       "tax": "Tax",
       "tax-categories-changed": "Tax categories changed",
+      "tax-category-differs": "Tax category differs from its category",
       "tax-draft-id": "Tax draft ID",
       "template": "Template",
       "terms-updated-at": "Terms updated",
@@ -52361,6 +52401,7 @@
       "updated": "Updated",
       "uses": "Uses",
       "values": "Values",
+      "variant-count": "Variants",
       "variant-id": "Variant ID",
       "verdict": "Verdict",
       "version-changed": "Version changed",
