@@ -829,7 +829,7 @@ function PayBar({
 
 /** The right column's items, grouped by seller: photo, name and quantity, line total. */
 function ItemList({ view }: { readonly view: CartView }) {
-  return <SellerGroups view={view} delivery photos />;
+  return <SellerGroups view={view} delivery />;
 }
 
 /** The folded summary (phone and tablet) and the guest's summary: lines by seller and totals. */
@@ -854,7 +854,7 @@ function MiniSummary({
   return (
     <>
       {heading ? <h2>{t('summary')}</h2> : null}
-      <SellerGroups view={view} delivery={signedIn} photos={false} />
+      <SellerGroups view={view} delivery={signedIn} />
       {discount ? <DiscountBox /> : null}
       <SummaryTotals view={view} progress={signedIn} credit={credit} discountCode={discountCode} />
       <TrustLines sellerCount={view.groups.length} />

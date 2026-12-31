@@ -25,16 +25,12 @@ const line = (id: string, quantity: number): Cart => {
 const TWO: Cart = { ...line('brisket', 1), ...line('sourdough', 1) };
 const ONE: Cart = { ...line('brisket', 1) };
 
-function show(cart: Cart, delivery = {}, props: { delivery?: boolean; photos?: boolean } = {}) {
+function show(cart: Cart, delivery = {}, props: { delivery?: boolean } = {}) {
   const view = viewCart(cart, SAMPLE_CART_SOURCE, null, delivery)!;
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <StoreProvider cartSource={SAMPLE_CART_SOURCE} initialCart={cart}>
-        <SellerGroups
-          view={view}
-          delivery={props.delivery ?? true}
-          photos={props.photos ?? false}
-        />
+        <SellerGroups view={view} delivery={props.delivery ?? true} />
         <SummaryTotals view={view} progress />
       </StoreProvider>
     </NextIntlClientProvider>,
@@ -42,6 +38,14 @@ function show(cart: Cart, delivery = {}, props: { delivery?: boolean; photos?: b
 }
 
 describe('checkout summary grouped by seller', () => {
+  it("shows each line's product photo", () => {
+    const { container } = show(TWO);
+    const photos = [...container.querySelectorAll('.sgl li img')];
+    expect(photos.map((img) => img.getAttribute('src'))).toEqual(
+      ['brisket', 'sourdough'].map((id) => SAMPLE_CART_SOURCE.items[id]!.imageUrl),
+    );
+  });
+
   it('names the sellers and shows each one its delivery and subtotal', () => {
     show(TWO, {
       kedron: { method: 'instant', quoteId: 'q', total: aud(1290), tax: aud(117), window: null },

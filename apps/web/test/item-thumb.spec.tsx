@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { LineThumb } from '../src/account/account-area.tsx';
 import { ItemThumb } from '../src/cart/cart-parts.tsx';
 import type { CartItem } from '../src/storefront/types.ts';
 
@@ -32,5 +33,17 @@ describe('ItemThumb (BUG-F12)', () => {
   it('shows the illustration when the item has no photo', () => {
     const { container } = render(<ItemThumb item={item()} />);
     expect(container.querySelector('img')).toBeNull();
+  });
+});
+
+describe('LineThumb (the lines of an order)', () => {
+  it('shows the photo, and the illustration once it cannot be loaded', () => {
+    const { container } = render(
+      <LineThumb imageUrl="https://img.example/a.jpg" category="meat" />,
+    );
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('https://img.example/a.jpg');
+    fireEvent.error(container.querySelector('img')!);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('.cim svg')).not.toBeNull();
   });
 });

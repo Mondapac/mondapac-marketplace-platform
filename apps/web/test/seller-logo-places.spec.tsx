@@ -74,7 +74,7 @@ describe("the seller's logo", () => {
 
   it('stands in the order summary of checkout, and falls back when it does not load', () => {
     const view = viewCart(live.cart, live.source)!;
-    render(wrap(<SellerGroups view={view} delivery={false} photos={false} />));
+    render(wrap(<SellerGroups view={view} delivery={false} />));
     const [first, second] = tiles('.sgh');
     const picture = first?.querySelector('img');
     expect(picture?.getAttribute('src')).toBe(SRC);

@@ -110,7 +110,7 @@ describe('the gift of a store in the cart', () => {
     };
     show(
       <>
-        <SellerGroups view={view} delivery photos={false} />
+        <SellerGroups view={view} delivery />
         <SummaryTotals view={view} />
       </>,
     );
