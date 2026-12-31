@@ -173,6 +173,9 @@ function CheckFacts({
       <DataList missing="–" rows={rows} />
       <section className="flex flex-col gap-3 border-t border-line-row pt-4">
         <h3 className="text-sm font-semibold text-fg">{t('findings')}</h3>
+        {result === 'nothing-found' && found.length > 0 ? (
+          <Banner tone="attention">{t('others-open')}</Banner>
+        ) : null}
         {found.length === 0 ? (
           <p className="text-fg-muted">{t(result === 'nothing-found' ? 'none' : 'none-listed')}</p>
         ) : (

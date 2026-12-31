@@ -79,6 +79,8 @@ export class PrismaAuditChecks implements AuditChecks {
     const newest = async (where: {
       kind?: AuditCheckKind;
       state?: AuditCheckRunState | { not: AuditCheckRunState };
+      pinnedHead?: { not: null };
+      anchors?: AuditAnchorState;
     }): Promise<AuditCheckRunView | null> => {
       const run = await auditTx(market).auditCheckRun.findFirst({
         where: { marketId, startedAt: until, ...where },
@@ -91,7 +93,16 @@ export class PrismaAuditChecks implements AuditChecks {
     const lastEnded =
       last?.state === 'running' ? await newest({ state: { not: 'running' } }) : last;
     const lastComplete = await newest({ state: 'complete' });
-    const lastCompleteFull = await newest({ state: 'complete', kind: 'full' });
+    const outsideCopy = await this.outsideCopy(market, now);
+    // As the worker counts it (AuditCheckStore.lastCompleteFull).
+    const lastCompleteFull = await newest({
+      state: 'complete',
+      kind: 'full',
+      pinnedHead: { not: null },
+      ...(outsideCopy.state === null || outsideCopy.state === 'not-set-up'
+        ? {}
+        : { anchors: 'read' }),
+    });
     const columns = { requestedBy: true, requestedAt: true } as const;
     const open = await auditTx(market).auditCheckRequest.findFirst({
       where: { marketId, closedAt: null },
@@ -105,7 +116,7 @@ export class PrismaAuditChecks implements AuditChecks {
     const counts = await auditTx(market).auditCheckFinding.groupBy({
       by: ['code'],
       where: { marketId, state: 'open' },
-      _count: { _all: true },
+      _count: { _all: true, lastRunId: true },
     });
     const openFindings = { s1: 0, s2: 0, s3: 0 };
     for (const { code, _count } of counts) openFindings[severityOf(code)] += _count._all;
@@ -120,9 +131,10 @@ export class PrismaAuditChecks implements AuditChecks {
           : { requestedBy: open.requestedBy, requestedAt: instantOf(open.requestedAt) },
       lastRequestAt: newestRequest === null ? null : instantOf(newestRequest.requestedAt),
       openFindings,
+      foundByCheck: counts.some(({ _count }) => _count.lastRunId > 0),
       openCodes: counts.map(({ code }) => code),
       sealing: await this.sealing(market),
-      outsideCopy: await this.outsideCopy(market, now),
+      outsideCopy,
     };
   }
 

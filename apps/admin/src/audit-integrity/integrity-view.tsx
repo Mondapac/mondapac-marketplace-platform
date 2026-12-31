@@ -47,6 +47,7 @@ export function IntegrityView({ status, search, permissionKeys, ...list }: Integ
       ) : (
         <Status
           initial={status}
+          canSeeAlerts={permissionKeys.includes('security.centre.view')}
           canRun={permissionKeys.includes(RUN_PERMISSION)}
           zone={list.zone}
           csrfToken={list.csrfToken}
@@ -85,6 +86,7 @@ export function IntegrityView({ status, search, permissionKeys, ...list }: Integ
 
 function Status({
   initial,
+  canSeeAlerts,
   canRun,
   zone,
   csrfToken,
@@ -93,6 +95,7 @@ function Status({
   onProblems,
 }: {
   readonly initial: IntegrityStatus;
+  readonly canSeeAlerts: boolean;
   readonly canRun: boolean;
   readonly zone: string;
   readonly csrfToken: string;
@@ -124,6 +127,7 @@ function Status({
         known={known}
         now={now}
         readAt={readAt}
+        canSeeAlerts={canSeeAlerts}
         zone={zone}
         onOpen={onOpen}
         onProblems={onProblems}

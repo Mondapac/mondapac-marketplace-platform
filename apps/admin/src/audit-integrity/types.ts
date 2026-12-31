@@ -66,13 +66,17 @@ export interface CheckDetail extends CheckRow {
 }
 
 export interface IntegrityStatus {
-  readonly state: 'findings' | 'never' | 'overdue' | 'unfinished' | 'nothing-found';
+  readonly state: 'findings' | 'never' | 'overdue' | 'unfinished' | 'cleared' | 'nothing-found';
   readonly last: CheckRun | null;
   readonly lastComplete: CheckRun | null;
   readonly lastCompleteFull: CheckRun | null;
   readonly openRequest: { readonly requestedBy: string; readonly requestedAt: string } | null;
   readonly nextRequestAt: string | null;
   readonly openFindings: { readonly s1: number; readonly s2: number; readonly s3: number };
+  /** Whether a check saw one of them: the sealer reports some, and no check of the list shows those. */
+  readonly foundByCheck: boolean;
+  /** The last checks are too old, whatever they found. */
+  readonly overdue: boolean;
   readonly sealing: {
     readonly state: 'stopped' | 'behind' | 'never' | 'up-to-date';
     readonly lastSealedAt: string | null;
@@ -88,3 +92,8 @@ export interface IntegrityStatus {
 }
 
 export const MANY_WAITING = 1000;
+
+/** A check ends within 10 minutes; one that still says `running` after this long died. */
+const DEAD_MS = 15 * 60_000;
+export const isRunning = (check: IntegrityStatus['last'], now: number): boolean =>
+  check?.state === 'running' && now - Date.parse(check.startedAt) < DEAD_MS;

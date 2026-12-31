@@ -36,6 +36,8 @@ describe('audit integrity routes', () => {
       openRequest: { requestedBy: 'admin', requestedAt: AT },
       nextRequestAt: AT,
       openFindings: { s1: 0, s2: 0, s3: 0 },
+      foundByCheck: false,
+      overdue: true,
       sealing: { state: 'behind', lastSealedAt: null, waiting: 2, oldestWaitingAt: AT },
       outsideCopy: { state: 'matches', lastComparedAt: AT },
     };

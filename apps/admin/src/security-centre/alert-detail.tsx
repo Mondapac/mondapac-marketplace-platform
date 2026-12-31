@@ -244,7 +244,11 @@ export function AlertDetailView({
         </dl>
         {canSeeIntegrity && INTEGRITY_RULES.includes(alert.rule) ? (
           <div>
-            <LinkButton variant="secondary" href="/security/integrity?view=problems">
+            <LinkButton
+              variant="secondary"
+              // What the sealer reports itself belongs to no check.
+              href={`/security/integrity${alert.rule === 'audit-sealing-stopped' ? '' : '?view=problems'}`}
+            >
               {t('integrity')}
             </LinkButton>
           </div>

@@ -198,7 +198,11 @@ export class AuditCheckRunner {
     // This run may have read only the rest of the copy.
     if (earlier) return false;
     const { epoch, pinnedHead: chainSeq } = report;
-    if (report.findings.length > 0 || chainSeq === null) return true;
+    // Rows that waited are over in minutes: checked again in an hour, or the copy hears nothing for a
+    // day and its monitor rings for no reason.
+    if (report.findings.length > 0)
+      return report.findings.some(({ code }) => code !== 'audit.seal.lagging');
+    if (chainSeq === null) return true;
     try {
       await this.anchors.verified({ marketId, epoch, chainSeq, at: this.clock.now() });
       return true;

@@ -194,6 +194,7 @@ attack: stopping the copy is the first thing somebody does who wants to rewrite 
    | `audit.anchor.mismatch` | Another object is where the copy belongs. An attack until proven otherwise |
    | `audit.chain.broken`, `audit.seal.watermark-future` | The sealer stopped on purpose, because the chain is damaged |
    | `audit.seal.failed`, `audit.seal.stalled` | The sealer runs but cannot write |
+   | `audit.seal.catching-up`, a warning | Rows waited while no worker ran, and are being sealed. Once after a start is normal. At every start again: the worker dies in its first run, and that is an incident |
    | `audit.verify.incomplete` | The check did not get to its end, so there is no `verified` |
    | Any other `audit.` with `"alert":true` | The check found something. Section 7, and [incident-response.md](../incident-response.md) |
    | `job.starved` with `platform.audit-seal` or `platform.audit-verify` | Somebody else holds the lock of this job: step 4 |

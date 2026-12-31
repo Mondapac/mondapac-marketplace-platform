@@ -316,13 +316,13 @@ export async function viewAuditCheck(
 
 const KIND_WORDS = { full: 'Full', incremental: 'Quick' } as const;
 const RESULT_WORDS: Readonly<Record<AuditCheckResult, string>> = {
-  'nothing-found': 'No problem found',
+  'nothing-found': 'Nothing found',
   'problem-found': 'Problem found',
   'not-finished': 'Not finished',
   running: 'Running',
 };
 const COPY_WORDS: Readonly<Record<AuditAnchorState, string>> = {
-  read: 'Compared in full',
+  read: 'All of it compared',
   recent: 'Last days compared',
   unreadable: 'Could not be read',
   'not-set-up': 'Not set up',

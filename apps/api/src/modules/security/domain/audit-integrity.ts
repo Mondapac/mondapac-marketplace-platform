@@ -8,7 +8,8 @@ import type {
 /**
  * What the last checks of the audit log say, worst first: `findings` something is open; `never` no
  * check completed yet; `overdue` the last completed one is too old; `unfinished` the last one did
- * not end well; `nothing-found` the last check found nothing. Only the last may be shown in green,
+ * not end well; `cleared` the last one found something that is no longer there; `nothing-found` the
+ * last check found nothing. Only the last may be shown in green,
  * always with its age, and none of them says that the log is intact.
  */
 export const AUDIT_INTEGRITY_STATES = [
@@ -16,6 +17,7 @@ export const AUDIT_INTEGRITY_STATES = [
   'never',
   'overdue',
   'unfinished',
+  'cleared',
   'nothing-found',
 ] as const;
 export type AuditIntegrityState = (typeof AUDIT_INTEGRITY_STATES)[number];
@@ -29,7 +31,20 @@ export const CHECK_DEAD_AFTER = Temporal.Duration.from({ minutes: 15 });
 interface Run {
   readonly startedAt: Temporal.Instant;
   readonly state: string;
+  readonly findings: number | null;
 }
+
+const olderThan = (run: Run, limit: Temporal.Duration, now: Temporal.Instant) =>
+  Temporal.Instant.compare(run.startedAt.add(limit), now) < 0;
+
+/** Whether the last completed check, or the last full one, is too old: also beside an open finding. */
+export const auditCheckOverdue = (
+  reading: { readonly lastComplete: Run | null; readonly lastCompleteFull: Run | null },
+  now: Temporal.Instant,
+): boolean =>
+  (reading.lastCompleteFull !== null &&
+    olderThan(reading.lastCompleteFull, FULL_CHECK_OVERDUE_AFTER, now)) ||
+  (reading.lastComplete !== null && olderThan(reading.lastComplete, CHECK_OVERDUE_AFTER, now));
 
 export function auditIntegrityState(
   reading: {
@@ -44,17 +59,12 @@ export function auditIntegrityState(
   if (Object.values(reading.openFindings).some((count) => count > 0)) return 'findings';
   const { last, lastEnded, lastComplete, lastCompleteFull } = reading;
   if (last === null || lastComplete === null || lastCompleteFull === null) return 'never';
-  const olderThan = (run: Run, limit: Temporal.Duration) =>
-    Temporal.Instant.compare(run.startedAt.add(limit), now) < 0;
-  if (
-    olderThan(lastCompleteFull, FULL_CHECK_OVERDUE_AFTER) ||
-    olderThan(lastComplete, CHECK_OVERDUE_AFTER)
-  ) {
-    return 'overdue';
-  }
+  if (auditCheckOverdue(reading, now)) return 'overdue';
   // A check under way neither spoils nor improves the result of the one before it.
-  const dead = last.state === 'running' && olderThan(last, CHECK_DEAD_AFTER);
-  return !dead && lastEnded?.state === 'complete' ? 'nothing-found' : 'unfinished';
+  const dead = last.state === 'running' && olderThan(last, CHECK_DEAD_AFTER, now);
+  if (dead || lastEnded?.state !== 'complete') return 'unfinished';
+  // Its finding may be over before the next check has looked.
+  return lastEnded.findings === 0 ? 'nothing-found' : 'cleared';
 }
 
 /**
@@ -66,6 +76,7 @@ export const AUDIT_SEALING_STATES = ['stopped', 'behind', 'never', 'up-to-date']
 export type AuditSealingState = (typeof AUDIT_SEALING_STATES)[number];
 
 const STOPPED = [
+  'audit.chain.broken',
   'audit.seal.stalled',
   'audit.seal.duplicate-row',
   'audit.checkpoint.conflict',

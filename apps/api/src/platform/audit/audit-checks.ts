@@ -52,11 +52,14 @@ export interface AuditCheckReading {
   /** The newest one that is not running: how the check before a running one ended. */
   readonly lastEnded: AuditCheckRunView | null;
   readonly lastComplete: AuditCheckRunView | null;
+  /** Of a chain with records; one that read the whole copy outside, once there is one. */
   readonly lastCompleteFull: AuditCheckRunView | null;
   readonly openRequest: AuditCheckRequestView | null;
   /** The newest request, open or closed. */
   readonly lastRequestAt: Temporal.Instant | null;
   readonly openFindings: Readonly<Record<AuditFindingSeverity, number>>;
+  /** Whether a run saw one of them; the sealer reports some itself. */
+  readonly foundByCheck: boolean;
   /** The codes of the open findings, as they are stored. */
   readonly openCodes: readonly string[];
   readonly sealing: AuditSealingReading;

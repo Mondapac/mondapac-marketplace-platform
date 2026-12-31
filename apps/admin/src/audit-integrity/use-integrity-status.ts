@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useNow, usePoll } from '../security-centre/parts.tsx';
-import { INTEGRITY_ENDPOINT, type IntegrityStatus } from './types.ts';
+import { INTEGRITY_ENDPOINT, isRunning, type IntegrityStatus } from './types.ts';
 
 const POLL_MS = 30_000;
 /** While somebody waits for a check. */
@@ -40,7 +40,7 @@ export function useIntegrityStatus(initial: IntegrityStatus, onCheckEnded: () =>
       onCheckEnded();
     }
   }, [onCheckEnded]);
-  const awaited = status.openRequest !== null || status.last?.state === 'running';
+  const awaited = status.openRequest !== null || isRunning(status.last, now);
   usePoll(() => void refresh(), awaited ? WAITING_MS : POLL_MS);
   return {
     status,

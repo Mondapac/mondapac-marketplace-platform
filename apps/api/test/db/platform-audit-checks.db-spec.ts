@@ -726,6 +726,8 @@ describe('the results of the audit check', () => {
         await expect(reading()).resolves.toMatchObject({
           outsideCopy: { state: 'not-set-up', lastComparedAt: null },
           sealing: { waiting: expect.any(Number) },
+          lastCompleteFull: { anchors: 'not-set-up' },
+          foundByCheck: true,
         });
         during = () => Promise.resolve();
         later({ hours: 1 });
@@ -738,6 +740,8 @@ describe('the results of the audit check', () => {
         const read = await reading();
         expect(read.outsideCopy).toEqual({ state: 'unreadable', lastComparedAt: compared });
         expect(read.openCodes).toContain('audit.anchor.unreadable');
+        // The full checks from before there was a copy no longer count, as for the worker.
+        expect(read.lastCompleteFull).toMatchObject({ anchors: 'read', startedAt: compared });
       });
     });
 

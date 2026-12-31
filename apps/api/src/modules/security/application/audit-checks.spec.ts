@@ -300,7 +300,7 @@ describe.each([['AU'], ['ZZ']] as const)('the list of checks in market %s', (cod
       ).resolves.toEqual(
         [
           'Started (UTC),Type,Result,Started by,Findings,Outside copy,Check ID',
-          `2026-12-31T09:00:00Z,Full,No problem found,Sara Ahmadi,0,Not set up,${id(1)}`,
+          `2026-12-31T09:00:00Z,Full,Nothing found,Sara Ahmadi,0,Not set up,${id(1)}`,
           `2026-12-31T08:00:00Z,Quick,Problem found,Schedule,2,Last days compared,${id(2)}`,
         ].map((line) => expect.stringContaining(line) as unknown),
       );

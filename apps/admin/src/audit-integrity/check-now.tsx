@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { usePanelFormat } from '../shared/use-panel-format.ts';
-import { CHECKS_ENDPOINT, type IntegrityStatus } from './types.ts';
+import { CHECKS_ENDPOINT, isRunning, type IntegrityStatus } from './types.ts';
 
 /** "Check now": one request at a time and one an hour, so while it is off it says why and until when. */
 export function CheckNow({
@@ -30,7 +30,7 @@ export function CheckNow({
   const { openRequest, last, nextRequestAt } = status;
   const reason = !known
     ? t('stale')
-    : last?.state === 'running' && openRequest !== null
+    : isRunning(last, now) && openRequest !== null
       ? t('running')
       : openRequest !== null
         ? t('open')

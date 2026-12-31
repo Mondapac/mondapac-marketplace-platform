@@ -37,6 +37,11 @@ const shots = [
   ['bad', '?scene=bad'],
   ['never', '?scene=never'],
   ['check', `?check=${checked}`],
+  ['small', '?scene=small'],
+  ['sealer', '?scene=sealer'],
+  ['dead', '?scene=dead'],
+  ['unfinished', '?scene=unfinished'],
+  ['error', '?scene=error'],
   ['filter', ''],
   ['export', ''],
   ['rtl', '?scene=bad&dir=rtl'],
@@ -62,7 +67,7 @@ async function take(scheme, width) {
       scheme,
     );
     await page
-      .getByText(name === 'never' ? 'Not checked yet' : 'Sara Ahmadi')
+      .getByText(name === 'never' ? 'No full check yet' : 'Sara Ahmadi')
       .first()
       .waitFor({ state: 'attached' });
     if (name === 'filter') {

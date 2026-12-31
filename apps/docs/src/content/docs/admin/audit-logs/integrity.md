@@ -60,10 +60,12 @@ A check that did not finish says nothing about the records it did not reach. It 
 
 Select a check. It opens beside the list with its findings, the most serious first.
 
+A check lists every finding that was open while it ran, also one that another check found.
+
 - **S1 · Critical:** the log may have been changed.
 - **S2 · High:** sealing or checking needs a person.
 - **S3 · Medium:** a record to look at, for example one that arrived late.
-- **Still open** or **No longer there:** how the finding stands now.
+- **Still open** or **No longer found:** how the finding stands now.
 - **Show the record in Activity** and **Open the alert** lead to the record and to its alert.
 
 ## Export checks to a file
@@ -77,13 +79,15 @@ The file has the checks and how many findings each one had, not the findings the
 
 ## Example
 
-Nadia gets an alert: "The audit log may have been changed". She selects **Open Integrity** in the alert. One check says **Problem found**. She opens it and reads "A record no longer matches its seal", with the number of the record. She calls the technical team at once, and nobody changes anything on the server until they have looked.
+Nadia gets an alert: "The audit log may have been changed". She selects **Open Integrity** in the alert and sees the checks with problems. The newest one says **Problem found**. She opens it and reads "A record no longer matches its seal", with the number of the record. She calls the technical team at once, and nobody changes anything on the server until they have looked.
 
 ## If something goes wrong
 
 | What you see | Why | What to do |
 | --- | --- | --- |
 | **The audit log may have been changed** | A check found a critical problem | Call your technical team now. Leave the server as it is |
+| **No full check yet** | No full check has finished yet. One runs every day | If it stays for more than a day, tell your technical team |
+| **Problem no longer found** | The last check found a problem that is not open any more | Wait for the next check. It runs within the hour |
 | **Check overdue** | No check finished in time. The worker on the server may be down | Ask your technical team to look at the worker |
 | **Behind** or **Stopped** on **Sealing** | New records don't get their seal | Ask your technical team to look today |
 | **Not set up** on **Copy outside the server** | There is no copy yet. Somebody with full access to the database could change records and seals together | Ask your technical team to set up the copy |

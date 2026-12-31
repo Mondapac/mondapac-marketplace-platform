@@ -11,6 +11,7 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { AuditCheckRequested } from '../domain/audit';
 import {
+  auditCheckOverdue,
   auditIntegrityState,
   auditOutsideCopyState,
   auditSealingState,
@@ -41,6 +42,10 @@ export interface AuditIntegrityView {
   /** When a check may be asked for again; null: now, or as soon as the open request is done. */
   readonly nextRequestAt: Temporal.Instant | null;
   readonly openFindings: AuditCheckReading['openFindings'];
+  /** Whether a check saw one of them; the sealer reports some itself, and no check shows those. */
+  readonly foundByCheck: boolean;
+  /** Whether the last checks are too old, whatever they found. */
+  readonly overdue: boolean;
   readonly sealing: AuditCheckReading['sealing'] & { readonly state: AuditSealingState };
   readonly outsideCopy: {
     readonly state: AuditOutsideCopyState;
@@ -81,6 +86,8 @@ export async function viewAuditIntegrity(
     openRequest,
     nextRequestAt: nextRequestAt(read.value, now),
     openFindings,
+    foundByCheck: read.value.foundByCheck,
+    overdue: auditCheckOverdue(read.value, now),
     sealing: {
       ...read.value.sealing,
       state: auditSealingState(read.value.sealing, openCodes, now),

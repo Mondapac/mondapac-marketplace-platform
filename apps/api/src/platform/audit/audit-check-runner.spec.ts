@@ -195,11 +195,25 @@ describe.each(TEST_MARKETS)('the audit check when the database fails, in market 
       expect(s.anchor.verifiedChains).toEqual([]);
     });
 
-    it.each([true, false])('asks for a full check with the outside copy when one is set up: %s', async (bound) => {
-      const s = setUp(bound);
-      s.verify.mockResolvedValue(clean);
+    it.each([true, false])(
+      'asks for a full check with the outside copy when one is set up: %s',
+      async (bound) => {
+        const s = setUp(bound);
+        s.verify.mockResolvedValue(clean);
+        await s.runner.scheduled(context);
+        expect(s.store.lastCompleteFull).toHaveBeenCalledWith(market, START, bound);
+      },
+    );
+
+    it('checks in full again an hour later when it met only rows that wait for a seal', async () => {
+      const s = setUp();
+      const lagging = { ...finding, code: 'audit.seal.lagging' } as typeof finding;
+      s.verify.mockResolvedValueOnce({ ...clean, findings: [lagging] });
+      s.verify.mockResolvedValueOnce({ ...clean, findings: [lagging, finding] });
       await s.runner.scheduled(context);
-      expect(s.store.lastCompleteFull).toHaveBeenCalledWith(market, START, bound);
+      await s.runner.scheduled(context);
+      expect(s.anchor.verifiedChains).toEqual([]);
+      expect(endedAs(s)).toEqual(['incomplete', 'complete']);
     });
 
     it('says nothing there after an hourly check', async () => {

@@ -55,6 +55,7 @@ Example: a seller reports an error at 10:42.
 | `rate-limit.store-degraded` | Redis is away. The API goes on with its own counting |
 | `connections.not-opened` | A saved key cannot be read |
 | `audit.…` with `"alert": true` | The check of the audit log found something, such as a changed or missing row. Treat it as an incident |
+| `audit.seal.catching-up` | A warning: records of the audit log waited while no worker ran, and are being sealed. Once after a start is normal. When it comes back at every start, the worker dies in its first run: treat it as an incident |
 | `audit.finding.not-recorded` | The check of the audit log found something and could not write it into the database. The line `audit.…` before it says what |
 
 `audit.anchor.failed` and `audit.anchor.unreadable` say nothing about the log itself: the copy outside the server could not be written, or not read to the end. They do not come each minute: once per outage for writing, once an hour for the check.

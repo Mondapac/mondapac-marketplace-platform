@@ -70,7 +70,8 @@ export class AuditIntegrityBody {
   @ApiProperty({
     enum: AUDIT_INTEGRITY_STATES,
     description:
-      'What the last checks say, worst first. nothing-found: the last check found nothing, no more ' +
+      'What the last checks say, worst first. cleared: the last check found something that is no ' +
+      'longer there. nothing-found: the last check found nothing, no more ' +
       'than that. Show it with the age of the check.',
   })
   state!: string;
@@ -88,6 +89,12 @@ export class AuditIntegrityBody {
   })
   nextRequestAt!: string | null;
   @ApiProperty({ type: AuditOpenFindingsBody }) openFindings!: AuditOpenFindingsBody;
+  @ApiProperty({
+    description: 'Whether a check saw one of the open findings; the sealer reports some.',
+  })
+  foundByCheck!: boolean;
+  @ApiProperty({ description: 'The last checks are too old, whatever they found.' })
+  overdue!: boolean;
   @ApiProperty({ type: AuditSealingBody }) sealing!: AuditSealingBody;
   @ApiProperty({ type: AuditOutsideCopyBody }) outsideCopy!: AuditOutsideCopyBody;
 }
@@ -121,6 +128,8 @@ export function auditIntegrityBody(view: AuditIntegrityView): AuditIntegrityBody
           },
     nextRequestAt: view.nextRequestAt?.toString() ?? null,
     openFindings: { ...view.openFindings },
+    foundByCheck: view.foundByCheck,
+    overdue: view.overdue,
     sealing: {
       state: view.sealing.state,
       lastSealedAt: view.sealing.lastSealedAt?.toString() ?? null,

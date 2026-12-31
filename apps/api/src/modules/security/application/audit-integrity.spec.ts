@@ -55,6 +55,7 @@ const reading = (extra: Partial<AuditCheckReading> = {}): AuditCheckReading => (
   openRequest: null,
   lastRequestAt: null,
   openFindings: { s1: 0, s2: 0, s3: 0 },
+  foundByCheck: false,
   openCodes: [],
   sealing: { lastSealedAt: NOW, waiting: 0, oldestWaitingAt: null },
   outsideCopy: { state: 'not-set-up', lastComparedAt: null },
@@ -81,6 +82,11 @@ describe('the state of the audit check', () => {
       'a check still running after an hour, the one before it clean',
       { last: run(1, { state: 'running' }), lastEnded: run(2) },
       'unfinished',
+    ],
+    [
+      'a check that found something which is over by now',
+      { lastEnded: run(1, { findings: 1 }) },
+      'cleared',
     ],
     ['no check yet', { last: null, lastComplete: null, lastCompleteFull: null }, 'never'],
     [
@@ -114,6 +120,7 @@ describe('the sealing beside it, read from the rows themselves', () => {
     ['nothing was sealed yet', sealing(null, false), [], 'never'],
     ['a check or the sealer said it was behind', sealing(null), ['audit.seal.lagging'], 'behind'],
     ['the sealer does not go on', sealing(16), ['audit.seal.stalled'], 'stopped'],
+    ['the chain it continues is broken', sealing(null), ['audit.chain.broken'], 'stopped'],
     ['another problem is open', sealing(null), ['audit.row.mismatch'], 'up-to-date'],
   ])('%s: it is %j', (_case, given, codes, state) => {
     expect(auditSealingState(given, codes, NOW)).toBe(state);
@@ -209,6 +216,7 @@ describe.each([['AU'], ['ZZ']] as const)('the checks of the audit log in market 
       ok: true,
       value: {
         state: 'nothing-found',
+        overdue: false,
         nextRequestAt: NOW.add({ minutes: 40 }),
         sealing: { state: 'up-to-date', waiting: 0 },
         outsideCopy: { state: 'not-set-up', lastComparedAt: null },
@@ -217,6 +225,15 @@ describe.each([['AU'], ['ZZ']] as const)('the checks of the audit log in market 
     expect(asked).toEqual(['security.audit-integrity.view']);
     now = reading({ lastRequestAt: NOW.subtract({ hours: 1 }) });
     await expect(view()).resolves.toMatchObject({ value: { nextRequestAt: null } });
+    // An open finding does not hide that the checks stopped.
+    now = reading({
+      lastComplete: run(4),
+      openFindings: { s1: 1, s2: 0, s3: 0 },
+      foundByCheck: true,
+    });
+    await expect(view()).resolves.toMatchObject({
+      value: { state: 'findings', overdue: true, foundByCheck: true },
+    });
   });
 
   it('asks for a check in the name of the admin, with one audit row', async () => {

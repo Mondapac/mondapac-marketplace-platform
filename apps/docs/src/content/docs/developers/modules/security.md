@@ -43,7 +43,7 @@ A new audit action also needs words, or a test fails. Write them in `apps/admin/
 
 The worker seals the audit records in a chain and checks that chain: every hour from the last checkpoint, and once a day in full. `security` shows the results on the page **Audit Logs › Integrity**.
 
-- **What the last checks found.** The answer has a state: `findings`, `never`, `overdue`, `unfinished` or `nothing-found`. It is a report kept in the same database, so a page may say "the last check found nothing" with the age of the check. It must not say that the log is intact.
+- **What the last checks found.** The answer has a state: `findings`, `never`, `overdue`, `unfinished`, `cleared` or `nothing-found`. It is a report kept in the same database, so a page may say "the last check found nothing" with the age of the check. It must not say that the log is intact.
 - **Check now.** An admin asks for a full check. The worker starts it within seconds. One request can be open at a time, and one an hour. Asking is recorded in the audit log.
 - **Permissions.** `security.audit-integrity.view` to see the results and `security.audit-integrity.run` to ask for a check. Only a Platform Administrator has them.
 - **The list.** `GET security/admin/audit-integrity/checks` gives every check, with filters for time, kind, result, finding, severity and who started it. One more route gives one check with its findings, each with its record and its alert. Findings are not tied to a check: the findings of a check are the ones that were open while it ran.

@@ -43,6 +43,8 @@ const statusOf = (over: Partial<IntegrityStatus> = {}): IntegrityStatus => ({
   openRequest: null,
   nextRequestAt: null,
   openFindings: { s1: 0, s2: 0, s3: 0 },
+  foundByCheck: false,
+  overdue: false,
   sealing: { state: 'up-to-date', lastSealedAt: minutesAgo(1), waiting: 3, oldestWaitingAt: null },
   outsideCopy: { state: 'not-set-up', lastComparedAt: null },
   ...over,
@@ -130,6 +132,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const ALERTS = 'security.centre.view';
 const open = (status: IntegrityStatus | null = statusOf(), keys = [VIEW, RUN], search = '') => {
   window.history.replaceState(null, '', `/security/integrity${search}`);
   return render(
@@ -176,7 +179,8 @@ describe('the state of the audit log', () => {
 
   it.each([
     ['findings', 'Problem found'],
-    ['never', 'Not checked yet'],
+    ['never', 'No full check yet'],
+    ['cleared', 'Problem no longer found'],
     ['overdue', 'Check overdue'],
     ['unfinished', 'Not finished'],
   ] as const)('is never green when it is %s', async (state, words) => {
@@ -202,13 +206,45 @@ describe('the state of the audit log', () => {
   });
 
   it('rings for critical findings and leads to the checks that found them', async () => {
-    open(statusOf({ state: 'findings', openFindings: { s1: 1, s2: 2, s3: 0 } }));
+    open(
+      statusOf({
+        state: 'findings',
+        openFindings: { s1: 1, s2: 2, s3: 0 },
+        foundByCheck: true,
+        overdue: true,
+      }),
+      [VIEW, ALERTS],
+    );
     await screen.findByText('Sara');
     expect(screen.getByText('The audit log may have been changed')).toBeTruthy();
     expect(screen.getByText(/2 findings are open\. Tell your technical team today/)).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Show the checks with problems' })[0]!);
+    expect(screen.getByRole('link', { name: 'Open the alerts' }).getAttribute('href')).toBe(
+      '/security/alerts?view=open',
+    );
+    // The finding does not hide that nobody looks any more.
+    expect(card('Last check').textContent).toContain('The last one is too old');
+    fireEvent.click(screen.getByRole('button', { name: 'Show the checks with problems' }));
     await waitFor(() => expect(listed().at(-1)!.get('view')).toBe('problems'));
     expect(window.location.search).toBe('?view=problems');
+  });
+
+  it('leads to no empty list for what the sealer found itself, nor to a page of others', async () => {
+    open(statusOf({ state: 'findings', openFindings: { s1: 0, s2: 1, s3: 0 } }));
+    await screen.findByText('Sara');
+    expect(screen.queryByRole('button', { name: 'Show the checks with problems' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open the alerts' })).toBeNull();
+  });
+
+  it('does not call a check that died a check that runs', async () => {
+    const running = (minutes: number) =>
+      statusOf({ last: row({ id: id(3), state: 'running', startedAt: minutesAgo(minutes) }) });
+    open(running(5));
+    await screen.findByText('Sara');
+    expect(screen.getByText(/A check is running\. Started:/)).toBeTruthy();
+    fresh = { ...running(300), openRequest: { requestedBy: 'a', requestedAt: minutesAgo(299) } };
+    await poll(30_000);
+    expect(screen.queryByText(/A check is running/)).toBeNull();
+    expect(screen.getByText(/A check was asked for and has not started/)).toBeTruthy();
   });
 
   it('keeps the page when the state cannot be read', async () => {
@@ -236,14 +272,20 @@ describe('Check now', () => {
     });
     fireEvent.click(checkNow());
     expect(await screen.findByText('Check asked for. It starts within a minute.')).toBeTruthy();
-    expect(await screen.findByText('A check is already asked for.')).toBeTruthy();
+    expect(await screen.findByText('A check has already been asked for.')).toBeTruthy();
     expect(call.mock.calls.filter(([method]) => method === 'POST')).toEqual([
       ['POST', `${BASE}/checks`, {}, 't'],
     ]);
     fireEvent.click(checkNow());
     expect(call.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(1);
 
-    const running = row({ id: id(3), state: 'running', result: 'running', finishedAt: null });
+    const running = row({
+      id: id(3),
+      state: 'running',
+      result: 'running',
+      startedAt: minutesAgo(0),
+      finishedAt: null,
+    });
     fresh = { ...fresh, last: running };
     await poll(5_000);
     expect(screen.getByText('A check is running now.')).toBeTruthy();
@@ -252,7 +294,7 @@ describe('Check now', () => {
     fresh = statusOf({ last: row({ id: id(3) }), nextRequestAt: minutesAgo(-60) });
     await poll(5_000);
     expect(plain(document.body.textContent)).toContain(
-      'One check an hour can be asked for. The next one from 9:00 pm.',
+      'Only one check an hour. You can ask again at 9:00 pm.',
     );
     expect(checkNow().getAttribute('aria-disabled')).toBe('true');
     await waitFor(() => expect(listed().length).toBeGreaterThan(before));
@@ -271,7 +313,7 @@ describe('Check now', () => {
 
   it('says that a check that was asked for did not start', async () => {
     open(statusOf({ openRequest: { requestedBy: 'a', requestedAt: minutesAgo(9) } }));
-    expect(await screen.findByText(/has not started\. Ask your technical team/)).toBeTruthy();
+    expect(await screen.findByText(/A check was asked for and has not started/)).toBeTruthy();
   });
 });
 
