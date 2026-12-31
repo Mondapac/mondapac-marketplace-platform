@@ -1,7 +1,7 @@
 ---
 title: Today's tasks
 description: See everything that waits for your store, the most urgent first.
-reviewed: 2026-12-26
+reviewed: 2026-12-31
 covers:
   - seller:/tasks
 sources:

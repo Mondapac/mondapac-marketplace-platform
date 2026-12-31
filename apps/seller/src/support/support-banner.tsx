@@ -63,10 +63,11 @@ export function SupportBanner({
     return () => clearTimeout(timer);
   }, [endsAt, msLeft]);
   useEffect(() => {
-    let last = performance.now();
+    // The wall clock: it goes on while the computer sleeps.
+    let last = Date.now();
     const check = async () => {
-      if (performance.now() - last < FOCUS_GAP_MS) return;
-      last = performance.now();
+      if (Math.abs(Date.now() - last) < FOCUS_GAP_MS) return;
+      last = Date.now();
       const answer = await callApi<SessionNow>('GET', 'identity/seller/session');
       if (busy.current) return;
       if (!answer.ok) {
@@ -79,9 +80,16 @@ export function SupportBanner({
         window.location.assign('/');
       }
     };
-    const onFocus = () => void check();
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    // Also after the computer slept: the timer above may have stood still.
+    const onSeen = () => {
+      if (document.visibilityState === 'visible') void check();
+    };
+    window.addEventListener('focus', onSeen);
+    document.addEventListener('visibilitychange', onSeen);
+    return () => {
+      window.removeEventListener('focus', onSeen);
+      document.removeEventListener('visibilitychange', onSeen);
+    };
   }, [endsAt]);
 
   async function close() {
@@ -99,7 +107,6 @@ export function SupportBanner({
     setFailed(true);
   }
 
-  const admin = adminName ?? t('support');
   const name = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
   const time = endsAt === null ? null : formatTimeInZone(endsAt, zone, locale);
   return (
@@ -120,9 +127,13 @@ export function SupportBanner({
         </p>
         <p className="m-0 hidden min-w-0 flex-1 break-words md:block">
           <strong className="font-semibold">
-            {storeName === null
-              ? t.rich('banner-no-store', { admin, name })
-              : t.rich('banner', { storeName, store: name, admin, name })}
+            {adminName === null
+              ? storeName === null
+                ? null
+                : t.rich('banner-no-admin', { storeName, store: name })
+              : storeName === null
+                ? t.rich('banner-no-store', { admin: adminName, name })
+                : t.rich('banner', { storeName, store: name, admin: adminName, name })}
           </strong>{' '}
           {time === null ? t('view-only') : `${t('view-only')} ${t('ends-at', { time })}`}
         </p>

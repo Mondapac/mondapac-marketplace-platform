@@ -7,6 +7,7 @@ sidebar:
 covers:
   - admin:/sellers/[sellerId]
   - admin:/sellers/[sellerId]/customers
+  - seller:/support-session
 sources:
   - apps/admin/messages/en.json#sellers.tabs
   - apps/admin/messages/en.json#sellers.access

@@ -245,7 +245,19 @@ describe('the openings of a seller panel (database integration)', () => {
     });
 
     it('is closed in the audit log by the purge that deletes the admin session it came from', async () => {
-      const { session } = await open();
+      // Years ago: the purge runs over the whole Market, and other specs share this database.
+      const then = Temporal.Instant.from('2020-01-01T00:00:00Z');
+      await sql.query(
+        `UPDATE identity.sessions SET created_at = $2, last_seen_at = $2, absolute_expires_at = $3
+         WHERE id = $1`,
+        [adminSession, then.toString(), then.add({ hours: 8 }).toString()],
+      );
+      const { session } = await open({
+        createdAt: then,
+        lastSeenAt: then,
+        handoverExpiresAt: then.add({ seconds: 60 }),
+        absoluteExpiresAt: then.add({ minutes: 30 }),
+      });
       const { closed, audit } = recording();
       const fakes = new IdentityFakes();
       const purge = new PurgeExpired(createUseCaseGate(markets, admitAll), {
@@ -261,7 +273,7 @@ describe('the openings of a seller panel (database integration)', () => {
         retention: fakes.retention,
         policy: new MarketConfigIdentityPolicy(markets),
         // Long after both are past their retention, with a purge that never ran in between.
-        clock: new FixedClock(NOW.add({ hours: 24 * 60 })),
+        clock: new FixedClock(then.add({ hours: 24 * 60 })),
       });
       expect((await purge.execute(testCallContext(market, 'system'), {})).ok).toBe(true);
       expect(closed).toContainEqual(

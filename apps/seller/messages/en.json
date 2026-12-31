@@ -11161,6 +11161,7 @@
   },
   "support-view": {
     "banner": "You are looking at <store>{storeName}</store> as Mondapac support, <name>{admin}</name>.",
+    "banner-no-admin": "You are looking at <store>{storeName}</store> as Mondapac support.",
     "banner-no-store": "You are looking at this store as Mondapac support, <name>{admin}</name>.",
     "banner-short": "View only: <store>{storeName}</store>",
     "banner-short-no-store": "View only",
@@ -11169,7 +11170,6 @@
     "close": "Close the panel",
     "closing": "Closing…",
     "close-failed": "We couldn't close it. Check your connection and try again.",
-    "support": "an admin",
     "enter": {
       "page-title": "Support view",
       "title": "Look at a store as Mondapac support",
