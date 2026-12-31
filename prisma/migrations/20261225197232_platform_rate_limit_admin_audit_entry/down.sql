@@ -1,4 +1,4 @@
--- Reverses 20261225197240_platform_rate_limit_admin_audit_entry: the counters of the class go first, so
+-- Reverses 20261225197232_platform_rate_limit_admin_audit_entry: the counters of the class go first, so
 -- the narrower CHECK holds again.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';

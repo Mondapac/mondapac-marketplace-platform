@@ -112,16 +112,23 @@ export class AuditTargetNames implements OnApplicationBootstrap {
     return names;
   }
 
-  /** The record a typed number belongs to, from the first module that knows it; null for none. */
-  async find(context: CallContext, text: string): Promise<string | null> {
-    for (const finder of this.#finders) {
-      let id: string | null = null;
-      await this.#guard(context, finder.targetTypes[0] ?? 'unknown', async () => {
-        id = await finder.find!(context, text);
-      });
-      if (id !== null && UUID.test(id)) return id;
-    }
-    return null;
+  /**
+   * The record a typed number belongs to, from the first module that knows it; null for none, and
+   * when no module answers in time. Never call it inside a unit of work.
+   */
+  async find(
+    context: CallContext,
+    text: string,
+    timeoutMs = AUDIT_NAME_TIMEOUT_MS,
+  ): Promise<string | null> {
+    const ids = this.#finders.map(() => null as string | null);
+    const work = this.#finders.map((finder, index) =>
+      this.#guard(context, finder.targetTypes[0] ?? 'unknown', async () => {
+        ids[index] = await finder.find!(context, text);
+      }),
+    );
+    if (work.length > 0) await this.#within(timeoutMs, Promise.all(work));
+    return ids.find((id) => id !== null && UUID.test(id)) ?? null;
   }
 
   async #guard(context: CallContext, targetType: string, run: () => Promise<void>): Promise<void> {

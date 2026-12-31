@@ -1,11 +1,12 @@
 import { HttpException, Logger } from '@nestjs/common';
 import type { Response } from 'express';
-import { testCallContext } from '@mondapac/shared-kernel/testing';
+import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import type { ListAuditLog } from '../application/use-cases/list-audit-log.use-case';
 import type { ViewAuditLogEntry } from '../application/use-cases/view-audit-log-entry.use-case';
 import { AdminAuditLogController } from './audit-log.controller';
 
-const context = testCallContext('AU');
+const market = testMarketContext('AU', 'default');
+const context = testCallContext(market, 'system');
 const refused = (error: object) => ({ execute: jest.fn().mockResolvedValue({ ok: false, error }) });
 
 function controllerWith(answers: { list?: object; view?: object }) {

@@ -10,9 +10,12 @@ import snapshot from './audit-action-catalogue.snapshot.json';
 describe('the values of the audit log over the real modules', () => {
   it('opens an amount with a platform key of the same module', () => {
     const registry = realPermissionRegistry();
-    for (const [prefix, key] of AUDIT_VALUE_KEYS) {
-      expect([key, registry.get(key)?.scope]).toEqual([key, 'platform']);
-      expect(key.split('.')[0]).toBe(prefix.split('.')[0]);
+    for (const [prefix, ...keys] of AUDIT_VALUE_KEYS) {
+      expect(keys).not.toEqual([]);
+      for (const key of keys) {
+        expect([key, registry.get(key)?.scope]).toEqual([key, 'platform']);
+        expect(key.split('.')[0]).toBe(prefix.split('.')[0]);
+      }
     }
   });
 

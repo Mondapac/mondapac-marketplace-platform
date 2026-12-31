@@ -32,7 +32,7 @@ Every module writes an **audit record** when somebody changes something. `securi
 - **One record** also shows the values from before and after. An amount, a rate, points and a postcode need the permission of the module they come from; without it the answer says `withheld`. Session ids are never shown.
 - **Reading is recorded too.** Opening the list writes one record for each admin in an hour. Opening a record writes one for each admin and record in an hour. An admin can open 300 records in an hour.
 
-A new audit action with an amount, a rate, points or a postcode needs a line in `AUDIT_VALUE_KEYS`. A test fails without it.
+A new audit action with an amount, a rate, points or a postcode needs a line in `AUDIT_VALUE_KEYS`. Any other new whole number goes on the list `audit-plain-numbers.json`. A test fails when one is missing.
 
 ## What talks to it
 

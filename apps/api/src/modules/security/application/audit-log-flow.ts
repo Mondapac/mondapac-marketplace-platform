@@ -1,6 +1,7 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { AuditActionCatalogue } from '../../../platform/audit/audit-action-catalogue';
+import { inAuditTimeRange } from '../../../platform/audit/audit-chain-policy';
 import {
   AUDIT_LOG_COUNT_CAP,
   EMPTY_AUDIT_LOG_FILTER,
@@ -27,7 +28,7 @@ import {
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { AUDIT_LOG_TARGET_ID, AuditLogEntryViewed, AuditLogViewed } from '../domain/audit';
 import {
-  auditValueKeyOf,
+  auditValueKeysOf,
   fieldsOfEntry,
   hasGuardedValue,
   hasTwoStepProof,
@@ -163,10 +164,8 @@ const cursorOf = (row: AuditLogRow): string => `${row.occurredAt.epochMillisecon
 function parseCursor(value: unknown): AuditLogCursor | null {
   const match = typeof value === 'string' ? CURSOR.exec(value) : null;
   if (match === null || !UUID.test(match[2]!)) return null;
-  return {
-    occurredAt: Temporal.Instant.fromEpochMilliseconds(Number(match[1])),
-    id: match[2]!,
-  };
+  const occurredAt = Temporal.Instant.fromEpochMilliseconds(Number(match[1]));
+  return inAuditTimeRange(occurredAt) ? { occurredAt, id: match[2]! } : null;
 }
 
 /** A filter of the list; the search is resolved by {@link searchOf}, which may ask a module. */
@@ -212,6 +211,12 @@ function parseFilter(
   const sellerId = uuid('seller');
   const range = parseInstantRange(input, '');
   if (!range.ok) fields.push(...range.error.fields);
+  else {
+    for (const path of ['from', 'to'] as const) {
+      const moment = range.value[path];
+      if (moment !== null && !inAuditTimeRange(moment)) fields.push({ path, code: 'range' });
+    }
+  }
   if (fields.length > 0 || !range.ok) return err({ code: 'validation.failed', fields });
 
   let actorTypes = VIEW_ACTORS[view] ?? null;
@@ -455,7 +460,8 @@ export async function viewAuditLogEntry(
       definition,
       deps.directory.kindsOf(entry.action),
       entry,
-      hasGuardedValue(definition) && (await holds(deps, context, auditValueKeyOf(entry.action))),
+      hasGuardedValue(definition, entry.targetId) &&
+        (await holds(deps, context, auditValueKeysOf(entry.action))),
     ),
     twoStep: hasTwoStepProof(entry.before, entry.after),
     seal: entry.seal,
@@ -463,17 +469,17 @@ export async function viewAuditLogEntry(
   });
 }
 
-/** Whether the caller also holds the owning module's key; no key, a refusal or a failure is no. */
+/** Whether the caller also holds the owning module's keys; no key, a refusal or a failure is no. */
 async function holds(
   deps: AuditLogDependencies,
   context: CallContext,
-  key: string | null,
+  keys: readonly string[] | null,
 ): Promise<boolean> {
-  if (key === null) return false;
+  if (keys === null) return false;
   try {
     const decision = await deps.authorisation.check(context, {
       name: 'security.view-audit-log-entry',
-      rule: { kind: 'permissions', allOf: [key as PermissionKey] },
+      rule: { kind: 'permissions', allOf: keys as readonly [PermissionKey, ...PermissionKey[]] },
     });
     return decision.allowed;
   } catch {

@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { auditField, defineAuditAction, ok, Temporal } from '@mondapac/shared-kernel';
+import { auditField, defineAuditAction, err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -22,6 +22,7 @@ import { PersistenceModule } from '../../src/platform/persistence/persistence.mo
 import { createRawReadPort } from '../../src/platform/persistence/raw-reads/create-raw-read-port';
 import { parseSql } from '../../src/platform/persistence/raw-reads/pg-parser';
 import { RAW_READ_STATEMENTS } from '../../src/platform/persistence/raw-reads/statements';
+import { auditTx } from '../../src/platform/persistence/audit/audit-transaction';
 import { createAuditLogReader } from '../../src/platform/persistence/audit/prisma-audit-log-reader';
 import { TEST_MARKETS } from '../support/test-config';
 import {
@@ -53,6 +54,10 @@ const PromotionMade = defineAuditAction({
   action: 'sellers.promotion.created',
   targetType: 'sellers.promotion',
   actors,
+  before: {
+    ownerSellerId: auditField.optional(auditField.id()),
+    referringSellerId: auditField.optional(auditField.id()),
+  },
   after: { ownerSellerId: auditField.optional(auditField.id()) },
 });
 
@@ -84,6 +89,8 @@ describe.each(TEST_MARKETS)('the audit log reader in market %s', (code) => {
   const [SHOP, OTHER_SHOP] = [ids.next<'Seller'>(), ids.next<'Seller'>()];
   let db: Persistence;
   let reader: AuditLogReader;
+  /** The same reader when no range is small: a list of actions is read by time. */
+  let byTime: AuditLogReader;
   /** Every row of the year, newest first. */
   let all: Awaited<ReturnType<AuditLogReader['page']>>;
 
@@ -141,6 +148,10 @@ describe.each(TEST_MARKETS)('the audit log reader in market %s', (code) => {
       map: MODEL_MAP,
     });
     reader = createAuditLogReader(catalogue, raw.forModule('platform'));
+    byTime = createAuditLogReader(catalogue, raw.forModule('platform'), {
+      reached: 0,
+      existing: 0,
+    });
     await write(Approved.entry(SHOP, {}));
     await write(Approved.entry(OTHER_SHOP, {}), SARA);
     tick();
@@ -150,7 +161,10 @@ describe.each(TEST_MARKETS)('the audit log reader in market %s', (code) => {
     await write(price(OTHER_SHOP, null), SARA, market, 'request-0002');
     tick();
     await write(
-      PromotionMade.entry(ids.next<'Promotion'>(), { after: { ownerSellerId: SHOP } }),
+      PromotionMade.entry(ids.next<'Promotion'>(), {
+        before: { ownerSellerId: null, referringSellerId: OTHER_SHOP },
+        after: { ownerSellerId: SHOP },
+      }),
       SARA,
       market,
       SARA,
@@ -167,7 +181,7 @@ describe.each(TEST_MARKETS)('the audit log reader in market %s', (code) => {
     expect(all[0]).toMatchObject({
       action: 'sellers.promotion.created',
       actorId: SARA,
-      fields: ['ownerSellerId'],
+      fields: ['ownerSellerId', 'referringSellerId'],
     });
     expect(JSON.stringify(all)).not.toContain('"count":1');
     const keys = all.map((row) => [row.occurredAt.epochMilliseconds, row.id] as const);
@@ -186,9 +200,17 @@ describe.each(TEST_MARKETS)('the audit log reader in market %s', (code) => {
     ['an account and actions', () => ({ actorId: SARA, actions: [PriceSet.action] }), 1],
     ['the system', () => ({ actorTypes: ['SYSTEM'] }), 0],
     ['a target', () => ({ targetType: 'sellers.seller', targetId: SHOP }), 1],
+    ['a target without its type', () => ({ targetId: SHOP }), 1],
+    ['a seller over all time', () => ({ from: null, sellerId: SHOP }), 4],
+    [
+      'an action over all time and its request',
+      () => ({ from: null, correlationId: 'request-0002' }),
+      1,
+    ],
     ['a request', () => ({ correlationId: 'request-0002' }), 1],
     ['a seller', () => ({ sellerId: SHOP }), 4],
-    ['the other seller', () => ({ sellerId: OTHER_SHOP }), 3],
+    // One of them names the shop only as the one that referred.
+    ['the other seller', () => ({ sellerId: OTHER_SHOP }), 4],
     ['a seller and actions', () => ({ sellerId: SHOP, actions: [PriceSet.action] }), 2],
     ['a seller and an account', () => ({ sellerId: SHOP, actorId: SARA }), 1],
     // SARA's three rows; one of them is also the request that carries her id: counted once.
@@ -234,6 +256,50 @@ describe.each(TEST_MARKETS)('the audit log reader in market %s', (code) => {
     expect(entry).toMatchObject({ id: row.id, seal: null, after: { count: 1 } });
     expect(await inUnit(() => reader.entry(other, row.id), other)).toBeNull();
     expect(await inUnit(() => reader.byIds(other, [row.id]), other)).toEqual([]);
+  });
+
+  it('reads a long list of actions by time with the same answer', async () => {
+    for (const filter of [
+      { actions: [PriceSet.action, PromotionMade.action] },
+      { actions: [PriceSet.action], actorTypes: ['USER'] as const, targetType: 'sellers.price' },
+      { actions: [PriceSet.action], actorTypes: ['ANONYMOUS'] as const },
+    ]) {
+      for (const direction of ['desc', 'asc'] as const) {
+        const wanted = await inUnit(() => reader.ids(market, filterOf(filter), direction, 100));
+        expect(await inUnit(() => byTime.ids(market, filterOf(filter), direction, 100))).toEqual(
+          wanted,
+        );
+      }
+    }
+  });
+
+  it('gives the place in the chain once a record is sealed', async () => {
+    const row = all[0]!;
+    const at = new Date(row.occurredAt.epochMilliseconds);
+    // Rolled back: the sealer's own specs read the chain of the same Market.
+    const read = await db.unitOfWork.run(market, async () => {
+      await auditTx(market).auditLogSeal.create({
+        data: {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          epoch: 1,
+          chainSeq: 1_000_007n,
+          auditLogId: row.id,
+          auditOccurredAt: at,
+          rowHash: new Uint8Array(32),
+          chainHash: new Uint8Array(32),
+          late: false,
+          hashVersion: 1,
+          sealedAt: at,
+        },
+      });
+      return err(await reader.entry(market, row.id));
+    });
+    expect(!read.ok && read.error?.seal).toEqual({
+      epoch: 1,
+      chainSeq: 1_000_007,
+      sealedAt: row.occurredAt,
+    });
   });
 
   it('knows what an account did to a target since a moment', async () => {

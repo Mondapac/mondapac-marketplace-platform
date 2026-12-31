@@ -1,4 +1,4 @@
--- Validates the wider key CHECK of 20261225197240 under a lock that lets reads and writes go on.
+-- Validates the wider key CHECK of 20261225197232 under a lock that lets reads and writes go on.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 

@@ -62,7 +62,8 @@ export class AdminAuditLogController {
     description:
       'Needs security.audit-log.view. Newest first; direction=asc turns it round; time is the only ' +
       'sort. Without from and to: all time. A row names the changed fields and never holds a value. ' +
-      '`q` is an id in full (every row about it), an order number, or words of the action’s name. ' +
+      '`q` is an id in full (every row about it), an order number (rows on that order, not on the ' +
+      'orders of its sellers), or words of the action’s name. ' +
       'total stops at 10,000 and totalCapped says that more rows match. A page by its number ' +
       '(page), or after the last row seen (after = the previous answer’s next), which new rows do ' +
       'not shift. Opening the list is audited once per admin and hour.',

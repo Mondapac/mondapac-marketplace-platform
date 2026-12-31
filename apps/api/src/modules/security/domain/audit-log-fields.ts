@@ -31,7 +31,23 @@ const TWO_STEP_FIELDS: ReadonlySet<string> = new Set(['stepUpSessionId', 'stepUp
 /** Named, never shown. */
 const NEVER_SHOWN: ReadonlySet<string> = new Set(['sessionId', 'keptSessionId']);
 /** Whole numbers that are money, a rate or points by their name. */
-const GUARDED_NUMBER = /(?:Bps|Minor|MicroUsd|Amount|[pP]oints)$|^(?:bps|amount|marginValue)$/;
+const GUARDED_NUMBER =
+  /(?:Bps|Minor|[mM]icroUsd|UsdCents|Amount|[pP]oints)$|^(?:bps|amount|marginValue|available|perMajor|baseRate|activitiesBudget|activitiesMonthCap|bandPercent)$/;
+/**
+ * Whole numbers with a plain name that hold money, a rate or points in these actions only. Every
+ * whole number that neither rule guards is on the reviewed list of
+ * test/contracts/audit-plain-numbers.json, so a new field is decided on, never shown by default.
+ */
+const GUARDED_IN: readonly (readonly [actionPrefix: string, field: string])[] = [
+  ['commission-payouts.market-commission.', 'number'],
+  ['commission-payouts.seller-setting.', 'number'],
+  ['loyalty.points-limit.', 'number'],
+  ['promotions.promotion-limit.', 'number'],
+  ['settings.law-rule', 'values'],
+];
+/** One action holds every numeric setting of a Market: these of its targets are rates and amounts. */
+const NUMBER_SETTING = 'settings.market-setting.number-changed';
+const GUARDED_SETTING = /-(?:bps|amount|minor)$/;
 
 function leafOf(kind: FieldKind): string {
   return kind.kind === 'optional' || kind.kind === 'listOf'
@@ -39,27 +55,48 @@ function leafOf(kind: FieldKind): string {
     : kind.kind;
 }
 
-/** Whether a declared field is an amount, a rate, points or a postcode. */
-export function isGuardedField(name: string, kind: FieldKind): boolean {
+/**
+ * Whether a declared field is an amount, a rate, points or a postcode. Without a target, a field
+ * that is one for some targets of the action counts.
+ */
+export function isGuardedField(
+  action: string,
+  name: string,
+  kind: FieldKind,
+  targetId: string | null,
+): boolean {
   const leaf = leafOf(kind);
   if (leaf === 'money' || leaf === 'postcode') return true;
-  return leaf === 'integer' && GUARDED_NUMBER.test(name);
+  if (leaf !== 'integer') return false;
+  if (action === NUMBER_SETTING && name === 'value') {
+    return targetId === null || GUARDED_SETTING.test(targetId);
+  }
+  return (
+    GUARDED_NUMBER.test(name) ||
+    GUARDED_IN.some(([prefix, field]) => field === name && action.startsWith(prefix))
+  );
 }
 
 /**
- * The view key a guarded value needs, by the beginning of the action; the longest that fits
- * decides. An action no line names shows no guarded value to anybody. The contract test fails
+ * The view keys a guarded value needs, all of them, by the beginning of the action; the longest
+ * that fits decides. They are the keys of the owning module's own read of that number. An action no line names shows no guarded value to anybody. The contract test fails
  * when a guarded action has no line and is not listed as closed on purpose, when a key is not in
  * the registry, or when a key is of another module.
  */
-export const AUDIT_VALUE_KEYS: readonly (readonly [actionPrefix: string, key: string])[] = [
+export const AUDIT_VALUE_KEYS: readonly (readonly [actionPrefix: string, ...keys: string[]])[] = [
+  ['assistant.settings.', 'assistant.settings.view'],
   ['commission-payouts.category-difference.', 'commission-payouts.market-commission.view'],
-  ['commission-payouts.commission-rate.', 'commission-payouts.market-commission.view'],
+  ['commission-payouts.commission-rate.', 'commission-payouts.settlement.view'],
   ['commission-payouts.commission-reward.', 'commission-payouts.settlement.view'],
   ['commission-payouts.dispute.', 'commission-payouts.dispute.view'],
   ['commission-payouts.market-commission.', 'commission-payouts.market-commission.view'],
   ['commission-payouts.payout-terms.', 'commission-payouts.payout-terms.view'],
   ['commission-payouts.payout.', 'commission-payouts.payout.view'],
+  [
+    'commission-payouts.seller-setting.',
+    'commission-payouts.payout-terms.view',
+    'commission-payouts.settlement.view',
+  ],
   ['loyalty.', 'loyalty.program.view'],
   ['loyalty.points.corrected', 'loyalty.member.view'],
   ['marketing.campaign.', 'marketing.campaign.view'],
@@ -75,8 +112,10 @@ export const AUDIT_VALUE_KEYS: readonly (readonly [actionPrefix: string, key: st
   ['promotions.referral-program.', 'promotions.referral.view'],
   ['promotions.referral.', 'promotions.referral.view'],
   ['sellers.minimum-order', 'sellers.seller.view'],
-  ['sellers.seller-map.', 'sellers.business-details.view'],
+  ['sellers.seller-map.', 'sellers.seller.view', 'sellers.business-details.view'],
   ['settings.ai-', 'settings.ai-gateway.view'],
+  ['settings.law-rule', 'settings.law-rules.view'],
+  [NUMBER_SETTING, 'settings.agents.view'],
   ['settings.monthly-revenue-target.', 'settings.monthly-revenue-target.view'],
   ['settings.tax-seller-threshold.', 'settings.tax.view'],
   ['shipping.courier-invoice.', 'shipping.courier-invoice.view'],
@@ -86,23 +125,29 @@ export const AUDIT_VALUE_KEYS: readonly (readonly [actionPrefix: string, key: st
   ['wallet.limit.', 'wallet.settings.view'],
 ];
 
-export function auditValueKeyOf(action: string): string | null {
-  let best: readonly [string, string] | null = null;
+/** The keys, or null: closed to everybody. */
+export function auditValueKeysOf(action: string): readonly string[] | null {
+  let best: (typeof AUDIT_VALUE_KEYS)[number] | null = null;
   for (const line of AUDIT_VALUE_KEYS) {
     if (action.startsWith(line[0]) && (best === null || line[0].length > best[0].length)) {
       best = line;
     }
   }
-  return best === null ? null : (best[1]);
+  return best === null ? null : best.slice(1);
 }
 
-/** Whether the action declares a value that needs a module's key. */
-export function hasGuardedValue(definition: AuditActionDefinition | undefined): boolean {
+/** Whether the action declares a value that needs a module's key, on this target or on any (null). */
+export function hasGuardedValue(
+  definition: AuditActionDefinition | undefined,
+  targetId: string | null,
+): boolean {
   if (definition === undefined) return false;
   return [definition.before, definition.after].some(
     (side) =>
       side !== null &&
-      Object.entries(side).some(([name, kind]) => isGuardedField(name, kind as FieldKind)),
+      Object.entries(side).some(([name, kind]) =>
+        isGuardedField(definition.action, name, kind as FieldKind, targetId),
+      ),
   );
 }
 
@@ -122,11 +167,11 @@ export function listedFieldNames(names: readonly string[]): readonly string[] {
 export function fieldsOfEntry(
   definition: AuditActionDefinition | undefined,
   kinds: Readonly<Record<'before' | 'after', Readonly<Record<string, string>> | null>>,
-  sides: { readonly before: Side; readonly after: Side },
+  entry: { readonly targetId: string; readonly before: Side; readonly after: Side },
   mayViewGuarded: boolean,
 ): readonly AuditFieldView[] {
   const sideView = (side: 'before' | 'after', name: string): AuditFieldSide => {
-    const recorded = sides[side];
+    const recorded = entry[side];
     if (recorded === null || !Object.hasOwn(recorded, name)) return { state: 'absent' };
     const declared = definition?.[side];
     const kind =
@@ -134,17 +179,18 @@ export function fieldsOfEntry(
         ? (declared[name] as FieldKind)
         : undefined;
     if (kind === undefined || NEVER_SHOWN.has(name)) return { state: 'hidden' };
-    if (isGuardedField(name, kind) && !mayViewGuarded) return { state: 'withheld' };
+    if (isGuardedField(definition!.action, name, kind, entry.targetId) && !mayViewGuarded)
+      return { state: 'withheld' };
     return { state: 'value', value: recorded[name] };
   };
-  const names = new Set([...Object.keys(sides.before ?? {}), ...Object.keys(sides.after ?? {})]);
+  const names = new Set([...Object.keys(entry.before ?? {}), ...Object.keys(entry.after ?? {})]);
   return [...names]
     .filter((name) => !TWO_STEP_FIELDS.has(name))
     .sort()
     .map((name) => ({
       name,
       kind: own(kinds.after, name) ?? own(kinds.before, name),
-      changed: JSON.stringify(sides.before?.[name]) !== JSON.stringify(sides.after?.[name]),
+      changed: JSON.stringify(entry.before?.[name]) !== JSON.stringify(entry.after?.[name]),
       before: sideView('before', name),
       after: sideView('after', name),
     }));

@@ -9,6 +9,7 @@ import {
   MAX_AUDIT_LOG_ACTIONS,
   MAX_AUDIT_LOG_IDS,
   MAX_AUDIT_LOG_PAGE,
+  EMPTY_AUDIT_LOG_FILTER,
   RARE_SELLER_FIELDS,
   type AuditLogActorType,
   type AuditLogEntry,
@@ -70,14 +71,17 @@ const sideOf = (value: unknown): Readonly<Record<string, unknown>> | null =>
  *
  * - by seller or by a pasted id: the raw statement `audit-log-about-*`, a UNION of one ordered and
  *   limited index range per place that can hold the id;
- * - by a list of actions with no narrower filter: `audit-log-actions-*`, one ordered and limited
- *   index range per action, so a rare action over all time never walks the whole log;
- * - otherwise Prisma, on the index of the time, the account, the target or the request.
+ * - by a list of actions with no narrower filter, when the ranges it reads are small
+ *   ({@link AuditLogRanges}): `audit-log-actions-*`, one ordered and limited index range per
+ *   action, so a rare action over all time never walks the whole log;
+ * - otherwise Prisma, on the index of the time, the account, the target or the request. Actions
+ *   with many rows are found quickly there, because they are everywhere in the log.
  */
 class PrismaAuditLogReader implements AuditLogReader {
   constructor(
     private readonly catalogue: AuditActionCatalogue,
     private readonly raw: RawReadPort,
+    private readonly ranges: AuditLogRanges,
   ) {}
 
   async page(
@@ -110,7 +114,7 @@ class PrismaAuditLogReader implements AuditLogReader {
       ).length;
     }
     return auditTx(market).auditLog.count({
-      where: whereOf(market, filter, null, 'desc'),
+      where: this.#whereOf(market, filter, null, 'desc'),
       take: cap,
     });
   }
@@ -192,7 +196,8 @@ class PrismaAuditLogReader implements AuditLogReader {
       filter.actions !== null &&
       filter.actorId === null &&
       filter.targetId === null &&
-      filter.correlationId === null
+      filter.correlationId === null &&
+      (await this.#rangesAreSmall(market, filter, filter.actions.length, window))
     ) {
       const params = {
         actions: [...filter.actions],
@@ -207,13 +212,48 @@ class PrismaAuditLogReader implements AuditLogReader {
       return rows.map((row) => row.id);
     }
     const rows: { id: string }[] = await auditTx(market).auditLog.findMany({
-      where: whereOf(market, filter, window.after, window.direction),
+      where: this.#whereOf(market, filter, window.after, window.direction),
       orderBy: [{ occurredAt: window.direction }, { id: window.direction }],
       skip: window.offset,
       take: window.limit,
       select: { id: true },
     });
     return rows.map((row) => row.id);
+  }
+
+  /**
+   * Whether one range per action reads little: few rows by the size of the page, when nothing but
+   * the action decides, or few rows of these actions at all.
+   */
+  async #rangesAreSmall(
+    market: MarketContext,
+    filter: AuditLogFilter,
+    actions: number,
+    window: AuditLogWindow,
+  ): Promise<boolean> {
+    const { reached, existing } = this.ranges;
+    if (
+      filter.actorTypes === null &&
+      filter.targetType === null &&
+      actions * (window.offset + window.limit) <= reached
+    ) {
+      return true;
+    }
+    const rows = await auditTx(market).auditLog.count({
+      where: this.#whereOf(
+        market,
+        { ...EMPTY_AUDIT_LOG_FILTER, from: filter.from, to: filter.to, actions: filter.actions },
+        null,
+        'desc',
+      ),
+      take: existing + 1,
+    });
+    return rows <= existing;
+  }
+
+  /** Every target type of the catalogue: the index of the target begins with the type. */
+  #targetTypes(): readonly string[] {
+    return [...new Set(this.catalogue.snapshot().map((definition) => definition.targetType))];
   }
 
   /** The rows about one id. With a seller chip and a pasted id, the pasted id leads. */
@@ -227,7 +267,7 @@ class PrismaAuditLogReader implements AuditLogReader {
     const params = {
       subject: (filter.aboutId ?? filter.sellerId)!,
       reach: filter.aboutId === null ? 'seller' : 'any',
-      targetTypes: [...new Set(definitions.map((definition) => definition.targetType))],
+      targetTypes: this.#targetTypes(),
       rareSellerActions: definitions
         .filter(({ before, after }) =>
           RARE_SELLER_FIELDS.some((name) => name in (before ?? {}) || name in (after ?? {})),
@@ -248,6 +288,46 @@ class PrismaAuditLogReader implements AuditLogReader {
         ? await this.raw.rawRead(market, 'platform.audit-log-about-newest', params)
         : await this.raw.rawRead(market, 'platform.audit-log-about-oldest', params);
     return rows.map((row) => row.id);
+  }
+
+  #whereOf(
+    market: MarketContext,
+    filter: AuditLogFilter,
+    after: AuditLogWindow['after'],
+    direction: 'asc' | 'desc',
+  ) {
+    const { from, until } = AUDIT_TIME_RANGE;
+    const cursor = after === null ? null : new Date(after.occurredAt.epochMilliseconds);
+    return {
+      marketId: market.marketId,
+      occurredAt: { gte: dateOf(filter.from ?? from), lt: dateOf(filter.to ?? until) },
+      ...(filter.actorTypes === null ? {} : { actorType: { in: [...filter.actorTypes] } }),
+      ...(filter.actorId === null ? {} : { actorId: filter.actorId }),
+      ...(filter.actions === null ? {} : { action: { in: [...filter.actions] } }),
+      ...(filter.targetType !== null
+        ? { targetType: filter.targetType }
+        : filter.targetId !== null
+          ? { targetType: { in: [...this.#targetTypes()] } }
+          : {}),
+      ...(filter.targetId === null ? {} : { targetId: filter.targetId }),
+      ...(filter.correlationId === null ? {} : { correlationId: filter.correlationId }),
+      ...(cursor === null || after === null
+        ? {}
+        : direction === 'desc'
+          ? {
+              // The first term bounds the index range; the second drops the ties already shown.
+              AND: [
+                { occurredAt: { lte: cursor } },
+                { OR: [{ occurredAt: { lt: cursor } }, { id: { lt: after.id } }] },
+              ],
+            }
+          : {
+              AND: [
+                { occurredAt: { gte: cursor } },
+                { OR: [{ occurredAt: { gt: cursor } }, { id: { gt: after.id } }] },
+              ],
+            }),
+    };
   }
 
   #checked(filter: AuditLogFilter): 'nothing' | 'something' {
@@ -285,42 +365,6 @@ function boundsOf(filter: AuditLogFilter, window: AuditLogWindow) {
 /** The last instant whose ISO text PostgreSQL reads with four digits of the year. */
 const LATEST = Temporal.Instant.from('9999-12-31T00:00:00Z');
 
-function whereOf(
-  market: MarketContext,
-  filter: AuditLogFilter,
-  after: AuditLogWindow['after'],
-  direction: 'asc' | 'desc',
-) {
-  const { from, until } = AUDIT_TIME_RANGE;
-  const cursor = after === null ? null : new Date(after.occurredAt.epochMilliseconds);
-  return {
-    marketId: market.marketId,
-    occurredAt: { gte: dateOf(filter.from ?? from), lt: dateOf(filter.to ?? until) },
-    ...(filter.actorTypes === null ? {} : { actorType: { in: [...filter.actorTypes] } }),
-    ...(filter.actorId === null ? {} : { actorId: filter.actorId }),
-    ...(filter.actions === null ? {} : { action: { in: [...filter.actions] } }),
-    ...(filter.targetType === null ? {} : { targetType: filter.targetType }),
-    ...(filter.targetId === null ? {} : { targetId: filter.targetId }),
-    ...(filter.correlationId === null ? {} : { correlationId: filter.correlationId }),
-    ...(cursor === null || after === null
-      ? {}
-      : direction === 'desc'
-        ? {
-            // The first term bounds the index range; the second drops the ties already shown.
-            AND: [
-              { occurredAt: { lte: cursor } },
-              { OR: [{ occurredAt: { lt: cursor } }, { id: { lt: after.id } }] },
-            ],
-          }
-        : {
-            AND: [
-              { occurredAt: { gte: cursor } },
-              { OR: [{ occurredAt: { gt: cursor } }, { id: { gt: after.id } }] },
-            ],
-          }),
-  };
-}
-
 function rowOf(row: Row): AuditLogRow {
   return {
     id: row.id,
@@ -336,10 +380,21 @@ function rowOf(row: Row): AuditLogRow {
   };
 }
 
+/** When one index range per action is read rather than the log by time. */
+export interface AuditLogRanges {
+  /** Rows the ranges may reach together: the actions times the rows of the page and before it. */
+  readonly reached: number;
+  /** Rows the actions may have at all in the time asked for. */
+  readonly existing: number;
+}
+/** Measured on 1,000,000 rows (platform.md 11.7). */
+const RANGES: AuditLogRanges = { reached: 20_000, existing: 10_000 };
+
 /** The reader of the consumer, for `PersistenceModule.auditLogReaderFor`. */
 export function createAuditLogReader(
   catalogue: AuditActionCatalogue,
   raw: RawReadPort,
+  ranges: AuditLogRanges = RANGES,
 ): AuditLogReader {
-  return new PrismaAuditLogReader(catalogue, raw);
+  return new PrismaAuditLogReader(catalogue, raw, ranges);
 }

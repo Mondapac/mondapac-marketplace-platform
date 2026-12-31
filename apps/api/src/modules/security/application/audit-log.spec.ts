@@ -317,8 +317,14 @@ describe.each([['AU'], ['ZZ']] as const)('the audit log in market %s', (code) =>
 
     it('refuses what it does not know, with the field', async () => {
       const field = async (input: Record<string, unknown>) =>
-        ((await failure(input)) as { fields: readonly { path: string }[] }).fields.map((one) => one.path);
+        ((await failure(input)) as { fields: readonly { path: string }[] }).fields.map(
+          (one) => one.path,
+        );
       expect(await field({ colour: 'red' })).toEqual(['colour']);
+      // Moments no row can have, which PostgreSQL would refuse.
+      expect(await field({ after: `999999999999999_${id(1)}` })).toEqual(['after']);
+      expect(await field({ from: '1999-12-31T00:00:00Z' })).toEqual(['from']);
+      expect(await field({ to: '+020000-01-01T00:00:00Z' })).toEqual(['to']);
       expect(await field({ view: 'x', area: 'x', module: 'x', action: 'x', actor: 'x' })).toEqual([
         'view',
         'module',
@@ -339,7 +345,14 @@ describe.each([['AU'], ['ZZ']] as const)('the audit log in market %s', (code) =>
     it('audits the reading once an hour, and shows nothing when it cannot', async () => {
       await list();
       expect(written).toEqual([{ action: 'security.audit-log.viewed', targetId: 'market' }]);
-      expect(ownActs[0]).toMatchObject({ actorId: ADMIN, since: T0.subtract({ hours: 1 }) });
+      expect(ownActs).toEqual([
+        {
+          actorId: ADMIN,
+          action: 'security.audit-log.viewed',
+          targetId: 'market',
+          since: T0.subtract({ hours: 1 }),
+        },
+      ]);
       seen = true;
       await list();
       expect(written).toHaveLength(1);
@@ -414,6 +427,18 @@ describe.each([['AU'], ['ZZ']] as const)('the audit log in market %s', (code) =>
     it('audits each opened record, and answers a missing one without a row', async () => {
       await view();
       expect(written).toEqual([{ action: 'security.audit-log.entry-viewed', targetId: id(1) }]);
+      expect(ownActs).toEqual([
+        {
+          actorId: ADMIN,
+          action: 'security.audit-log.entry-viewed',
+          targetId: id(1),
+          since: T0.subtract({ hours: 1 }),
+        },
+      ]);
+      seen = true;
+      expect((await view()).ok).toBe(true);
+      expect(written).toHaveLength(1);
+      seen = false;
       const missing = err({ code: 'security.audit-entry-not-found' });
       expect(await view(id(9))).toEqual(missing);
       expect(await view('not-an-id')).toEqual(missing);

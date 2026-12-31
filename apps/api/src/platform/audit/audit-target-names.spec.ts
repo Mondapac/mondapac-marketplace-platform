@@ -85,6 +85,12 @@ describe('the names of audit targets', () => {
     expect(await names.find(context, 'MP-2')).toBeNull();
   });
 
+  it('stops waiting for a module that does not answer', async () => {
+    const names = new AuditTargetNames();
+    names.register('sellers', namer({ find: () => new Promise(() => undefined) }));
+    expect(await names.find(context, 'MP-1', 5)).toBeNull();
+  });
+
   it('refuses a type of another module, a type named twice, and a late registration', () => {
     const names = new AuditTargetNames();
     expect(() => names.register('wallet', namer())).toThrow('starts with its owner');
