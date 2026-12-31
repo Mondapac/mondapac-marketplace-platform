@@ -116,7 +116,8 @@ test('the choices of checkout are kept over a visit to the shop', async ({ page 
 });
 
 test('a discount code is kept over a visit to the shop', async ({ page }) => {
-  const code = `KEEP${Date.now().toString(36).toUpperCase()}`;
+  // Digits only: letters of the time can spell a certification word, which a code may not hold.
+  const code = `KEEP${Date.now()}`;
   const end = await sellerCode('paddington', code, 1000);
   try {
     const buyer = await newBuyer('two-documents-code');
