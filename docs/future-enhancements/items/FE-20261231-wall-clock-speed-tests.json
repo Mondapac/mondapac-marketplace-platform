@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-wall-clock-speed-tests",
+  "area": "infra",
+  "title": "تست‌های سرعت که با ساعت دیواری زمان می‌گیرند",
+  "desc": "حدود ۲۰ تست زمان ساعت را با یک سقف ثابت مقایسه می‌کنند، پس ماشین شلوغ CI می‌تواند بدون کند شدن کد قرمزشان کند (نمونه: تست کلمات ادعا، ۱۵۷۸ از ۱۵۰۰ میلی‌ثانیه، در PR 2746 رفع شد). برای کاری که فقط محاسبه است، زمان CPU همان رشته و رشد زمان سنجیده شود (الگو: packages/shared-kernel/src/linear-time.fixture.ts)؛ سقف بالا نرود. تستی که منتظر تایمر، سوکت، رشتهٔ دیگر یا دیتابیس است ساعت دیواری لازم دارد و حاشیهٔ آن جدا بررسی شود. تنگ‌ترین سقف‌ها اول: apps/api/src/modules/identity/infrastructure/passwords/checked-in-common-passwords.spec.ts (50 ms)، apps/api/src/modules/catalog/domain/offer-review-policy.spec.ts (100 ms)، apps/api/src/platform/mail/texts/translation-rules.spec.ts (500 ms)، apps/api/src/modules/storefront/domain/slider-weekly.spec.ts (1500 ms)، apps/api/src/platform/malware/clamd-scanner.spec.ts (1500 ms)، apps/api/src/platform/xlsx-import/xlsx-import-parser.spec.ts (1500, 2000, 15000 ms)، apps/api/src/modules/certification/infrastructure/sharp-document-intake.spec.ts (1900, 3000 ms)، apps/api/src/modules/catalog/domain/platform-import/import-file.spec.ts (2000 ms)، apps/api/src/modules/certification/domain/claim-text-matcher.spec.ts (2000 ms)، packages/translation-kit/src/draft-checks.spec.ts (2000 ms). بعد از آن‌ها: apps/api/src/platform/images/local-cpu-cutout.spec.ts، apps/api/src/modules/catalog/domain/platform-import/row-check-attributes.spec.ts، apps/api/src/modules/certification/application/intake/document-inspection.spec.ts، apps/api/src/platform/xlsx-import/isolated-xlsx-parser.spec.ts، apps/api/src/platform/xlsx-import/xlsx-import-heap.spec.ts، apps/api/test/rate-limit-redis.e2e.spec.ts، apps/api/test/db/relay.db-spec.ts، apps/api/test/db/promotions-core.db-spec.ts، apps/api/test/db/catalog-category-import.db-spec.ts. تست packages/shared-kernel/src/blocked-terms.spec.ts کمتر از ۱ میلی‌ثانیه از سقف ۱۰۰۰ را می‌برد و می‌تواند بماند.",
+  "src": "PR 2746, 31 Dec 2026",
+  "date": "2026-12-31",
+  "trig": "قرمز شدن یکی از این تست‌ها روی ماشین شلوغ CI، یا کار بعدی روی پایداری CI",
+  "prio": "متوسط",
+  "status": "موکول"
+}

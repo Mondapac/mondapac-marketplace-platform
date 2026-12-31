@@ -157,6 +157,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/content/blog/taxonomy', slug: 'content-blog-taxonomy' },
     { route: '/security/alerts/[alertId]', slug: 'security-alerts-alertId' },
     { route: '/security/activity', slug: 'security-activity' },
+    { route: '/security/backups', slug: 'security-backups' },
     { route: '/settings', slug: 'settings' },
     { route: '/settings/support', slug: 'settings-support' },
     { route: '/settings/service-areas', slug: 'settings-service-areas' },

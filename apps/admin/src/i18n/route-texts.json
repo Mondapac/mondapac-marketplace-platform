@@ -545,6 +545,7 @@
     "settings.bar",
     "settings.leave"
   ],
+  "(shell)/security/backups": ["backups"],
   "(shell)/automatic-emails": [
     "automatic-emails",
     "campaigns.emails.result",

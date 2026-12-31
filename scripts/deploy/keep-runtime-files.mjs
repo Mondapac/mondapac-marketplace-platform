@@ -49,6 +49,7 @@ export const KEEP = {
   migrate: {
     '': ['package.json', 'pnpm-workspace.yaml', 'node_modules', 'prisma.config.ts'],
     prisma: ['schema', 'migrations'],
+    'scripts/db': ['require-roles.sql'],
   },
   web: site('web'),
   seller: site('seller', PARSER),

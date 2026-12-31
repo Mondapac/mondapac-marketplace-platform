@@ -28,8 +28,10 @@ Multi-vendor marketplace platform (halal-certified launch market: Australia), bu
 
 The API connects as `mondapac_api` (`DATABASE_URL`) and may only insert and read what the
 migrations grant; migrations and database tests run as `mondapac_migrator`
-(`MIGRATION_DATABASE_URL`). `docker compose up -d` creates both on a fresh volume from
-`scripts/db/bootstrap-dev.sql`; `pnpm db:bootstrap` runs it again on an existing volume. See
+(`MIGRATION_DATABASE_URL`). The worker has a login of its own (`WORKER_DATABASE_URL`), which alone may
+write the seals of the audit log. `docker compose up -d` creates them on a fresh volume from
+`scripts/db/bootstrap-dev.sql`; `pnpm db:bootstrap` runs it again on an existing volume, and after a
+pull it goes before `pnpm db:migrate`. See
 `docs/design/data/platform.md` section 10.
 
 **After pulling the change that added these roles**, recreate your local database once (it
@@ -45,7 +47,8 @@ pnpm db:migrate
 Troubleshooting: `role "mondapac_migrator" does not exist`, `role "postgres" does not exist`
 or a bootstrap error about objects "not owned by mondapac_migrator" means the volume predates
 the roles: run the four commands above. The API exiting with "The database role was refused
-by the start-up self-check" means `DATABASE_URL` names a role other than the application login.
+by the start-up self-check" means `DATABASE_URL` names a role other than the application login (for the worker:
+`WORKER_DATABASE_URL`, missing in an older `.env`; take the line from `.env.example`).
 
 ### Operator commands: the first admin
 

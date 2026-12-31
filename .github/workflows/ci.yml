@@ -156,9 +156,11 @@ jobs:
       # "worker.started" (at most 60 s) and asks for "worker.stopped" after the signal, so a slow
       # runner cannot pass it with a worker that never ran (owner decision 2026-12-30).
       - name: Boot the worker role, check it opens no port and stops on SIGTERM
+        env:
+          WORKER_URL: postgresql://mondapac_worker_login:mondapac_worker_login@localhost:5432/mondapac
         run: |
           log="$RUNNER_TEMP/worker.log"
-          APP_ROLE=worker PORT=3100 node apps/api/dist/main > "$log" 2>&1 &
+          APP_ROLE=worker PORT=3100 DATABASE_URL="$WORKER_URL" node apps/api/dist/main > "$log" 2>&1 &
           worker=$!
           fail() { cat "$log"; echo "$1" >&2; kill -KILL "$worker" 2>/dev/null || true; exit 1; }
           for attempt in $(seq 1 60); do
@@ -197,11 +199,13 @@ jobs:
           fi
           state=$(docker compose exec -T postgres psql -U postgres -d mondapac -Atc "
             SELECT (SELECT count(*) FROM pg_roles
-                     WHERE rolname IN ('mondapac_app', 'mondapac_api', 'mondapac_migrator')
+                     WHERE rolname IN ('mondapac_app', 'mondapac_api', 'mondapac_worker',
+                                     'mondapac_worker_login', 'mondapac_operator',
+                                     'mondapac_operator_login', 'mondapac_migrator')
                        AND NOT rolsuper)
                    || ' ' || pg_get_userbyid(datdba)
               FROM pg_database WHERE datname = current_database()")
-          if [ "$state" != "3 mondapac_migrator" ]; then
+          if [ "$state" != "7 mondapac_migrator" ]; then
             echo "The Compose bootstrap left roles and owner as: $state" >&2
             exit 1
           fi
@@ -313,11 +317,13 @@ jobs:
           OPS_SUPERUSER_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mondapac
 
       - name: Start the API and the worker
+        env:
+          WORKER_URL: postgresql://mondapac_worker_login:mondapac_worker_login@localhost:5432/mondapac
         run: |
           export MARKET_CONFIG_DIR=.local/markets SERVICE_AREA_CONFIG_DIR=.local/service-areas
           export CATALOG_SEED_JOBS_OFF=catalog.seed-category-tree,catalog.seed-attributes,catalog.seed-cultures
           APP_ROLE=api PORT=3000 node apps/api/dist/main > api.log 2>&1 &
-          APP_ROLE=worker PORT=3100 node apps/api/dist/main > worker.log 2>&1 &
+          APP_ROLE=worker PORT=3100 DATABASE_URL="$WORKER_URL" node apps/api/dist/main > worker.log 2>&1 &
           for attempt in $(seq 1 60); do
             curl --silent --fail http://localhost:3000/health/ready > /dev/null && exit 0
             sleep 1
@@ -607,6 +613,7 @@ jobs:
         run: pnpm db:generate && pnpm test:db --shard=${{ matrix.shard }}/3
         env:
           MIGRATION_DATABASE_URL: postgresql://mondapac_migrator:mondapac_migrator@localhost:5432/mondapac
+          WORKER_DATABASE_URL: postgresql://mondapac_worker_login:mondapac_worker_login@localhost:5432/mondapac
           # Fewer database spec files at once than Jest's default (cores - 1): under the full
           # parallel load a unit sometimes could not start its transaction in time (owner
           # decision 2026-10-20). Local runs keep the default.

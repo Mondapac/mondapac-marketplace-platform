@@ -1,5 +1,6 @@
 import * as claimWords from './claim-words';
 import { foldForClaims, hasClaimWord, hasLookAlikeScripts } from './claim-words';
+import { timeProblem } from './linear-time.fixture';
 
 const claims = [
   'ḥalāl',
@@ -367,9 +368,7 @@ describe('claim words', () => {
 
   it('stays fast on a long run of letters (no backtracking blow-up)', () => {
     for (const word of ['schwein', 'svin', 'laktos', 'oeuf', 'gelatin', 'varken']) {
-      const started = Date.now();
-      hasClaimWord(word.repeat(Math.ceil(100_000 / word.length)));
-      expect(Date.now() - started).toBeLessThan(1500);
+      expect(timeProblem(hasClaimWord, { word, length: 100_000, limitMillis: 1500 })).toBeNull();
     }
   });
 

@@ -96,7 +96,7 @@ To check that the API is well, open `http://localhost:3000/health/ready`.
 | --- | --- | --- |
 | `Unsupported engine` | Node.js is older than 24.20 | Install the version in `.nvmrc` |
 | `role "mondapac_migrator" does not exist` | The database is from before the database roles | Delete your **local** database with `docker compose down -v`, then run step 1 again from `docker compose up` |
-| The API stops with "The database role was refused by the start-up self-check" | `DATABASE_URL` names the wrong login | Take the line from `.env.example` again |
+| The API stops with "The database role was refused by the start-up self-check" | `DATABASE_URL` or `WORKER_DATABASE_URL` names the wrong login, or `.env` is older than the worker's own login | Take both lines from `.env.example` again |
 | A panel answers, but every page fails to load | The API is not running | Look at the terminal of the API |
 | No mail arrives | The worker is not running | Start `pnpm dev:worker` |
 

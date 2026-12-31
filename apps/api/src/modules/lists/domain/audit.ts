@@ -91,6 +91,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.dashboard.seller-map-postcodes',
   'admin.reporting.seller-tax',
   'admin.notifications.mail-texts',
+  'admin.security.backups',
 ] as const;
 export type ListsAuditListKey = (typeof LISTS_AUDIT_LIST_KEYS)[number];
 

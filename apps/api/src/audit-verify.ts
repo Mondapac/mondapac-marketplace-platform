@@ -32,7 +32,7 @@ async function main(): Promise<number> {
   try {
     const logger = context.get(Logger);
     context.useLogger(logger);
-    if (!(await databaseAccepted(context.get(DatabaseProbe), logger))) {
+    if (!(await databaseAccepted(context.get(DatabaseProbe), logger, 'application'))) {
       return AUDIT_VERIFY_EXIT.refused;
     }
     return await runAuditVerifyCommand(

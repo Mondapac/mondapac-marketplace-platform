@@ -16,6 +16,8 @@ export type RoleProblemCode =
   | 'temporary_on_database'
   | 'audit_log_privilege'
   | 'security_events_privilege'
+  | 'audit_seal_insert'
+  | 'worker_group_missing'
   | 'role_timeouts';
 
 export interface RoleProblem {
@@ -24,18 +26,46 @@ export interface RoleProblem {
   readonly subject: string | null;
 }
 
-/** The one group role the application's login may belong to (10.1). */
+/** The group role every login of the application belongs to (10.1). */
 export const APPLICATION_GROUP_ROLE = 'mondapac_app';
+
+/** The group of the worker's login (10.1): it alone may insert into the seal tables (11.6). */
+export const WORKER_GROUP_ROLE = 'mondapac_worker';
+
+/**
+ * Whose login is checked: the `worker` role has one of its own; every other process (`api`,
+ * `photo-worker` and the operator commands) runs as the application's.
+ */
+export type LoginKind = 'application' | 'worker';
 
 /** Schemas that are not PostgreSQL's own; `n` is `pg_namespace`. */
 const USER_SCHEMA = `n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'`;
+
+const allowedGroups = (login: LoginKind): string =>
+  (login === 'worker' ? [APPLICATION_GROUP_ROLE, WORKER_GROUP_ROLE] : [APPLICATION_GROUP_ROLE])
+    .map((group) => `'${group}'`)
+    .join(', ');
+
+/** The worker must hold its group's rights, or the sealer fails at its first run and not at start. */
+const WORKER_GROUP_MISSING = `
+SELECT 'worker_group_missing', '${WORKER_GROUP_ROLE}'
+ WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles r
+                    WHERE r.rolname = '${WORKER_GROUP_ROLE}'
+                      AND pg_catalog.pg_has_role(current_user, r.oid, 'USAGE'))`;
+
+/** Nobody but the worker may add a seal or a checkpoint (11.6; ADR-0032). */
+const SEAL_INSERT = `
+SELECT 'audit_seal_insert', t.name
+  FROM (VALUES ('platform.audit_log_seal'), ('platform.audit_chain_checkpoint')) AS v(name)
+ CROSS JOIN LATERAL (SELECT v.name, pg_catalog.to_regclass(v.name) AS rel) AS t
+ WHERE t.rel IS NOT NULL AND pg_catalog.has_any_column_privilege(t.rel, 'INSERT')`;
 
 /**
  * One row per problem; no row means the role is what the application may run as. Both the
  * session user and the current user are checked: a privileged login that switches to the
  * application role (`options=-c role=...`, `ALTER ROLE ... SET role`) could `SET ROLE` back.
  */
-export const ROLE_PROBLEMS_SQL = `
+export const roleProblemsSql = (login: LoginKind): string => `
 SELECT 'session_role' AS code, session_user::text AS subject
  WHERE session_user <> current_user
 UNION ALL
@@ -48,7 +78,7 @@ SELECT 'role_attribute', r.rolname || '.' || a.attribute
 UNION ALL
 SELECT 'role_membership', r.rolname
   FROM pg_catalog.pg_roles r
- WHERE r.rolname NOT IN (current_user, '${APPLICATION_GROUP_ROLE}')
+ WHERE r.rolname NOT IN (current_user, ${allowedGroups(login)})
    AND pg_catalog.pg_has_role(current_user, r.oid, 'MEMBER')
 UNION ALL
 SELECT 'owner_membership', pg_catalog.pg_get_userbyid(owner)
@@ -99,6 +129,8 @@ SELECT 'security_events_privilege', t.name
         OR CASE WHEN pg_catalog.current_setting('server_version_num')::int >= 170000
                 THEN pg_catalog.has_table_privilege(t.rel, 'MAINTAIN')
                 ELSE false END)
+UNION ALL
+${login === 'worker' ? WORKER_GROUP_MISSING : SEAL_INSERT}
 ORDER BY 1, 2`;
 
 /** One row of the start-up queries, as any client returns it. */
@@ -116,7 +148,9 @@ export const SESSION_TIMEOUTS_SQL = `
 SELECT pg_catalog.current_setting('statement_timeout') AS statement_timeout,
        pg_catalog.current_setting('lock_timeout') AS lock_timeout,
        pg_catalog.current_setting('idle_in_transaction_session_timeout')
-         AS idle_in_transaction_session_timeout`;
+         AS idle_in_transaction_session_timeout,
+       pg_catalog.current_setting('transaction_timeout', true) AS transaction_timeout,
+       pg_catalog.current_setting('server_version_num')::int AS server_version`;
 
 /**
  * The ceiling of each timeout every application login must carry in its own settings
@@ -126,7 +160,19 @@ export const ROLE_TIMEOUT_CEILINGS_MS: Readonly<Record<string, number>> = Object
   statement_timeout: 30_000,
   lock_timeout: 3_000,
   idle_in_transaction_session_timeout: 60_000,
+  transaction_timeout: 40_000,
 });
+
+/** The first PostgreSQL that knows `transaction_timeout`; an older server is not asked for it. */
+const TRANSACTION_TIMEOUT_SINCE = 170_000;
+
+/** The timeouts a server of this version must have in force; an unknown version needs them all. */
+function requiredTimeouts(serverVersion: unknown): string[] {
+  const names = Object.keys(ROLE_TIMEOUT_CEILINGS_MS);
+  return typeof serverVersion === 'number' && serverVersion < TRANSACTION_TIMEOUT_SINCE
+    ? names.filter((name) => name !== 'transaction_timeout')
+    : names;
+}
 
 /** PostgreSQL's time units for a setting whose base unit is the millisecond. */
 const TIME_UNITS_MS: Readonly<Record<string, number>> = Object.freeze({
@@ -153,13 +199,16 @@ export function settingMilliseconds(value: string): number | null {
  * role's own settings, above zero and at most its ceiling. Presence and ceiling only, not
  * equality. A database-level setting does not count, by design. An unreadable value fails.
  */
-export function roleTimeoutProblems(rolconfig: readonly string[] | null): RoleProblem[] {
+export function roleTimeoutProblems(
+  rolconfig: readonly string[] | null,
+  serverVersion?: unknown,
+): RoleProblem[] {
   const settings = new Map<string, string>();
   for (const entry of rolconfig ?? []) {
     const separator = entry.indexOf('=');
     if (separator > 0) settings.set(entry.slice(0, separator), entry.slice(separator + 1));
   }
-  return timeoutProblems(settings, (name) => name);
+  return timeoutProblems(settings, serverVersion, (name) => name);
 }
 
 /**
@@ -172,31 +221,34 @@ export function sessionTimeoutProblems(row: QueryRow | undefined): RoleProblem[]
     const value = row?.[name];
     if (typeof value === 'string') settings.set(name, value);
   }
-  return timeoutProblems(settings, (name) => `session.${name}`);
+  return timeoutProblems(settings, row?.server_version, (name) => `session.${name}`);
 }
 
 function timeoutProblems(
   settings: ReadonlyMap<string, string>,
+  serverVersion: unknown,
   subjectOf: (name: string) => string,
 ): RoleProblem[] {
-  return Object.entries(ROLE_TIMEOUT_CEILINGS_MS)
-    .filter(([name, ceiling]) => {
+  return requiredTimeouts(serverVersion)
+    .filter((name) => {
+      const ceiling = ROLE_TIMEOUT_CEILINGS_MS[name]!;
       const value = settings.get(name);
       const ms = value === undefined ? null : settingMilliseconds(value);
       return ms === null || ms <= 0 || ms > ceiling;
     })
-    .map(([name]) => ({ code: 'role_timeouts' as const, subject: subjectOf(name) }));
+    .map((name) => ({ code: 'role_timeouts' as const, subject: subjectOf(name) }));
 }
 
 /**
- * Runs {@link ROLE_PROBLEMS_SQL}, {@link ROLE_CONFIG_SQL} and {@link SESSION_TIMEOUTS_SQL}
+ * Runs {@link roleProblemsSql}, {@link ROLE_CONFIG_SQL} and {@link SESSION_TIMEOUTS_SQL}
  * through any client, on one of the pool's connections; an error
  * while running them propagates. The `role_timeouts` problems come last.
  */
 export async function findRoleProblems(
+  login: LoginKind,
   query: (sql: string) => Promise<readonly QueryRow[]>,
 ): Promise<RoleProblem[]> {
-  const rows = await query(ROLE_PROBLEMS_SQL);
+  const rows = await query(roleProblemsSql(login));
   const problems = rows.map((row) => ({
     code: row.code as RoleProblemCode,
     subject: (row.subject as string | null) ?? null,
@@ -204,5 +256,9 @@ export async function findRoleProblems(
   const config = await query(ROLE_CONFIG_SQL);
   const rolconfig = (config[0]?.rolconfig as readonly string[] | null | undefined) ?? null;
   const session = await query(SESSION_TIMEOUTS_SQL);
-  return [...problems, ...roleTimeoutProblems(rolconfig), ...sessionTimeoutProblems(session[0])];
+  return [
+    ...problems,
+    ...roleTimeoutProblems(rolconfig, session[0]?.server_version),
+    ...sessionTimeoutProblems(session[0]),
+  ];
 }

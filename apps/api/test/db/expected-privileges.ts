@@ -2,7 +2,8 @@
  * Every privilege a migration grants, checked in (docs/design/data/platform.md 10.2 and 10.5
  * guard 1). `privileges.db-spec.ts` compares the catalogs of the migrated database with this
  * map; a migration that grants, revokes or adds a table changes this file in the same PR.
- * The only grantee is the group role `mondapac_app`; the owner's own privileges are not listed.
+ * The grantees are the group role `mondapac_app` and, for the few extra rights of the worker, its
+ * group `mondapac_worker`; the owner's own privileges are not listed.
  */
 export interface ExpectedPrivileges {
   /** Schema-level privileges of `mondapac_app`, by schema. */
@@ -14,6 +15,11 @@ export interface ExpectedPrivileges {
   readonly tables: Readonly<
     Record<string, { readonly table: readonly string[]; readonly columnUpdate: readonly string[] }>
   >;
+  /**
+   * What `mondapac_worker` holds on top of `mondapac_app`, by table: table-level privileges only.
+   * The worker's group is a member of `mondapac_app`, so a right both have stands above, once.
+   */
+  readonly workerTables: Readonly<Record<string, readonly string[]>>;
   /**
    * Extensions the migrations install, each with its schema. A member function of a mapped
    * extension may be executable by PUBLIC (its owner is a superuser, so the migration role
@@ -64,6 +70,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     search: ['USAGE'],
     security: ['USAGE'],
     system_requests: ['USAGE'],
+  },
+  workerTables: {
+    'platform.audit_log_seal': ['INSERT'],
+    'platform.audit_chain_checkpoint': ['INSERT'],
   },
   tables: {
     // docs/design/data/identity.md section 7: DELETE only for the unverified purge and erasure
@@ -197,10 +207,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'platform.audit_log': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    // docs/design/data/platform.md 11.6 (identity slice 6a): append-only like the audit log;
-    // INSERT moves to a worker-only group before the hardening trigger (11.6, PA 13).
-    'platform.audit_log_seal': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    'platform.audit_chain_checkpoint': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // docs/design/data/platform.md 11.6: only the worker inserts (`workerTables`).
+    'platform.audit_log_seal': { table: ['SELECT'], columnUpdate: [] },
+    'platform.audit_chain_checkpoint': { table: ['SELECT'], columnUpdate: [] },
     // SOC package 1 (docs/design/data/platform.md 13): insert-only events; DELETE
     // for the retention job only, which a trigger refuses for a row younger than its floor.
     'platform.security_events': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
@@ -4069,6 +4078,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'security.alert_deliveries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Written by the backup container as the superuser (ADR-0087); the platform only marks a run as audited.
+    'security.backup_runs': { table: ['SELECT'], columnUpdate: ['audited_in'] },
+    'security.backup_status': { table: ['SELECT'], columnUpdate: [] },
     'security.digest_runs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'security.evaluator_runs': {
       table: ['INSERT', 'SELECT'],

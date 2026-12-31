@@ -592,6 +592,15 @@ export const adminNav: NavConfig = {
       anyOf: ['security.audit-log.view'],
     },
     {
+      // The last of the group: the audit log pages come before it.
+      id: 'backups',
+      icon: 'copy',
+      labelKey: 'nav.backups',
+      href: '/security/backups',
+      group: 'audit-logs',
+      anyOf: ['security.backups.view'],
+    },
+    {
       id: 'settings',
       icon: 'sliders',
       labelKey: 'nav.settings',
