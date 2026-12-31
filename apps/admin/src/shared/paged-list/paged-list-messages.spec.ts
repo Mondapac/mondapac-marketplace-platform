@@ -16,7 +16,13 @@ const root = join(here, '../../../../..');
 const KIT = join(root, 'packages/ui/src/paged-list/paged-super-list.tsx');
 
 /** Words asked only when the list has the matching feature or when a fallback exists. */
-const OPTIONAL = new Set(['intro', 'empty.body', 'search.invalid', 'quick.label']);
+const OPTIONAL = new Set(['intro', 'empty.body', 'search.invalid', 'quick.label', 'narrow-capped']);
+/** Words of a list whose route stops counting (`totalCapped`). */
+const CAPPED_LISTS = ['activity-log.list'];
+const CAPPED = [
+  ...['match-capped', 'range-capped', 'narrow-capped'],
+  ...['selection.all-capped', 'selection.select-all-capped'],
+];
 const EXPORT_WORDS = /^(export\.|bulk\.export$)/;
 
 function sourceFiles(dir: string): string[] {
@@ -94,6 +100,15 @@ function lookup(messages: unknown, path: string): unknown {
       messages,
     );
 }
+
+it.each(CAPPED_LISTS)('namespace %s says "more than" where its route stops counting', (ns) => {
+  const messages: unknown = JSON.parse(
+    readFileSync(join(root, 'apps/admin/messages/en.json'), 'utf8'),
+  );
+  expect(CAPPED.filter((word) => typeof lookup(lookup(messages, ns), word) !== 'string')).toEqual(
+    [],
+  );
+});
 
 describe.each(['admin', 'seller'] as const)('paged super list words, %s panel', (app) => {
   const messages: unknown = JSON.parse(

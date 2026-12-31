@@ -156,4 +156,5 @@ export const shots = [
     await leaveField(page);
   }),
   admin('on-call', '/security/on-call'),
+  admin('activity', '/security/activity'),
 ];

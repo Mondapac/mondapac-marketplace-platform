@@ -64,6 +64,9 @@ export function describeReport(report: VerifyReport): string {
     sealsChecked: report.sealsChecked,
     lateSeals: report.lateSeals,
     complete: report.complete,
+    outsideCopy: report.outsideCopy,
+    anchorsRead: report.anchorsRead,
+    newestAnchor: report.newestAnchor === null ? null : String(report.newestAnchor),
     findingTotals: report.findingTotals,
     totalsAtLeast: report.totalsAtLeast,
     findings: report.findings.map((finding) => ({

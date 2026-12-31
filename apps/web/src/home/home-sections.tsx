@@ -13,6 +13,7 @@ import type {
   ShelfCard,
 } from '../storefront/types.ts';
 import { MyMembership } from '../account/club/my-membership.tsx';
+import { ArrowRow } from '../slider/arrow-row.tsx';
 import { HeroSlider } from '../slider/hero-slider.tsx';
 import { CardsSlider } from '../slider/cards-slider.tsx';
 import { SliderByDevice } from '../slider/slider-by-device.tsx';
@@ -337,7 +338,12 @@ function CategoryStrip({
   if (categories.length === 0) return null;
   return (
     <section aria-label={t('categories')}>
-      <div className={tiles ? 'cats cats-tiles' : 'cats'}>
+      <ArrowRow
+        previous={t('swipe-previous')}
+        next={t('swipe-next')}
+        className={tiles ? 'cats cats-tiles' : 'cats'}
+        list={false}
+      >
         {categories.map((c) => (
           <Link key={c.code} href={`/c/${c.code}`}>
             <span className="c">
@@ -350,7 +356,7 @@ function CategoryStrip({
             {c.shortName}
           </Link>
         ))}
-      </div>
+      </ArrowRow>
     </section>
   );
 }

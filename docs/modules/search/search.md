@@ -623,7 +623,10 @@ live version.
   120 products, `category` and "this page" 240 documents of the subtree, `brand` and `seller` 240
   Offers; the filters (category, brand, seller, price, stock, specials) apply after, so a narrow
   filter over a wide source (for example new arrivals of one small category) may show fewer than the
-  database holds.
+  database holds. The reader of the index refuses a browse over `MAX_BROWSE_LIMIT`, which is made
+  from these windows (until 31 Dec 2026 it refused more than a buyer's page of 49, so `category`,
+  "this page" and `similar` were never shown); a text search stays at one page. The re-check asks
+  catalog and sellers in calls of at most 200 Offers and 100 sellers.
 - **Brand and category showcases:** content `brand` and `category` answer `tiles` (id, slug, name;
   a brand's `logoImageId` and `logoAlt`, the site builds the logo URL; a category's `imageUrl` or null
   for the site's built-in art) and empty `items`, `card: null`, never ranked and never a fallback:
@@ -674,7 +677,9 @@ live version.
   can still show for up to 30 s per API instance; the cart and checkout re-check both, so nothing
   can be bought that should not be. The health rows are at most 15 minutes old.
 - **Logging:** when storefront refuses or fails a showcase read, search logs one data-free warning
-  (`search.showcase-definitions.unavailable` with the read, the code and the correlation id).
+  (`search.showcase-definitions.unavailable` with the read, the code and the correlation id). A read of
+  search's own tables that throws while a showcase is built logs `search.showcase-read.failed` (the
+  error's name, Market, correlation id).
 - **listed_at:** migration `20261222060100_search_offer_listed_at` adds `offer_documents.listed_at`
   (set on insert only, backfilled from `indexed_at`; no UPDATE grant; default the insert time, so an
   old API instance during a rolling deploy still writes) and the index `(market_id, listed_at DESC,
