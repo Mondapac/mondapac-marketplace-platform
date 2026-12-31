@@ -16076,7 +16076,7 @@
           "not-found": "This change can't be found any more. Refresh the page.",
           "not-withdrawn": "The store owner has not taken the report back in the seller panel, so it cannot be settled this way.",
           "settled": "Another admin has settled this already. Refresh the page.",
-          "not-closed": "The payout account is not closed at Stripe. Use Check now, then try again.",
+          "not-closed": "The payout account is not closed at Stripe yet. After you close it, wait a few minutes and refresh the page.",
           "denied": "You don't have permission to do this.",
           "throttled": "Too many tries. Wait a while and try again.",
           "session": "Refresh the page and try again.",
