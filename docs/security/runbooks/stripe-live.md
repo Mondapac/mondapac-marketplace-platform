@@ -48,6 +48,8 @@ Make a restricted key in live mode (`rk_live_`), not a full secret key. What the
 - **A planned stop:** take away only `STRIPE_SECRET_KEY` and `STRIPE_LIVE_PUBLISHABLE_KEY` and restart. Keep `STRIPE_MODE=live`,
   `STRIPE_ACCOUNT_ID` and the webhook secrets: without `STRIPE_MODE` the server is in test mode and refuses the messages about real payments.
 - **A new key:** change it on the API and the worker, restart, and cancel the old one when both run.
+- **Before the Stripe account changes:** settle every order that waits for its payment. A payment that the new account cannot read blocks
+  that buyer's checkout until a person settles the order.
 - **Never set a live server back to `test`:** its orders name real payments, and nothing could be refunded.
 
 ## Real payouts to sellers are closed
