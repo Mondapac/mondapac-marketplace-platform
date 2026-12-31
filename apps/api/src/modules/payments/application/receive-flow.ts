@@ -5,7 +5,7 @@ import type { AccessDenied } from '../../../platform/authz';
 import { StripeWebhookSignatureFailed } from '../../../platform/security-events/security-event-catalogue';
 import { isDisputeEventType } from '../domain/dispute';
 import { isTransferEventType } from '../domain/transfer';
-import { isExternalAccountEvent } from '../domain/payout-change';
+import { ACCOUNT_LEFT_EVENT_TYPE, isExternalAccountEvent } from '../domain/payout-change';
 import type { PaymentsDependencies } from './payments-dependencies';
 import {
   ACCOUNT_EVENT_TYPES,
@@ -210,6 +210,9 @@ export async function receiveStripeEvent(
     } else if (event.type === 'balance_settings.updated') {
       // The account's payout settings; nothing of them is read from the payload.
       if (object.object !== 'balance_settings') return err({ code: 'validation.failed' });
+    } else if (event.type === ACCOUNT_LEFT_EVENT_TYPE) {
+      // The object is our own application, not the account; nothing of it is read.
+      if (object.object !== 'application') return err({ code: 'validation.failed' });
     } else if (object.object !== 'capability' || object.account !== account) {
       return err({ code: 'validation.failed' });
     }

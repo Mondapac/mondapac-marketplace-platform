@@ -503,6 +503,14 @@ export const ADMIN_CANCELS_HELD = 'admin.cancels-held';
 export const CANCELS_HELD_CAUSE_CODES = ['store-hours', 'acceptance-rules'] as const;
 
 /**
+ * "This wasn't me" about a seller's payout account (condition HP-2): somebody may be taking the seller's
+ * money. An admin looks at it on the seller's page under Payout accounts.
+ */
+export const ADMIN_PAYOUT_ACCOUNT_REPORTED = 'admin.payout-account-reported';
+/** `reported` from `payments.payout-account-change-reported.v1`, the others from `...-report-noted.v1`. */
+export const PAYOUT_ACCOUNT_REPORT_NEWS_CODES = ['reported', 'withdrawn', 'pause-ended'] as const;
+
+/**
  * The store credit of an order waits for a person (marketing 3.1b): the credit part of a refund
  * was refused or not answered for long, or a payment with credit could not be finished.
  */
@@ -724,6 +732,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_WALLET_LIMIT_CHANGED
   | typeof ADMIN_EMAIL_CODE_CAP
   | typeof ADMIN_CANCELS_HELD
+  | typeof ADMIN_PAYOUT_ACCOUNT_REPORTED
   | typeof ADMIN_ORDER_CREDIT_STUCK
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
   | typeof ADMIN_PUSH_DELIVERY_FAILING
@@ -757,6 +766,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_WALLET_LIMIT_CHANGED,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
+  ADMIN_PAYOUT_ACCOUNT_REPORTED,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
@@ -983,6 +993,10 @@ const PARAM_SHAPES: Readonly<
   [ADMIN_MAIL_TEXT_CHANGED]: {
     ids: ['textId'],
     enums: { action: MAIL_TEXT_ACTIONS },
+  },
+  [ADMIN_PAYOUT_ACCOUNT_REPORTED]: {
+    ids: ['sellerId'],
+    enums: { news: PAYOUT_ACCOUNT_REPORT_NEWS_CODES },
   },
   [ADMIN_CANCELS_HELD]: { ids: ['sellerId'], enums: { cause: CANCELS_HELD_CAUSE_CODES } },
   [ADMIN_ORDER_CREDIT_STUCK]: { ids: ['orderId'], enums: { step: ORDER_CREDIT_STEP_CODES } },

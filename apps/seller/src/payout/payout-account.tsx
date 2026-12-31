@@ -19,11 +19,13 @@ import { useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { formatInstant, known } from '../catalog/format.ts';
 import { CODE_LENGTH, useStepUpCodeLabels } from '../step-up/step-up.tsx';
+import { ChangeReport } from './change-report.tsx';
 import { payoutProblemOf } from './errors.ts';
 import { payoutLinkTarget } from './stand-in-link.ts';
 import {
   CHANGE_KINDS,
   STATUSES,
+  isHeld,
   type PayoutAccount,
   type PayoutLink,
   type StripeReturn,
@@ -74,8 +76,13 @@ export function PayoutAccountView({
 
   const status = known(account.status, STATUSES);
   const connected = status !== 'not-connected';
+  const held = isHeld(account.changes);
+  // A report holds the money whatever the waiting period says.
   const coolingOff =
-    account.coolingOffUntil !== null && new Date(account.coolingOffUntil).getTime() > Date.now();
+    !held &&
+    account.coolingOffUntil !== null &&
+    new Date(account.coolingOffUntil).getTime() > Date.now();
+  const reportable = account.changes.some((change) => change.report === null);
   const actionKey =
     status === 'not-connected'
       ? 'connect'
@@ -157,8 +164,8 @@ export function PayoutAccountView({
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={TONE[status] ?? 'neutral'}>{t(`status.${status}`)}</Badge>
             {connected && !coolingOff ? (
-              <Badge tone={account.ready ? 'success' : 'neutral'}>
-                {t(account.ready ? 'ready.yes' : 'ready.no')}
+              <Badge tone={account.ready && !held ? 'success' : 'neutral'}>
+                {t(account.ready && !held ? 'ready.yes' : 'ready.no')}
               </Badge>
             ) : null}
           </div>
@@ -182,6 +189,11 @@ export function PayoutAccountView({
         ) : null}
         <div className="flex flex-col gap-3 px-5 py-4 empty:hidden">
           {account.requirementsPastDue ? <Banner tone="critical">{t('past-due')}</Banner> : null}
+          {held ? (
+            <Banner tone="attention" title={t('report.held.title')}>
+              {t('report.held.body')}
+            </Banner>
+          ) : null}
           {coolingOff && account.coolingOffUntil !== null ? (
             <Banner tone="attention" title={t('cooling-off.title')}>
               {t('cooling-off.body', {
@@ -190,7 +202,7 @@ export function PayoutAccountView({
               {account.payoutsPaused ? ` ${t('cooling-off.paused')}` : ''}
             </Banner>
           ) : null}
-          {!coolingOff && account.payoutsPaused ? (
+          {!coolingOff && account.payoutsPaused && !held ? (
             <Banner tone="attention">{t('cooling-off.paused')}</Banner>
           ) : null}
           {canManage ? (
@@ -227,21 +239,32 @@ export function PayoutAccountView({
       </SettingsSection>
       <SettingsSection title={t('changes.title')}>
         <div className="px-5 py-4">
+          {reportable && !account.secondFactorActive ? (
+            <p className="mb-3 text-fg-secondary">{t('report.no-second-factor')}</p>
+          ) : null}
           {account.changes.length === 0 ? (
             <p className="text-fg-muted">{t('changes.empty')}</p>
           ) : (
             <ul className="flex flex-col divide-y divide-line-row">
               {account.changes.map((change) => (
                 <li
-                  key={`${change.detectedAt}-${change.kind}`}
+                  key={change.id}
                   className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0 sm:grid sm:grid-cols-[minmax(0,var(--mp-size-data-label))_minmax(0,1fr)] sm:gap-x-6"
                 >
                   <span className="text-fg-muted">
                     {formatInstant(change.detectedAt, locale, zone)}
                   </span>
-                  <span className="font-medium">
-                    {t(`changes.kind.${known(change.kind, CHANGE_KINDS)}`)}
-                  </span>
+                  <div className="flex flex-col gap-2">
+                    <span className="font-medium">
+                      {t(`changes.kind.${known(change.kind, CHANGE_KINDS)}`)}
+                    </span>
+                    <ChangeReport
+                      change={change}
+                      csrfToken={csrfToken}
+                      canReport={account.secondFactorActive}
+                      onAccount={setAccount}
+                    />
+                  </div>
                 </li>
               ))}
             </ul>

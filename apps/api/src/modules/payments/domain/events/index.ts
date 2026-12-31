@@ -1,6 +1,7 @@
 import { defineEvent, eventField } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
 import { FEE_KINDS } from '../fee-charge';
+import { REPORT_NEWS } from '../payout-account-report';
 import { TRANSFER_STATES } from '../transfer';
 
 /**
@@ -67,10 +68,55 @@ export const PayoutAccountReminderRequestedEvent = defineEvent({
   },
 });
 
+/**
+ * A seller's payout account changed or was closed (condition HP-2): once per stored change, in the unit
+ * that stores it, so always version 1; never for the first bank account. Ids only, never what changed.
+ * `notifications` tells the Owner by mail.
+ */
+export const PayoutAccountChangedEvent = defineEvent({
+  type: 'payments.payout-account-changed.v1',
+  aggregateType: 'payout-account-change',
+  payload: {
+    changeId: eventField.id(),
+    sellerId: eventField.id(),
+  },
+});
+
+/**
+ * "This wasn't me": the Owner, or support for the Owner, says a change was not theirs. Once per change,
+ * version 1 of the report. `commission-payouts` holds the seller's payouts, `notifications` tells the
+ * admins.
+ */
+export const PayoutAccountChangeReportedEvent = defineEvent({
+  type: 'payments.payout-account-change-reported.v1',
+  aggregateType: 'payout-account-change-report',
+  payload: {
+    reportId: eventField.id(),
+    sellerId: eventField.id(),
+  },
+});
+
+/**
+ * What an admin has to know of an open report: the Owner withdrew it (version 2), or Stripe's payouts go
+ * on again because 14 days are over (version 3). Each at most once per report.
+ */
+export const PayoutAccountReportNotedEvent = defineEvent({
+  type: 'payments.payout-account-report-noted.v1',
+  aggregateType: 'payout-account-change-report',
+  payload: {
+    reportId: eventField.id(),
+    sellerId: eventField.id(),
+    news: eventField.enumOf(REPORT_NEWS),
+  },
+});
+
 /** Every event type payments publishes, registered with the event catalogue at boot. */
 export const PAYMENTS_EVENTS: readonly EventDefinition[] = [
   DisputeChanged,
   TransferChanged,
   FeeCharged,
   PayoutAccountReminderRequestedEvent,
+  PayoutAccountChangedEvent,
+  PayoutAccountChangeReportedEvent,
+  PayoutAccountReportNotedEvent,
 ];

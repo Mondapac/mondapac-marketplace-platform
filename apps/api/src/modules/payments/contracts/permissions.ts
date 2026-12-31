@@ -18,6 +18,17 @@ export const PAYMENTS_PAYOUT_ACCOUNT_VIEW = definePermission('payments', {
   protected: true,
 });
 
+/**
+ * Report a changed payout account for a seller whose owner cannot do it in the panel, and settle such a
+ * report. Settling lets Stripe's payouts go on, so it is protected; also needs
+ * `payments.connected-account.view`.
+ */
+export const PAYMENTS_PAYOUT_ACCOUNT_REPORT_MANAGE = definePermission('payments', {
+  key: 'payments.payout-account-report.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 /** See the connected accounts of the Market's sellers (state only, never a bank detail). */
 export const PAYMENTS_CONNECTED_ACCOUNT_VIEW = definePermission('payments', {
   key: 'payments.connected-account.view',
@@ -90,6 +101,7 @@ export const PAYMENTS_PERMISSIONS = declarePermissions('payments', [
   PAYMENTS_CONNECTED_ACCOUNT_VIEW,
   PAYMENTS_CUSTOMER_PAYMENT_VIEW,
   PAYMENTS_PAYOUT_ACCOUNT_MANAGE,
+  PAYMENTS_PAYOUT_ACCOUNT_REPORT_MANAGE,
   PAYMENTS_PAYOUT_ACCOUNT_VIEW,
   PAYMENTS_SAVED_FILTER_SHARE,
   PAYMENTS_STRIPE_EVENT_RERUN,

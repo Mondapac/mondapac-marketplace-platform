@@ -98,8 +98,8 @@ export interface ConnectedAccountStore {
   ): Promise<ReadonlyMap<string, ConnectedAccountRecord>>;
 
   /**
-   * Stores a change and moves the waiting period and the pause to `until` (both), only while the
-   * account's latest change is still `expectedLastChangeId`. `duplicate` when the source event
+   * Stores a change and moves the waiting period to `until`, and the pause too unless it already ends
+   * later (a reported change), only while the account's latest change is still `expectedLastChangeId`. `duplicate` when the source event
    * is stored already; `conflict` when another change got there first (nothing is written).
    */
   recordChange(
@@ -110,6 +110,24 @@ export interface ConnectedAccountStore {
     until: Temporal.Instant | null,
     at: Temporal.Instant,
   ): Promise<'recorded' | 'duplicate' | 'conflict'>;
+
+  /**
+   * Stripe closed the account and shows it no more: `rejected` (final), nothing active. False when it
+   * was so already.
+   */
+  markClosed(market: MarketContext, sellerId: string, at: Temporal.Instant): Promise<boolean>;
+
+  /**
+   * Moves the end of the pause from `from` to `until`; false when it is not `from` any more. The
+   * database refuses an earlier end, but for a report that the owner withdrew and an admin settled.
+   */
+  movePause(
+    market: MarketContext,
+    sellerId: string,
+    from: Temporal.Instant | null,
+    until: Temporal.Instant,
+    at: Temporal.Instant,
+  ): Promise<boolean>;
 
   /**
    * Takes the account row's lock for the rest of the unit (a concurrent webhook unit waits) and
@@ -143,12 +161,13 @@ export interface ConnectedAccountStore {
   ): Promise<readonly PayoutChangeRecord[]>;
 
   /**
-   * A read showed the schedule is not manual while payouts should be paused: the pause is to be
+   * A read showed the schedule is not manual while payouts should be paused, or a report asks for a
+   * pause whatever a write in flight says: the pause is to be
    * written again (applied state back to `normal`, revision up), whatever the applied state was.
    */
   markRepause(market: MarketContext, sellerId: string, at: Temporal.Instant): Promise<boolean>;
 
-  /** Accounts with a Stripe id whose applied schedule differs from the wanted one at `now`. */
+  /** Accounts with a Stripe id, not closed by Stripe, whose applied schedule differs from the wanted one at `now`. */
   dueForScheduleSync(
     market: MarketContext,
     now: Temporal.Instant,

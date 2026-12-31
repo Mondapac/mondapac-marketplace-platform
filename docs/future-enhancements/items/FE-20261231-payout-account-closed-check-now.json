@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-payout-account-closed-check-now",
+  "area": "seller",
+  "title": "Check now should notice an account that Stripe no longer shows",
+  "desc": "Only the event account.application.deauthorized marks an account closed. When it is missed, Check now answers \"Stripe could not be reached\" and a report cannot be settled as closed (account-follow-up-flow.ts).",
+  "src": "docs/design/domain/payments.md 4.16; reviews of 31 December 2026",
+  "date": "2026-12-31",
+  "trig": "Before live payouts open",
+  "prio": "بالا",
+  "status": "موکول"
+}

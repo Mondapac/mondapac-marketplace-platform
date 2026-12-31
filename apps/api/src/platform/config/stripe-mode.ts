@@ -6,9 +6,9 @@ export const isLiveStripeKey = (key: string | null): boolean =>
 export const isStripeApiKey = (key: string): boolean => /^(sk|rk)_(test|live)_/.test(key);
 
 /**
- * Real payouts to sellers stay closed in live mode (ADR-0086 decision 4): the mail that tells an owner
- * that the payout account changed (security condition HP-2 of docs/design/domain/payments.md 4.6) is
- * not built. Opening them is a change of its own, with the security review.
+ * Real payouts to sellers stay closed in live mode (ADR-0086 decision 4). The mail about a changed
+ * payout account and "this wasn't me" (HP-2, docs/design/domain/payments.md 4.16) are built; opening
+ * payouts is still a change of its own, with the security review and the conditions of the runbook.
  */
 export const LIVE_SELLER_PAYOUTS_OPEN: boolean = false;
 

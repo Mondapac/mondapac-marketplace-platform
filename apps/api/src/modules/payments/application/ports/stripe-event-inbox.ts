@@ -1,6 +1,6 @@
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 import { DISPUTE_EVENT_TYPES } from '../../domain/dispute';
-import { EXTERNAL_ACCOUNT_EVENT_TYPES } from '../../domain/payout-change';
+import { ACCOUNT_LEFT_EVENT_TYPE, EXTERNAL_ACCOUNT_EVENT_TYPES } from '../../domain/payout-change';
 import { TRANSFER_EVENT_TYPES } from '../../domain/transfer';
 
 /**
@@ -32,11 +32,13 @@ export const PLATFORM_EVENT_TYPES = [
  * is the one Stripe sends when an account's payout schedule changes (F-3 record (b), Hassan's
  * HP-1 re-check): the account is read again, so a schedule changed outside payments while a pause
  * holds is paused again at once, not only at the daily reconciliation.
+ * `account.application.deauthorized` says that the account left the platform or was closed.
  */
 export const ACCOUNT_EVENT_TYPES = [
   'account.updated',
   'capability.updated',
   'balance_settings.updated',
+  ACCOUNT_LEFT_EVENT_TYPE,
   ...EXTERNAL_ACCOUNT_EVENT_TYPES,
 ] as const;
 export const KEPT_EVENT_TYPES = [...PLATFORM_EVENT_TYPES, ...ACCOUNT_EVENT_TYPES] as const;

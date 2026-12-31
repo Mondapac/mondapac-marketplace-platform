@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-payout-report-edge-answers",
+  "area": "seller",
+  "title": "Clearer answers around a payout account report",
+  "desc": "(1) A repeated report after a withdrawal or settling answers success though nothing new is stored: answer 409. (2) A report more than 14 days after the change does not pause Stripe and the admins are not told. (3) A transfer refused because of an open report reads as \"payouts paused\" once the hold was released: name the report.",
+  "src": "docs/design/domain/payments.md 4.16; reviews of 31 December 2026",
+  "date": "2026-12-31",
+  "trig": "Before live payouts open",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -10,7 +10,7 @@ import type {
 } from '../application/ports/connected-account-store';
 import type { AccountSnapshot, AccountStatus } from '../domain/connected-account';
 import { hmacPrefix } from '../domain/external-account';
-import type { ChangeKind } from '../domain/payout-change';
+import { laterOf, type ChangeKind } from '../domain/payout-change';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -168,13 +168,25 @@ export class PrismaConnectedAccountStore implements ConnectedAccountStore {
       });
       if (seen !== null) return 'duplicate';
     }
+    const current = await tx.paymentsConnectedAccount.findFirst({
+      where: { marketId: market.marketId, sellerId },
+      select: { payoutsPausedUntil: true },
+    });
+    if (current === null) return 'conflict';
+    // A report of an earlier change may keep the pause for longer than this change's waiting period.
+    const paused = laterOf(until, optionalInstant(current.payoutsPausedUntil));
     // The account row first, and only while its latest change is the one this was computed from.
     const moved = await tx.paymentsConnectedAccount.updateMany({
-      where: { marketId: market.marketId, sellerId, lastChangeId: expectedLastChangeId },
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        lastChangeId: expectedLastChangeId,
+        payoutsPausedUntil: current.payoutsPausedUntil,
+      },
       data: {
         lastChangeId: change.id,
         coolingOffUntil: until === null ? null : toDate(until),
-        payoutsPausedUntil: until === null ? null : toDate(until),
+        payoutsPausedUntil: paused === null ? null : toDate(paused),
         // The new hash goes in with the change row, in this unit: nothing else may replace a
         // value with a different one under the same key version (design 4.6 condition 2 (v)).
         ...(change.externalAccountHmac === undefined
@@ -198,6 +210,42 @@ export class PrismaConnectedAccountStore implements ConnectedAccountStore {
       },
     });
     return 'recorded';
+  }
+
+  async markClosed(
+    market: MarketContext,
+    sellerId: string,
+    at: Temporal.Instant,
+  ): Promise<boolean> {
+    const updated = await this.prisma.tx(market).paymentsConnectedAccount.updateMany({
+      where: { marketId: market.marketId, sellerId, status: { not: 'rejected' } },
+      data: {
+        status: 'rejected',
+        transfersActive: false,
+        payoutsEnabled: false,
+        lastReadAt: toDate(at),
+        updatedAt: toDate(at),
+      },
+    });
+    return updated.count === 1;
+  }
+
+  async movePause(
+    market: MarketContext,
+    sellerId: string,
+    from: Temporal.Instant | null,
+    until: Temporal.Instant,
+    at: Temporal.Instant,
+  ): Promise<boolean> {
+    const updated = await this.prisma.tx(market).paymentsConnectedAccount.updateMany({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        payoutsPausedUntil: from === null ? null : toDate(from),
+      },
+      data: { payoutsPausedUntil: toDate(until), updatedAt: toDate(at) },
+    });
+    return updated.count === 1;
   }
 
   async lockForTransfer(
@@ -281,6 +329,8 @@ export class PrismaConnectedAccountStore implements ConnectedAccountStore {
       where: {
         marketId: market.marketId,
         accountRef: { not: null },
+        // Stripe pays nothing out of a closed account and takes no schedule for it.
+        status: { not: 'rejected' },
         OR: [
           // Paused now, not yet manual at Stripe.
           {

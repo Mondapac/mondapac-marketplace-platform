@@ -5,11 +5,13 @@ import type { AccessDenied } from '../../../platform/authz';
 import { StripeEventNotApplied } from '../../../platform/security-events/security-event-catalogue';
 import type { PaymentFailure } from '../../ordering';
 import { isDisputeEventType } from '../domain/dispute';
+import { statusOf } from '../domain/connected-account';
+import { ACCOUNT_LEFT_EVENT_TYPE } from '../domain/payout-change';
 import { kindOfEvent } from '../domain/stripe-event-list';
 import { isTransferEventType } from '../domain/transfer';
 import { ownCardPaymentOrder } from './card-intent';
 import { applyDisputeEvent } from './dispute-flow';
-import { storeAccountRead } from './store-account-read';
+import { storeAccountLeft, storeAccountRead } from './store-account-read';
 import { applyTransferEvent } from './transfer-events';
 import type { PaymentsDependencies } from './payments-dependencies';
 import type { PaymentIntentSnapshot } from './ports/stripe-intent-reader';
@@ -68,6 +70,34 @@ function outcomeOf<T extends EventOutcome>(result: Result<T, PaymentFailure>): A
 }
 
 /**
+ * The account left the platform or was closed. Stripe is asked as well: it refuses to show an account
+ * that is gone, and one it still shows must at least not be able to take payouts. An account it shows
+ * as fit contradicts the event: tried again, and in the end left to an admin.
+ */
+async function applyAccountLeft(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  event: PendingEvent,
+): Promise<Applied> {
+  const { market } = context;
+  const at = deps.clock.now();
+  const read = await deps.connect.readAccount(event.objectId);
+  if (!read.ok && read.error.code === 'payment.provider-unavailable') return 'retry';
+  if (read.ok && statusOf(read.value, 'pending') === 'enabled') return 'retry';
+  const stored = await deps.unitOfWork.run<EventOutcome, { readonly code: 'conflict' }>(
+    market,
+    async () => {
+      // By the account's id only. Every Market's endpoint gets the event of every account.
+      const row = await deps.accounts.findByRef(market, event.objectId);
+      if (row === null) return ok('other-market');
+      const left = await storeAccountLeft(deps, context, row, at, event.eventId);
+      return left.ok ? ok('account-updated') : left;
+    },
+  );
+  return stored.ok ? stored.value : 'retry';
+}
+
+/**
  * A connected-account event: the account is read again from Stripe and must carry this Market and
  * a seller that has this account stored (or, when the create call's answer was lost, a seller whose
  * row has no Stripe id yet, which then gets this one). Only what Stripe returns now is stored.
@@ -78,6 +108,7 @@ async function applyAccountEvent(
   event: PendingEvent,
 ): Promise<Applied> {
   const market = context.market;
+  if (event.type === ACCOUNT_LEFT_EVENT_TYPE) return applyAccountLeft(deps, context, event);
   const readAt = deps.clock.now();
   const read = await deps.connect.readAccount(event.objectId);
   if (!read.ok) return read.error.code === 'payment.provider-unavailable' ? 'retry' : 'rejected';

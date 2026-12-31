@@ -3270,6 +3270,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['attempts', 'next_attempt_at', 'read_at', 'state'],
     },
     'payments.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
+    // "This wasn't me": a report is inserted once; only its later steps are written (trigger: once each).
+    'payments.payout_account_change_reports': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'owner_withdrawn_at',
+        'owner_withdrawn_by_account_id',
+        'pause_ended_at',
+        'resolution_code',
+        'resolved_at',
+        'resolved_by_account_id',
+      ],
+    },
     'payments.payout_account_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'payments.payout_account_reminders': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Package 6c: a transfer is inserted once; only its state, Stripe id, reversed amount, send
@@ -4082,6 +4094,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'security.alert_deliveries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Written by the backup container as the superuser (ADR-0087); the platform only marks a run as audited.
+    'security.backup_runs': { table: ['SELECT'], columnUpdate: ['audited_in'] },
+    'security.backup_status': { table: ['SELECT'], columnUpdate: [] },
     'security.digest_runs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'security.evaluator_runs': {
       table: ['INSERT', 'SELECT'],

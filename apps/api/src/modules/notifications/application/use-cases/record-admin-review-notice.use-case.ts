@@ -43,6 +43,8 @@ import {
   type WALLET_LIMIT_SETTING_CODES,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
+  ADMIN_PAYOUT_ACCOUNT_REPORTED,
+  type PAYOUT_ACCOUNT_REPORT_NEWS_CODES,
   type CANCELS_HELD_CAUSE_CODES,
   type CAMPAIGN_BUDGET_ALERT_CODES,
   type EMAIL_CODE_CAP_LEVEL_CODES,
@@ -184,6 +186,11 @@ export type AdminReviewItem =
       readonly level: (typeof EMAIL_CODE_CAP_LEVEL_CODES)[number];
     }
   | {
+      readonly kind: typeof ADMIN_PAYOUT_ACCOUNT_REPORTED;
+      readonly sellerId: string;
+      readonly news: (typeof PAYOUT_ACCOUNT_REPORT_NEWS_CODES)[number];
+    }
+  | {
       readonly kind: typeof ADMIN_CANCELS_HELD;
       readonly sellerId: string;
       readonly cause: (typeof CANCELS_HELD_CAUSE_CODES)[number];
@@ -274,6 +281,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
       return { setting: item.setting, news: item.news };
     case ADMIN_EMAIL_CODE_CAP:
       return { share: item.share, level: item.level };
+    case ADMIN_PAYOUT_ACCOUNT_REPORTED:
+      return { sellerId: item.sellerId, news: item.news };
     case ADMIN_CANCELS_HELD:
       return { sellerId: item.sellerId, cause: item.cause };
     case ADMIN_ORDER_CREDIT_STUCK:
@@ -303,6 +312,7 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
  * `marketing.campaign-budget-alert.v1`, `wallet.books-mismatched.v1`,
  * `wallet.limit-changed.v1`,
  * `identity.email-code-cap-alerted.v1` and
+ * `payments.payout-account-change-reported.v1`, `payments.payout-account-report-noted.v1`,
  * `ordering.automatic-cancels-held.v1`, `ordering.order-credit-stuck.v1`,
  * `commission-payouts.market-commission-decided.v1`, `commission-payouts.seller-setting-decided.v1`. A product revision makes a notice only while it is still
  * pending (a seller revision may publish at once, and a platform one is the admins' own); this is

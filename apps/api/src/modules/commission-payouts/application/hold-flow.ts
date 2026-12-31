@@ -275,6 +275,30 @@ export async function placePayoutReviewHold(
   });
 }
 
+/**
+ * `payments.payout-account-change-reported.v1` ("this wasn't me", condition HP-2): places a system
+ * `admin-review` hold on the whole seller, once per report. Only an admin releases it, also after the
+ * report was settled in payments: letting money go again is a decision of its own.
+ */
+export async function placePayoutReportHold(
+  deps: CommissionPayoutsDependencies,
+  context: CallContext,
+  input: {
+    readonly delivery: EventDelivery;
+    readonly sellerId: unknown;
+    readonly reportId: unknown;
+  },
+): Promise<Result<'placed' | 'already-placed', HoldEventFailure>> {
+  const sellerId = idOf<'Seller'>(input?.sellerId);
+  const reportId = idOf<'PayoutAccountReport'>(input?.reportId);
+  if (sellerId === null || reportId === null) return err({ code: 'validation.failed' });
+  return placeSystemHold(deps, context, input.delivery, {
+    sellerId,
+    reason: 'admin-review',
+    sourceRef: reportId,
+  });
+}
+
 /** One hold on the whole seller, placed by the system once per (reason, source). */
 async function placeSystemHold(
   deps: CommissionPayoutsDependencies,

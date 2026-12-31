@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpException,
   Logger,
+  Param,
   Post,
   Req,
   Res,
@@ -12,11 +13,13 @@ import {
 import {
   ApiBadRequestResponse,
   ApiBody,
+  ApiConflictResponse,
   ApiForbiddenResponse,
   ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
@@ -33,6 +36,8 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { ConnectPayoutAccount } from '../application/use-cases/connect-payout-account.use-case';
 import { OpenPayoutAccountLink } from '../application/use-cases/open-payout-account-link.use-case';
+import { ReportPayoutAccountChange } from '../application/use-cases/report-payout-account-change.use-case';
+import { WithdrawPayoutAccountReport } from '../application/use-cases/withdraw-payout-account-change-report.use-case';
 import { ViewPayoutAccount } from '../application/use-cases/view-payout-account.use-case';
 import {
   PayoutAccountBody,
@@ -45,6 +50,8 @@ import {
 /** The HTTP status of each refusal of the payout-account routes. */
 export const PAYOUT_ACCOUNT_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'payments.payout-account.not-found': 404,
+  'payments.payout-account.change-not-found': 404,
+  'payments.payout-account.report-not-withdrawable': 409,
   'payments.payout-account.rejected': 409,
   'payments.payout-account.second-factor-required': 403,
   'payments.unavailable': 503,
@@ -77,7 +84,8 @@ function codeOf(request: Request, body: unknown): { code?: unknown } | HttpExcep
 
 /**
  * The seller's payout account (Stripe Connect Express, test mode): `GET` its state, `POST` to
- * create it and get the hosted onboarding page, `POST .../link` for a fresh page. Thin adapters:
+ * create it and get the hosted onboarding page, `POST .../link` for a fresh page, and "this wasn't me"
+ * for one change (`.../changes/{changeId}/report`, `.../withdraw`). Thin adapters:
  * the seller comes from the session, never from the request, and each use case does its work
  * through its gate. The return pages Stripe sends the seller back to come from Market config.
  * Every answer is `Cache-Control: no-store`.
@@ -92,6 +100,8 @@ export class SellerPayoutAccountController {
     private readonly view: ViewPayoutAccount,
     private readonly connect: ConnectPayoutAccount,
     private readonly open: OpenPayoutAccountLink,
+    private readonly reporter: ReportPayoutAccountChange,
+    private readonly withdrawer: WithdrawPayoutAccountReport,
   ) {}
 
   @Get()
@@ -187,6 +197,92 @@ export class SellerPayoutAccountController {
     const result = await this.open.execute(context, input);
     return payoutAccountLinkBody(
       this.answer('payments.open-payout-account-link-route', context, response, result),
+    );
+  }
+
+  @Post('changes/:changeId/report')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: '"This wasn\'t me" for one change of the payout account',
+    description:
+      'Needs payments.payout-account.view (the Seller Owner). It stops the transfers to the account and ' +
+      'keeps payouts paused until an admin has settled it. Repeating it changes nothing.',
+  })
+  @ApiParam({ name: 'changeId', format: 'uuid' })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: PayoutAccountCodeRequest })
+  @ApiOkResponse({ type: PayoutAccountBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed or second-factor.invalid' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description: 'access.denied, request.csrf or payments.payout-account.second-factor-required',
+  })
+  @ApiNotFoundResponse({ ...ERROR, description: 'payments.payout-account.change-not-found' })
+  @ApiTooManyRequestsResponse({ ...ERROR, description: 'second-factor.locked (retryAfterSeconds)' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'payments.unavailable' })
+  async report(
+    @Call() context: CallContext,
+    @Param('changeId') changeId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<PayoutAccountBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const input = codeOf(request, body);
+    if (input instanceof HttpException) throw input;
+    const result = await this.reporter.execute(context, { ...input, changeId });
+    return payoutAccountBody(
+      this.answer('payments.report-payout-account-change-route', context, response, result),
+    );
+  }
+
+  @Post('changes/:changeId/withdraw')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Take the own "this wasn\'t me" back',
+    description:
+      'Needs payments.payout-account.view (the Seller Owner). Payouts still wait until an admin has ' +
+      'settled the report.',
+  })
+  @ApiParam({ name: 'changeId', format: 'uuid' })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: PayoutAccountCodeRequest })
+  @ApiOkResponse({ type: PayoutAccountBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed or second-factor.invalid' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description: 'access.denied, request.csrf or payments.payout-account.second-factor-required',
+  })
+  @ApiNotFoundResponse({ ...ERROR, description: 'payments.payout-account.change-not-found' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'payments.payout-account.report-not-withdrawable: support made it, or it is settled',
+  })
+  @ApiTooManyRequestsResponse({ ...ERROR, description: 'second-factor.locked (retryAfterSeconds)' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'payments.unavailable' })
+  async withdraw(
+    @Call() context: CallContext,
+    @Param('changeId') changeId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<PayoutAccountBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const input = codeOf(request, body);
+    if (input instanceof HttpException) throw input;
+    const result = await this.withdrawer.execute(context, { ...input, changeId });
+    return payoutAccountBody(
+      this.answer(
+        'payments.withdraw-payout-account-change-report-route',
+        context,
+        response,
+        result,
+      ),
     );
   }
 

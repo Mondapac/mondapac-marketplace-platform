@@ -504,6 +504,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'ordering.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON ordering.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   // The dashboard's count of failed webhooks (dashboards upgrade, phase 1): the events given up.
+  // "This wasn't me" (HP-2): a transfer asks whether the seller has an open report.
+  'payments.payout_account_change_reports_market_id_seller_id_open_idx':
+    'CREATE INDEX payout_account_change_reports_market_id_seller_id_open_idx ON payments.payout_account_change_reports USING btree (market_id, seller_id) WHERE (resolved_at IS NULL)',
   'payments.stripe_events_market_id_received_at_failed_idx':
     "CREATE INDEX stripe_events_market_id_received_at_failed_idx ON payments.stripe_events USING btree (market_id, received_at) WHERE (outcome = 'failed'::text)",
   // Accounting 1.5: the views Refused and Run again of the page Stripe events.
