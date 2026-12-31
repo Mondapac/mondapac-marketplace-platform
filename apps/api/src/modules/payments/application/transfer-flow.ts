@@ -267,7 +267,7 @@ export async function instructTransfer(
       await raiseTransferAlert(deps, context, 'hmac-key-missing', sellerId);
       return unavailable();
     case 'changed':
-      return recordLiveChange(deps, context, sellerId, decision.next);
+      return recordLiveChange(deps, context, sellerId, snapshot.id, decision.next);
     case 'restamp':
       // Rule (iii): the same account under an older key is re-stamped, not a change.
       await deps.unitOfWork.run<true, never>(market, async () => {
@@ -392,13 +392,15 @@ async function recordLiveChange(
   deps: PaymentsDependencies,
   context: CallContext,
   sellerId: string,
+  accountRef: string,
   next: string,
 ): Promise<Result<TransferAnswer, TransferUnavailable>> {
   const market = context.market;
   const recorded = await deps.unitOfWork.run<boolean, never>(market, async () => {
     const at = deps.clock.now();
     const locked = await deps.accounts.lockForTransfer(market, sellerId, at);
-    if (locked === null) return ok(false);
+    // Replaced since the account was read: its bank account says nothing about the new one.
+    if (locked === null || locked.accountRef !== accountRef) return ok(false);
     const until = coolingOffAfter(
       'updated',
       at,

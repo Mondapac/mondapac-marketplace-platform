@@ -326,6 +326,7 @@ describe.each(['AU', 'ZZ'] as const)('payout account in market %s', (code) => {
           secondFactorActive: true,
           coolingOffUntil: null,
           payoutsPaused: false,
+          replacement: null,
           changes: [],
         }),
       );
@@ -338,6 +339,7 @@ describe.each(['AU', 'ZZ'] as const)('payout account in market %s', (code) => {
           secondFactorActive: true,
           coolingOffUntil: null,
           payoutsPaused: false,
+          replacement: null,
           changes: [],
         }),
       );

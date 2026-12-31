@@ -86,6 +86,8 @@ Stripe closes only an empty account. If there is money in it, or a payment is on
 
 **The new account.** If a "This wasn't me" is open, settle it with **Settle: the account is closed**. After that, the owner can connect a new payout account in the seller panel. Its first bank account starts a waiting time again, and the owner gets an email about it. The hold on the payouts stays until you release it.
 
+**A report about an earlier account.** A change of a closed account can still be reported after a new account was connected. You can settle that report, because the old account is closed. First ask the store owner by phone if they connected the new account themselves. If not, use **Report for the seller** on **New payout account connected**, too: somebody else may control the seller panel.
+
 ## Go to the seller's other pages
 
 The **Actions** menu, and the links on the page of an account, open the seller, the payouts of this seller and the [held money](/admin/accounting/held-money/) of this seller. You see a link only when your role may open that page.
