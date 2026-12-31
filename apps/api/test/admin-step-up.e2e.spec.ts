@@ -2,6 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
+  testActingAsActor,
   FixedClock,
   testAuthenticatedActor,
   testCallContext,
@@ -334,9 +335,7 @@ describe.each(TEST_MARKETS)('the admin step-up over HTTP in market %s', (code) =
     const real = authenticator.authenticate.bind(authenticator);
     const spy = jest.spyOn(authenticator, 'authenticate').mockImplementation(async (m, c) => {
       const result = await real(m, c);
-      return result.ok
-        ? ok({ ...result.value, actingAs: { sellerId: '01990000-0000-7000-8000-0000000000aa' } })
-        : result;
+      return result.ok ? ok(testActingAsActor(m, result.value)) : result;
     });
     try {
       clock.advance(STEP);

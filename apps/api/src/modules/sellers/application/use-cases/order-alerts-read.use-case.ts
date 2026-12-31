@@ -26,6 +26,7 @@ export class OrderAlertsRead extends UseCase<
     name: 'sellers.order-alerts-read',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

@@ -257,6 +257,7 @@ describe.each(['AU', 'ZZ'] as const)('seller products list in market %s', (code)
       name: 'catalog.own-products-list',
       rule: { kind: 'permissions', allOf: ['catalog.own-product.view'] },
       whenSellerNotApproved: 'allow',
+      whenActingAs: 'allow',
     });
   });
 

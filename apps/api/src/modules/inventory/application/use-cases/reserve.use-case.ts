@@ -78,9 +78,7 @@ interface CheckedLine {
  * whole checkout, all lines or none (INV-07).
  *
  * Rule `own-resources`, customer population only: the holder is the actor's account, never an
- * input. The acting-as refusal (Hassan finding 8) cannot be written until SEL-08 gives the actor
- * an acting-as marker; `reserve.acting-as.spec.ts` is the tripwire that fails the build when it
- * does.
+ * input. A "Login as Seller" session is refused by the gate (Hassan finding 8; SEL-08, ADR-0088).
  *
  * Before the work, the client origin's budget (30 per 15 minutes per Market) and then the holder's
  * (6 calls per 15 minutes, 30 per 24 hours; design 5.4, M2) are spent, each in a unit of its own,

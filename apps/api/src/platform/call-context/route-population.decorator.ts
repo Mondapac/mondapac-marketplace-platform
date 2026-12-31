@@ -35,6 +35,23 @@ export function routePopulationOf(controller: object): Population | undefined {
   return Reflect.getOwnMetadata(ROUTE_POPULATION, controller) as Population | undefined;
 }
 
+/** The metadata key of {@link OpenToActingAs}. */
+export const OPEN_TO_ACTING_AS = 'mondapac:open-to-acting-as';
+
+/**
+ * The only routes with an unsafe method that an admin inside a seller's panel may call ("Login as
+ * Seller", SEL-08, ADR-0088), as `METHOD path`: they may look at everything else, never change it.
+ * The start-up check refuses the decorator anywhere else.
+ */
+export const OPEN_TO_ACTING_AS_ROUTES: ReadonlySet<string> = new Set([
+  'POST identity/seller/sign-out',
+]);
+
+/** Lets an acting admin call this one unsafe route: closing the panel. */
+export function OpenToActingAs(): MethodDecorator {
+  return SetMetadata(OPEN_TO_ACTING_AS, true);
+}
+
 /** The metadata key of {@link AcceptsStorefrontOrigin}. */
 export const STOREFRONT_ORIGIN = 'mondapac:storefront-origin';
 

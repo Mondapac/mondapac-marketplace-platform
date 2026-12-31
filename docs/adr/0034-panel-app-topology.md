@@ -101,6 +101,7 @@ this ADR for separate hosts per panel and for the tier that sends `x-market-id`.
 11. **Local run.** `pnpm dev` stays the API. `pnpm dev:seller` and `pnpm dev:admin` run each
     panel against it; the mail catcher shows the verification mail (Compose).
 12. **Out of scope.** Deployment details (Kazem) and Login-as-Seller (SEL-08), which needs its own host decision.
+    _(Decided by ADR-0088, 2026-12-31: the seller panel's own host, a view-only visit.)_
 
 ## Consequences
 - The API stays free of host or CORS logic, as ADR-0020 intends.

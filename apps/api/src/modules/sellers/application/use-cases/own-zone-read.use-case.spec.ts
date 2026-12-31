@@ -4,6 +4,7 @@ import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
+  testActingAsContext,
   testAuthenticatedActor,
   testCallContext,
   testMarketContext,
@@ -43,7 +44,16 @@ function setUp(zones: ReadonlyMap<Id<'Seller'>, string>, fail = false) {
   } as unknown as BusinessFileRevisionRepository;
   const authorisation: AuthorisationCheck = { check: () => Promise.resolve({ allowed: true }) };
   const unitOfWork: UnitOfWork = { run: (_m, work) => work(), runOnce: noRunOnce };
-  return new OwnZoneRead(createUseCaseGate(markets, authorisation), { unitOfWork, revisions });
+  return new OwnZoneRead(createUseCaseGate(markets, authorisation), {
+    unitOfWork,
+    revisions,
+    adminStoreNames: {
+      storeNames: (_m, sellerIds) =>
+        Promise.resolve(
+          new Map(sellerIds.map((id) => [id, { approved: 'Cedar Lane', file: 'Draft' }])),
+        ),
+    },
+  });
 }
 
 const contextOf = (sellerId: Id<'Seller'>): CallContext =>
@@ -78,6 +88,16 @@ describe('sellers own-zone-read', () => {
     expect(await read.execute(contextOf(mine), {})).toEqual({
       ok: true,
       value: { zone: 'Australia/Perth' },
+    });
+  });
+
+  it("adds the store's name for an admin inside the panel only (SEL-08)", async () => {
+    const mine = ids.next<'Seller'>();
+    const read = setUp(new Map([[mine, 'Australia/Perth']]));
+
+    expect(await read.execute(testActingAsContext(contextOf(mine)), {})).toEqual({
+      ok: true,
+      value: { zone: 'Australia/Perth', storeName: 'Cedar Lane' },
     });
   });
 

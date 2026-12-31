@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { err, ok, parseId } from '@mondapac/shared-kernel';
+import { err, isActingAsSeller, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { PRICING_PRICE_VIEW } from '../../contracts/permissions';
@@ -7,7 +7,11 @@ import { typicalRange } from '../../domain/typical-range';
 import { TYPICAL_PRICE_LIMITS, TYPICAL_PRICE_SELLER_LIMITS } from '../../domain/write-rate-limits';
 import { gatherVariantReference, referenceFor } from '../reference/variant-reference';
 import type { VariantReferenceDependencies } from '../reference/variant-reference';
-import { reserveWriteAllowance, type WriteAllowanceDependencies } from '../write-allowance';
+import {
+  reserveWriteAllowance,
+  sellerCounterKey,
+  type WriteAllowanceDependencies,
+} from '../write-allowance';
 import type { WriteThrottled } from '../write-allowance';
 
 export interface ViewTypicalPricesInput {
@@ -69,6 +73,7 @@ export class ViewTypicalPrices extends UseCase<
     name: 'pricing.view-typical-prices',
     rule: { kind: 'permissions', allOf: [PRICING_PRICE_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   readonly #logger = new Logger('ViewTypicalPrices');
@@ -105,15 +110,18 @@ export class ViewTypicalPrices extends UseCase<
     );
     if (!allowed.ok)
       return this.#throttled(context, actor.sellerId, actor.accountId, allowed.error);
-    // The same reads per seller over all its accounts; the key column holds the seller id.
-    const sellerAllowed = await reserveWriteAllowance(
-      this.deps,
-      context,
-      actor.sellerId as unknown as Id<'Account'>,
-      TYPICAL_PRICE_SELLER_LIMITS,
-    );
-    if (!sellerAllowed.ok) {
-      return this.#throttled(context, actor.sellerId, actor.accountId, sellerAllowed.error);
+    // The same reads per seller over all its accounts; the key column holds the seller id. An admin
+    // who looks at the panel (ADR-0088) changes nothing there: only their own count goes up.
+    if (!isActingAsSeller(actor)) {
+      const sellerAllowed = await reserveWriteAllowance(
+        this.deps,
+        context,
+        sellerCounterKey(actor.sellerId),
+        TYPICAL_PRICE_SELLER_LIMITS,
+      );
+      if (!sellerAllowed.ok) {
+        return this.#throttled(context, actor.sellerId, actor.accountId, sellerAllowed.error);
+      }
     }
 
     const offers = await this.deps.offers.sellUnitsOf(context, [offerId.value]);

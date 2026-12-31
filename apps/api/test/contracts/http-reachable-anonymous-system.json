@@ -265,6 +265,11 @@
     "reason": "\"Not now\" of a guest after Google One Tap: deletes only the ticket of this browser."
   },
   {
+    "name": "identity.enter-seller-panel",
+    "rule": "anonymous",
+    "reason": "An admin who opened a seller's panel (SEL-08) has no session in the seller panel's host yet: the route takes a one-use secret of 256 bits that lives 60 seconds, made for that admin behind a two-step code, checks the admin, the permission, the seller and the owner again, and starts a view-only session; every failure answers the same code."
+  },
+  {
     "name": "identity.open-seller-sign-up",
     "rule": "anonymous",
     "reason": "The seller panel swaps the one-time reference for the cookie of this browser: the caller has no session yet."

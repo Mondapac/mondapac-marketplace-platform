@@ -1,11 +1,20 @@
-import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Population, Result } from '@mondapac/shared-kernel';
+import { err, isActingAsSeller, ok } from '@mondapac/shared-kernel';
+import type {
+  AuthenticatedActor,
+  CallContext,
+  Id,
+  MarketContext,
+  Population,
+  Result,
+  Temporal,
+} from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { SellerAccessStateCode } from '../../domain/seller-access';
 import type { StorefrontAppearance } from '../../domain/storefront-appearance';
 import type { EffectiveKeyResolver } from '../access/effective-keys';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
+import type { ActingSessionRepository } from '../ports/acting-session.repository';
 import type { AccountRepository } from '../ports/account.repository';
 import type { RoleGrantReader } from '../ports/role-grant-reader';
 import type { SecondFactorRepository } from '../ports/second-factor.repository';
@@ -58,6 +67,8 @@ export interface ActorSummary {
    * (the emailed link) instead of a change that asks for the current one. Customer answer only.
    */
   readonly passwordSet: boolean;
+  /** Set for an admin inside a seller's panel (SEL-08, ADR-0088): the account is the admin's. */
+  readonly actingAs: { readonly adminName: string | null } | null;
   /** The panel counts idle time from its own last request (8.6 row 9). */
   readonly session: {
     readonly idleTimeoutSeconds: number;
@@ -82,6 +93,8 @@ export interface DescribeActorDependencies {
   readonly records: SignInRecordRepository;
   /** The Market's own zone, a fallback for a holder who chose none. */
   readonly policy: Pick<IdentityMarketPolicy, 'marketTimezone'>;
+  /** SEL-08: the acting session of an admin inside a seller's panel; absent, none is described. */
+  readonly acting?: Pick<ActingSessionRepository, 'findById'>;
 }
 
 /**
@@ -100,6 +113,7 @@ export class DescribeActor extends UseCase<
     name: 'identity.describe-actor',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(
@@ -114,6 +128,21 @@ export class DescribeActor extends UseCase<
   ): Promise<Result<ActorSummary, DescribeActorFailure>> {
     return describeActorOf(this.deps, context);
   }
+}
+
+/** The times of the actor's own session, or of its opening of a seller's panel (ADR-0088). */
+async function sessionTimesOf(
+  deps: DescribeActorDependencies,
+  market: MarketContext,
+  actor: AuthenticatedActor,
+): Promise<{
+  readonly accountId: Id<'Account'>;
+  readonly idleTimeoutSeconds: number;
+  readonly absoluteExpiresAt: Temporal.Instant;
+} | null> {
+  if (!isActingAsSeller(actor)) return deps.sessions.findById(market, actor.sessionId);
+  const opening = (await deps.acting?.findById(market, actor.sessionId)) ?? null;
+  return opening === null ? null : { ...opening, accountId: opening.adminAccountId };
 }
 
 /**
@@ -131,7 +160,7 @@ export async function describeActorOf(
     async () =>
       ok({
         account: await deps.accounts.findById(market, actor.accountId),
-        session: await deps.sessions.findById(market, actor.sessionId),
+        session: await sessionTimesOf(deps, market, actor),
         grant: (await deps.grants.grantsOf(market, [actor.accountId])).get(actor.accountId) ?? null,
         seller:
           actor.sellerId === null ? null : await deps.sellerAccess.findById(market, actor.sellerId),
@@ -148,6 +177,7 @@ export async function describeActorOf(
   );
   if (!read.ok) return err({ code: 'access.denied' });
   const { account, session, seller, grant, factorActive, lastSignIn } = read.value;
+  const acting = isActingAsSeller(actor);
   if (account === null || session === null || session.accountId !== actor.accountId) {
     return err({ code: 'access.denied' });
   }
@@ -155,13 +185,15 @@ export async function describeActorOf(
     accountId: actor.accountId,
     population: actor.population,
     sellerId: actor.sellerId,
-    roleId: grant?.roleId ?? null,
+    // The admin's own role means nothing in a seller's panel.
+    roleId: acting ? null : (grant?.roleId ?? null),
     permissionKeys: [
       ...deps.effectiveKeys({
         population: actor.population,
         accountId: actor.accountId,
         sellerId: actor.sellerId,
         grant,
+        actingAs: acting,
       }),
     ].sort(),
     sellerAccessState: seller?.state.state ?? null,
@@ -174,6 +206,7 @@ export async function describeActorOf(
     marketTimezone: deps.policy.marketTimezone(market),
     appearance: account.state.appearance ?? null,
     passwordSet: account.hasPassword,
+    actingAs: acting ? { adminName: account.state.displayName } : null,
     session: {
       idleTimeoutSeconds: session.idleTimeoutSeconds,
       absoluteExpiresAt: session.absoluteExpiresAt.toString(),

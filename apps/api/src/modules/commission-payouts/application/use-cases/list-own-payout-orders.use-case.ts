@@ -16,6 +16,7 @@ export class ListOwnPayoutOrders extends UseCase<Input, PayoutOrdersPage, Payout
     name: 'commission-payouts.list-own-payout-orders',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_EARNINGS_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

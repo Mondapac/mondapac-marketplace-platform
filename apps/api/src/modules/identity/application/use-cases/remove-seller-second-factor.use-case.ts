@@ -82,7 +82,7 @@ export class RemoveSellerSecondFactor extends UseCase<
         factor.recordReset(now);
         await this.deps.factors.removeOf(market, accountId);
         await this.deps.sessions.revokeAllOf(
-          market,
+          context,
           accountId,
           'second-factor-reset',
           now,

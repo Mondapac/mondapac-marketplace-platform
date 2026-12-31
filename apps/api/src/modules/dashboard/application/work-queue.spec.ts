@@ -503,6 +503,7 @@ describe.each(TEST_MARKETS)('the work queue in market %s', (code) => {
         name: 'dashboard.view-seller-tasks',
         rule: { kind: 'own-resources' },
         whenSellerNotApproved: 'allow',
+        whenActingAs: 'allow',
       });
     });
 

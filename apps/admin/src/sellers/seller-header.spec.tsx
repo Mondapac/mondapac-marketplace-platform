@@ -28,6 +28,7 @@ const mount = (over: Props = {}) =>
         access="approved"
         storeUrl="https://shop.example.test/s/cedar-lane"
         canSeeOrders
+        canOpenPanel
         canSuspend
         canAllowReapply={false}
         canResetOwner
@@ -157,5 +158,17 @@ describe('header links', () => {
     expect(storeUrlOf(null, 'cedar')).toBeNull();
     expect(storeUrlOf('https://shop.example.test', null)).toBeNull();
     expect(sellerOrdersHref(SELLER)).toBe(`/orders?sellerId=${SELLER}`);
+  });
+
+  it('opens the panel of an approved seller only, for a holder of the permission', () => {
+    const button = () => screen.queryByRole('button', { name: 'Open seller panel' });
+    mount();
+    expect(button()).toBeTruthy();
+    cleanup();
+    mount({ access: 'suspended' });
+    expect(button()).toBeNull();
+    cleanup();
+    mount({ canOpenPanel: false });
+    expect(button()).toBeNull();
   });
 });

@@ -19,6 +19,7 @@ export class ReadCommissionTaxTerms extends UseCase<
     rule: { kind: 'own-resources' },
     // A Market-wide rate: a page a seller sees before approval may name it.
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

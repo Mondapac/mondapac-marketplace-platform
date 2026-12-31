@@ -14,6 +14,8 @@ export class ReadPanelTextsVersion extends UseCase<
     name: 'languages.read-panel-texts-version',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'allow',
+    // The words of the panel, no data of the store (ADR-0088).
+    whenActingAs: 'allow',
   };
 
   constructor(

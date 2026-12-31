@@ -1,9 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { Temporal } from '@mondapac/shared-kernel';
-import type { ActorContext, CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
+  testActingAsActor,
+  testActingAsContext,
   testAuthenticatedActor,
   testCallContext,
   testMarketContext,
@@ -627,7 +629,7 @@ describe.each(TEST_MARKETS)('R-5 access decision reads in market %s (slice 9a)',
     await seeded(s);
     await decided(s, 'approved', { basisId: BASIS_1 });
 
-    for (const context of [admin, moderator, sellerActor]) {
+    for (const context of [admin, moderator, sellerActor, testActingAsContext(sellerActor)]) {
       await expect(
         s.contract.accessDecisionsByBasis(context, [{ sellerId: SELLER, basisId: BASIS_1 }]),
       ).resolves.toEqual({ ok: false, error: { code: 'access.denied' } });
@@ -699,33 +701,26 @@ describe.each(TEST_MARKETS)('R-5 access decision reads in market %s (slice 9a)',
   });
 });
 
-describe('the acting-as marker (SEL-08, reserved; Hassan C1)', () => {
+describe('a Login as Seller session (SEL-08; Hassan C1)', () => {
   const market = testMarketContext(TEST_MARKETS[0], PLATFORM_TENANT_ID);
-  const admin = testAuthenticatedActor(market, {
-    population: 'admin',
+  const seller = testAuthenticatedActor(market, {
+    population: 'seller',
     accountId: uuid<'Account'>(0xa001),
     sessionId: uuid<'Session'>(0xc001),
-    sellerId: null,
+    sellerId: uuid<'Seller'>(0xb001),
   });
 
-  it('is absent from every actor the kernel mints today', () => {
-    // Compile-time tripwire (Hassan L1): this stops compiling once SEL-08 adds `actingAs` to
-    // `ActorContext`. Then replace `isActingAsSession` with a typed check and add use-case tests
-    // with a minted acting-as actor (identity design 6.7, the SEL-08 row of PR #215).
-    const actor: ActorContext = admin;
-    // @ts-expect-error actingAs is not on ActorContext until SEL-08
-    expect(actor.actingAs).toBeUndefined();
-    expect(isActingAsSession(admin)).toBe(false);
+  it('is known by the marker, whatever the population', () => {
+    const admin = testAuthenticatedActor(market, {
+      population: 'admin',
+      accountId: uuid<'Account'>(0xa001),
+      sessionId: uuid<'Session'>(0xc001),
+      sellerId: null,
+    });
+    for (const actor of [seller, admin]) {
+      expect(isActingAsSession(actor)).toBe(false);
+      expect(isActingAsSession(testActingAsActor(market, actor))).toBe(true);
+    }
     expect(isActingAsSession(testCallContext(market, 'system').actor)).toBe(false);
-  });
-
-  it('refuses an actor that carries it, whatever its population', () => {
-    const acting = {
-      ...admin,
-      actingAs: { accountId: uuid<'Account'>(0xa004), sellerId: uuid<'Seller'>(0xb001) },
-    } as unknown as ActorContext;
-
-    expect(isActingAsSession(acting)).toBe(true);
-    expect(isActingAsSession({ ...admin, actingAs: null } as unknown as ActorContext)).toBe(false);
   });
 });

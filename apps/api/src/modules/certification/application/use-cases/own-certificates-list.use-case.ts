@@ -49,6 +49,7 @@ export class OwnCertificatesList extends UseCase<
     name: 'certification.own-certificates-list',
     rule: { kind: 'permissions', allOf: [CERTIFICATION_OWN_CERTIFICATE_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

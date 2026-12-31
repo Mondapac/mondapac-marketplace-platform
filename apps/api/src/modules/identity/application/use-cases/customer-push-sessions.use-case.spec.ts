@@ -86,7 +86,13 @@ describe.each(TEST_MARKETS)('customerPushSessions in market %s', (code) => {
   });
 
   it.each(SESSION_REVOKED_REASONS)('refuses a session ended by %s', async (reason) => {
-    await fakes.sessionRepository.revoke(market, SESSION, ACCOUNT, reason, T0);
+    await fakes.sessionRepository.revoke(
+      testCallContext(market, 'system'),
+      SESSION,
+      ACCOUNT,
+      reason,
+      T0,
+    );
     await expect(ask()).resolves.toEqual([]);
   });
 

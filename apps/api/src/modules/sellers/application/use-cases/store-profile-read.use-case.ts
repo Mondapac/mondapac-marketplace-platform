@@ -34,6 +34,7 @@ export class StoreProfileRead extends UseCase<
     name: 'sellers.store-profile-read',
     rule: { kind: 'permissions', allOf: [SELLERS_STORE_PROFILE_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

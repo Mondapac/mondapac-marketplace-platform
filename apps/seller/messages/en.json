@@ -11197,5 +11197,33 @@
     "YE": "Yemen",
     "ZM": "Zambia",
     "ZW": "Zimbabwe"
+  },
+  "support-view": {
+    "banner": "You are looking at <store>{storeName}</store> as Mondapac support, <name>{admin}</name>.",
+    "banner-no-admin": "You are looking at <store>{storeName}</store> as Mondapac support.",
+    "banner-no-store": "You are looking at this store as Mondapac support, <name>{admin}</name>.",
+    "banner-short": "View only: <store>{storeName}</store>",
+    "banner-short-no-store": "View only",
+    "ends-at": "Ends at {time}.",
+    "view-only": "View only, and some pages stay closed.",
+    "close": "Close the panel",
+    "closing": "Closing…",
+    "close-failed": "We couldn't close it. Check your connection and try again.",
+    "enter": {
+      "page-title": "Support view",
+      "title": "Look at a store as Mondapac support",
+      "checking": "Checking the link…",
+      "body": "You opened this from the Mondapac admin panel. You will see the store's panel the way its owner does, and you cannot change anything. The visit and every page you open are recorded.",
+      "continue": "Continue",
+      "missing-title": "Open this from the admin panel",
+      "missing-body": "This page works only from the button on a seller's page in the Mondapac admin panel.",
+      "invalid-title": "This link no longer works",
+      "invalid-body": "It works once, within one minute. Go back to the seller's page in the admin panel and open the panel again.",
+      "closed-title": "The visit has ended",
+      "closed-body": "You are signed out of this store's panel. A visit ends after 30 minutes, or after 15 minutes without use. You can close this tab.",
+      "signed-in": "Someone is signed in to a seller account in this browser. Sign out of it first, or use another browser. Then open the panel again from the admin panel.",
+      "to-panel": "Go to the signed-in panel",
+      "failed": "The panel could not be opened. Check your connection and try again."
+    }
   }
 }

@@ -1,6 +1,11 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
-import { STOCK_VIEW_PERMISSION, type SourcesView, type StockFormOptions } from '../stock/types.ts';
+import {
+  SOURCE_EDIT_PERMISSION,
+  STOCK_VIEW_PERMISSION,
+  type SourcesView,
+  type StockFormOptions,
+} from '../stock/types.ts';
 import type { FormDescriptors } from '../setup/types.ts';
 import { SETUP_ROOT } from '../setup/steps.ts';
 import { serverGet } from './server-fetch.ts';
@@ -32,12 +37,23 @@ export async function loadStockPage(): Promise<StockPage> {
     return { kind: 'no-access', session };
   const [sources, descriptors] = await Promise.all([
     serverGet<SourcesView>('inventory/seller/sources'),
-    serverGet<FormDescriptors>('sellers/my-file/form-descriptors'),
+    // The address form is for whoever may add or change a location; a viewer only sees the list.
+    session.permissionKeys.includes(SOURCE_EDIT_PERMISSION)
+      ? serverGet<FormDescriptors>('sellers/my-file/form-descriptors')
+      : null,
   ]);
-  if (sources.kind === 'signed-out' || descriptors.kind === 'signed-out') {
+  if (sources.kind === 'signed-out' || descriptors?.kind === 'signed-out') {
     redirect('/session-ended');
   }
-  if (sources.kind !== 'ok' || descriptors.kind !== 'ok') return { kind: 'unavailable', session };
+  if (sources.kind === 'ok' && descriptors === null) {
+    return {
+      kind: 'ok',
+      session,
+      view: sources.body,
+      options: { fields: [], regionField: null, regions: [], zones: [] },
+    };
+  }
+  if (sources.kind !== 'ok' || descriptors?.kind !== 'ok') return { kind: 'unavailable', session };
   const { address, timezones } = descriptors.body;
   return {
     kind: 'ok',

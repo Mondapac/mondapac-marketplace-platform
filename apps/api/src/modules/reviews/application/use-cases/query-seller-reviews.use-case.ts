@@ -25,6 +25,7 @@ export class QuerySellerReviews extends UseCase<
     name: 'reviews.query-seller-reviews',
     rule: { kind: 'permissions', allOf: [REVIEWS_SELLER_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

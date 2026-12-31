@@ -112,6 +112,8 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         sessions: fakes.sessionRepository,
         outbox: fakes.outbox,
         clock,
+        acting: fakes.acting,
+        audit: fakes.audit,
       });
 
     it('declares own-resources, allowed for a seller that is not approved', () => {
@@ -119,6 +121,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         name: 'identity.sign-out',
         rule: { kind: 'own-resources' },
         whenSellerNotApproved: 'allow',
+        whenActingAs: 'allow',
       });
     });
 
@@ -253,6 +256,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         ok: true,
         value: {
           accountId: ACCOUNT_ID,
+          actingAs: null,
           population: 'customer',
           sellerId: null,
           roleId: null,

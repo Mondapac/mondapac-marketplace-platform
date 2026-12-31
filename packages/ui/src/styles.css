@@ -106,16 +106,27 @@ body {
   }
   /* A focused or linked element never lands under the sticky top bar. */
   html {
-    scroll-padding-top: var(--mp-size-topbar-phone);
+    --shell-notice: 0px;
+    scroll-padding-top: calc(var(--mp-size-topbar-phone) + var(--shell-notice));
+  }
+  /* A one-row notice above the bar (AppShell `notice`): its small button and its own padding. */
+  html:has([data-shell-notice]) {
+    --shell-notice: calc(var(--mp-size-control) + 1rem);
   }
   /* With the store status in a row of its own under the bar (Topbar, phones only). */
   html:has([data-status-row]) {
-    scroll-padding-top: calc(var(--mp-size-topbar-phone) + var(--mp-size-control) + 0.5rem);
+    scroll-padding-top: calc(
+      var(--mp-size-topbar-phone) + var(--mp-size-control) + 0.5rem + var(--shell-notice)
+    );
   }
   @media (width >= 48rem) {
     html,
     html:has([data-status-row]) {
-      scroll-padding-top: var(--mp-size-topbar);
+      scroll-padding-top: calc(var(--mp-size-topbar) + var(--shell-notice));
+    }
+    /* Two lines of text beside the button. */
+    html:has([data-shell-notice]) {
+      --shell-notice: 4rem;
     }
   }
   /* While a SaveBar shows it sets --mp-savebar-offset (screen bottom to the bar's top). A focused

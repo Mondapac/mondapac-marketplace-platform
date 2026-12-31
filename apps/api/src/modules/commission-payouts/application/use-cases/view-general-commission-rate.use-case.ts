@@ -13,6 +13,7 @@ export class ViewGeneralCommissionRate extends UseCase<void, number, RatesFailur
     name: 'commission-payouts.view-general-commission-rate',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

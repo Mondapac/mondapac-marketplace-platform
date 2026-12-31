@@ -7,13 +7,14 @@ import { PageHeader } from '@mondapac/ui';
 import { callApi } from '../api/client.ts';
 import { sellerOrdersHref } from './header-links.ts';
 import { recalculatePath } from './health-types.ts';
+import { OpenPanelAction } from './open-panel-action.tsx';
 import { OwnerResetDialog } from './owner-second-factor-card.tsx';
 import { AllowReapplyAction } from './allow-reapply-action.tsx';
 import { SellerAccessAction } from './seller-access-card.tsx';
 
 /**
  * The title row of the admin seller page (seller page v2, phase 1): the store name with the access
- * badge, and the buttons at the end of the same row: View store, Orders, Suspend or Lift
+ * badge, and the buttons at the end of the same row: View store, Orders, Open seller panel, Suspend or Lift
  * suspension, Allow one more application, and the "⋯" menu (reset the owner's two-step sign-in, recalculate health, copy the
  * seller id). No subtitle. Each button shows only to a role that may use it; the API checks again.
  */
@@ -25,6 +26,7 @@ export function SellerHeader({
   access,
   storeUrl,
   canSeeOrders,
+  canOpenPanel,
   canSuspend,
   canAllowReapply,
   canResetOwner,
@@ -39,6 +41,8 @@ export function SellerHeader({
   readonly access: string;
   readonly storeUrl: string | null;
   readonly canSeeOrders: boolean;
+  /** Login as Seller, view only (SEL-08). */
+  readonly canOpenPanel: boolean;
   readonly canSuspend: boolean;
   /** The role may decide, and this rejected seller has no application left. */
   readonly canAllowReapply: boolean;
@@ -123,6 +127,9 @@ export function SellerHeader({
               <LinkButton variant="secondary" href={sellerOrdersHref(sellerId)}>
                 {t('orders')}
               </LinkButton>
+            ) : null}
+            {canOpenPanel && access === 'approved' ? (
+              <OpenPanelAction sellerId={sellerId} storeName={storeName} csrfToken={csrfToken} />
             ) : null}
             {/* Kept together so the "⋯" never falls alone onto a second row on a phone. */}
             <span className="inline-flex items-center gap-2">

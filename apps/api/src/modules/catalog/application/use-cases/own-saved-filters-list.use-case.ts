@@ -63,6 +63,7 @@ export class OwnSavedFiltersList extends UseCase<
     name: 'catalog.own-saved-filters-list',
     rule: { kind: 'permissions', allOf: [CATALOG_OWN_PRODUCT_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   readonly #logger = new Logger('OwnSavedFiltersList');

@@ -78,7 +78,7 @@ export class EndOtherCustomerSessions extends UseCase<
           return err({ code: 'session.invalid' });
         }
         const revokedSessions = await sessions.revokeAllOf(
-          market,
+          context,
           actor.accountId,
           'signed-out-elsewhere',
           now,

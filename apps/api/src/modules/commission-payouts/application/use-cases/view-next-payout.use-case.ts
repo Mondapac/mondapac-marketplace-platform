@@ -16,6 +16,7 @@ export class ViewNextPayout extends UseCase<void, NextPayoutView, SellerPayoutFa
     rule: { kind: 'own-resources' },
     // A seller whose access was suspended still sees why nothing is coming.
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

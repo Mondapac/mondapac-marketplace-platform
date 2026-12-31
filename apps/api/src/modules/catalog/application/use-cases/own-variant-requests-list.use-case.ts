@@ -87,6 +87,7 @@ export class OwnVariantRequestsList extends UseCase<
     name: 'catalog.own-variant-requests-list',
     rule: { kind: 'permissions', allOf: [CATALOG_OWN_PRODUCT_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   readonly #logger = new Logger('OwnVariantRequestsList');

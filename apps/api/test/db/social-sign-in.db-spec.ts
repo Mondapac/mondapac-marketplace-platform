@@ -1,3 +1,4 @@
+import { prismaSessions } from '../support/acting-sessions';
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
@@ -18,7 +19,6 @@ import { IDENTITY_EVENTS } from '../../src/modules/identity/domain/events';
 import { MarketConfigIdentityPolicy } from '../../src/modules/identity/infrastructure/market-config-identity-policy';
 import type { SignUpSource } from '../../src/modules/identity/domain/sign-up-source';
 import { PrismaAccountRepository } from '../../src/modules/identity/infrastructure/prisma-account.repository';
-import { PrismaSessionRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-session.repository';
 import { PrismaSignInRecordRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-sign-in-record.repository';
 import { RandomSessionTokens } from '../../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { HmacFlowSecrets } from '../../src/modules/identity/infrastructure/social/hmac-flow-secrets';
@@ -95,7 +95,7 @@ describe('social sign-in (database integration)', () => {
       accounts,
       externalIdentities: identities,
       signUpSources: new PrismaSignUpSourceRepository(db.service),
-      sessions: new PrismaSessionRepository(db.service),
+      sessions: prismaSessions(db.service),
       records: new PrismaSignInRecordRepository(db.service),
       securityEvents: createSecurityEvents('identity', { ids, clock }),
       hasher: new StubHasher(),

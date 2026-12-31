@@ -2,7 +2,12 @@ import { Readable } from 'node:stream';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
-import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import {
+  testActingAsActor,
+  FixedClock,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
 import { CloseMoneyDifference } from '../src/modules/commission-payouts/application/use-cases/close-money-difference.use-case';
 import { ExportMoneyDifferences } from '../src/modules/commission-payouts/application/use-cases/export-money-differences.use-case';
@@ -568,9 +573,7 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
     const real = authenticator.authenticate.bind(authenticator);
     const spy = jest.spyOn(authenticator, 'authenticate').mockImplementation(async (m, c) => {
       const result = await real(m, c);
-      return result.ok
-        ? ok({ ...result.value, actingAs: { sellerId: '01990000-0000-7000-8000-0000000000aa' } })
-        : result;
+      return result.ok ? ok(testActingAsActor(m, result.value)) : result;
     });
     try {
       const refused = await call('post', 'admin', DECISION, session, body);

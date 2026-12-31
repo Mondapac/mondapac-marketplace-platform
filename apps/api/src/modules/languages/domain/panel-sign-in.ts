@@ -32,6 +32,8 @@ export const PANEL_SIGN_IN_PREFIXES: Readonly<Record<Panel, readonly string[]>> 
     'identity.confirm-reset.',
     'identity.sign-up.',
     'identity.stop-reminders.',
+    // The first and last page of an admin's visit to a seller's panel (SEL-08).
+    'support-view.enter.',
   ],
 };
 

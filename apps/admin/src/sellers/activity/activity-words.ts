@@ -13,6 +13,7 @@ const SECTIONS = [
   'code-words.action.commission-payouts.payout-terms',
   'code-words.action.identity.seller-access',
   'code-words.action.identity.seller-member',
+  'code-words.action.identity.seller-panel',
   'code-words.action.identity.seller-step-up-policy',
   'code-words.action.identity.team-access',
   'code-words.action.memberships.seller-plan',
