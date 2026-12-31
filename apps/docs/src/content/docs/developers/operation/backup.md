@@ -28,6 +28,8 @@ A server can lose everything in one second: a broken disk, a wrong command, a br
 | The key in KMS | Nobody may delete it | Personal data can never be read again |
 | `.env.production` and `server-config` | By hand, in the password store of the company | No restore works without them |
 
+Two secrets are **not** in the backup, and a restored database is useless without them: the key in KMS (`SUBJECT_KEY_KMS_KEY_ARN` names it) and `STACK_SECRET` in `.env.production`. Both must be the same as before the loss.
+
 Redis needs no backup. Neither do the images: they are built from the code.
 
 ## How the automatic backups work
@@ -55,7 +57,7 @@ Redis needs no backup. Neither do the images: they are built from the code.
    docker compose --env-file .env.production -f docker-compose.prod.yml -f docker-compose.backup.yml up -d --no-build
    ```
 
-5. From now on name **both files in every command** on this server. With only the first one, PostgreSQL stops handing over its changes, and the alarm rings.
+5. From now on name **both files in every command** on this server, also in the commands of [Release and go back](/developers/operation/release/). With only the first one, PostgreSQL stops handing over its changes. The alarm rings, and when both files are back a full backup starts by itself.
 
 The first full backup and the first test start at once.
 
@@ -73,49 +75,86 @@ alias dc='docker compose --env-file .env.production -f docker-compose.prod.yml -
 | All stored backups | `dc exec backup backup list` |
 | A full backup now, for example before an update | `dc exec backup backup now` |
 | A test now | `dc exec backup backup drill` |
+| Wait until everything that was handed over is stored | `dc exec backup backup flush` |
 | The log | `dc logs backup` |
 
 ## Bring it back, in an emergency
 
-Two people do this together. One acts, and one reads the steps aloud and writes them down.
+Two people do this together. One acts, and one reads the steps aloud and writes them down. Was it a break-in? Then read [After a break-in](#after-a-break-in) first.
 
-1. Stop everything that writes, and the backup:
+1. Stop the apps, then the database, and let the last changes go out. Keep this order: the last minute before the mistake may still be on its way.
 
    ```bash
-   dc stop proxy web seller admin worker api backup postgres
+   dc stop proxy web seller admin worker api
+   dc stop postgres
+   dc exec backup backup flush
+   dc exec backup backup list
+   dc stop backup
    ```
 
-2. Decide the moment. After a mistake, take the last minute before it. After a lost server, take the newest state.
+2. Decide the moment. After a mistake, take the last minute before it.
 3. Write a **new** name into `.env.production`. The restore fills this new place, and the old database stays as it is. You will need it in step 7:
 
    ```bash
    POSTGRES_DATA_VOLUME=mondapac-restored-2027-01-31
    ```
 
-4. Restore. Give the moment with its time zone, or write `--latest`:
+4. Restore. Give the moment with its time zone, or write `--latest` for the newest state:
 
    ```bash
    dc run --rm restore --to 2027-01-31T14:05:00+10:00
    ```
 
-   It ends with `restore.finished` after it read the whole database once. If it stops with an error, the new place is empty again, and you can try another moment. On a new server you first install as usual, without step 3 there. If the storage holds more than one database, the command shows their numbers: add `--system` with the right one.
+   It ends with `restore.finished` after it read the whole database once. If it stops with an error, the new place is empty again, and you can try another moment.
+
+   The storage may hold more than one database, because each restored one gets a name of its own. The command then shows them all and asks for one: add `--database` with its name. Usually that is the last one in the list. A very small one is an empty database of a new server.
 
 5. Start the database, the API and the admin panel. Keep the buyer site and the seller panel closed, and the worker stopped:
 
    ```bash
    dc up -d --no-build postgres backup api admin
+   dc up -d --no-build --no-deps proxy
    ```
 
-   The admin panel needs the proxy. Start it with `dc up -d --no-build --no-deps proxy`: the other two names show an error, and that is right for now.
+   The other two names show an error, and that is right for now. A first full backup of the restored database starts by itself. Until it is finished, the alarm may ring.
 
 6. Compare payments, refunds **and transfers to stores** with Stripe before you start the worker. Our database does not know what happened after the moment you chose, so money could be sent a second time.
-7. Everything that was taken away or stopped since that moment is back. Use the old database to make a list, and do each one again:
+7. Everything that was taken away or stopped since that moment is back. Open the old database beside the new one, with no way to the outside. The name is the old volume, `mondapac-staging_postgres-data` if there was no restore before:
+
+   ```bash
+   docker run -d --rm --name old-database --network none \
+     -v mondapac-staging_postgres-data:/var/lib/postgresql/data mirror.gcr.io/library/postgres:17-alpine
+   docker exec -it old-database psql -U postgres -d mondapac
+   docker stop old-database
+   ```
+
+   Make a list, and do each one again in the new one:
    - blocked accounts, suspended stores, **payout holds** and emergency stops
    - old roles, marketing consent and removed keys
    - all sessions: end them. Old passwords and old two-step codes work again too, so reset those that were changed because of an incident
    - erased accounts: ask for the deletion again. It finishes only after the waiting time and with the worker running, so tell the owner
 8. Look at the payout holds once more, then start the worker. It will send events and emails that were waiting, perhaps a second time. Open the site and the seller panel last, with `dc up -d --no-build`.
-9. Make a full backup: `dc exec backup backup now`. Leave the line of step 3 in `.env.production`: without it the old database starts again. Delete the old volume only when nobody needs it any more.
+9. Leave the line of step 3 in `.env.production`: without it the old database starts again. Delete the old volume **within 35 days**, with `docker volume rm`. It still holds the data of people whose account was erased.
+
+### On a new server
+
+The old server is gone. Do **not** start the platform on the new one before the restore.
+
+1. Install Docker, copy the files as in steps 3 to 5 of [Production stack](/developers/operation/production-stack/), and bring `.env.production` and `server-config` from the password store. Use this saved file, with the same `STACK_SECRET` and the same KMS key. Never make new ones here.
+2. Change the address of the server in the rule of the backup key, or the storage refuses it (`docs/security/runbooks/server-backups.md`, step 3). Point the four public names at the new server.
+3. Get the images: `dc --profile migrate --profile restore pull`.
+4. Restore the newest state: `dc run --rm restore --latest`. If it asks for a database, take the one that was in use.
+5. Go on with step 5 above. The list of step 7 is not possible without the old database: use Stripe, the emails and what people remember.
+
+### After a break-in
+
+Somebody else had the server. They could not delete the backups, but they could add files, also under the names of old ones. So the newest state is **not** to be trusted.
+
+1. Delete the key of the backup user at AWS, and suspend the lifecycle rule of the backup bucket. S3 keeps the older versions only until that rule removes them, about 35 days after they were made: a break-in must be noticed in this time.
+2. An administrator of the AWS account copies the versions **from before the break-in** into a new bucket.
+3. Restore on a new, clean server from the new bucket, with `--to` and a moment before the break-in. Never with `--latest`.
+4. Replace every secret in `.env.production`. For `STACK_SECRET`, [Configuration](/developers/operation/configuration/) says what stops working then. A restore brings back the old passwords of the database too, so set them again with `ALTER ROLE mondapac_api PASSWORD '...'`, and the same for `mondapac_migrator` and `postgres`.
+5. Follow `docs/security/runbooks/customer-data-breach.md`.
 
 ### The files
 
@@ -123,7 +162,7 @@ Pictures and documents are not part of the database. If files were deleted, S3 s
 
 ## One copy by hand
 
-The online demo runs without the automatic backups. For one copy, for example before an update:
+This is for a server **without** the automatic backups, such as the online demo. For one copy, for example before an update:
 
 ```bash
 umask 077
@@ -134,7 +173,7 @@ docker compose --env-file .env.production -f docker-compose.prod.yml exec -T pos
 
 - Look at the size of the file. An empty one is no backup.
 - Never save it in the folder of the repository. The repository is public, and one careless commit would publish everything.
-- Encrypt it, store it in another place than the server, and delete the plain file. A dump holds personal data.
+- Encrypt it, store it in another place than the server, and delete the plain file. A dump holds personal data, so delete every copy within 35 days.
 
 To load it, make a new database, load the dump, and give it the same rights as the old one:
 
@@ -149,7 +188,7 @@ docker compose --env-file .env.production -f docker-compose.prod.yml exec postgr
   -c 'GRANT CONNECT ON DATABASE mondapac_restore TO mondapac_app'
 ```
 
-Then change the name of the database at the end of `DATABASE_URL` and `MIGRATION_DATABASE_URL` in `docker-compose.prod.yml`. Steps 5 to 8 above hold here too.
+Then change the name of the database at the end of `DATABASE_URL` and `MIGRATION_DATABASE_URL` in `docker-compose.prod.yml`. Steps 5 to 8 above hold here too. The automatic backups look only at the database with the name `mondapac`: before you switch them on, give this one that name.
 
 ## Never do this
 
@@ -168,11 +207,13 @@ On Tuesday at 14:10 somebody deletes many products by mistake. The team stops th
 | You see in `problems` | It means | Do this |
 | --- | --- | --- |
 | `no-backup-yet` | The first full backup is not finished | Wait. If it stays, look for `backup.failed` in the log |
-| `backup-too-old` | No full backup for 26 hours | Look for `backup.failed` in the log |
+| `backup-too-old` | No full backup for 30 hours | Look for `backup.failed` in the log |
+| `backup-not-in-storage` | The storage does not show the last backup, or did not answer | Look for `backup.storage-not-read`. If it is really gone, treat it as an incident |
+| `changes-missing` | A piece of the changes was never handed over | A full backup starts by itself and closes the gap. A moment inside the gap cannot be restored |
 | `changes-not-sent` | The storage was not reached for 15 minutes | Look for `backup.sending-failed`: the key, the bucket, the address of the server |
 | `archiving-off` | PostgreSQL was started without the second file | Start again with both files |
 | `archiving-stuck` | PostgreSQL cannot hand over its changes | Free disk space, then `dc logs postgres` |
 | `database-not-reached` | PostgreSQL does not answer | `dc ps` and `dc logs postgres` |
-| `no-restore-drill-yet`, `restore-drill-too-old` | The monthly test did not pass | Look for `drill.failed`. Until it passes, treat the backups as broken |
+| `restore-drill-failed`, `no-restore-drill-yet`, `restore-drill-too-old` | The test did not pass. It is tried again each hour | Look for `drill.failed`. Until it passes, treat the backups as broken |
 
 While the storage is away, the changes wait on the disk of the server. Nothing is lost, but the disk fills.

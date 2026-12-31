@@ -1,4 +1,4 @@
-# ADR-0086: Database Backups on the Single Server
+# ADR-0087: Database Backups on the Single Server
 
 **Status:** Accepted, 2026-12-31 (the owner ordered automatic backups, off in the online demo).
 **Relates to:** ADR-0009 decision 6 (erasure and backup retention), ADR-0003, `docker-compose.prod.yml`.
@@ -22,11 +22,19 @@
 5. **A restore is proved each month** by the same code a real restore uses: the newest backup and every change
    since, in a closed database beside the live one, read completely by `pg_amcheck`.
 6. **A restore never writes over a database.** It fills a new volume.
+7. **Each database has its own folder in the storage, and a restored one is a new database.** Its name is a file in
+   the data folder. PostgreSQL numbers the changes of a restored database so that a second restore could take the
+   wrong branch, or collide with the first. With a folder of its own there are no branches. The restored database
+   makes a full backup at once.
+8. **What cannot be proved is not healthy.** A gap in the change log, a failed drill or a backup the storage does not
+   list stops `backup.healthy`.
 
 ## Consequences
-- Data counts as erased 36 days after its deletion (ADR-0009 decision 6).
+- Data counts as erased about 38 days after its deletion: 35 days, one day for old versions, and S3 works by whole days (ADR-0009 decision 6).
 - A drill needs free disk space of 1.5 times the database.
 - While the server is off for longer than 35 days, the rules of the bucket delete every backup: suspend them first.
+- Whoever takes over the server can still add files under old names. The older versions stay, and only an
+  administrator of the AWS account can reach them: the page has the steps after a break-in.
 - When the storage cannot be reached, the pieces wait on the server's disk. The alarm rings after 15 minutes.
 
 ## Alternatives considered

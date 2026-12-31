@@ -66,6 +66,8 @@ services:
         awslogs-region: ${BACKUP_S3_REGION:-ap-southeast-2}
         awslogs-group: ${BACKUP_LOG_GROUP:?set in .env.production}
         awslogs-stream: backup
+        # When CloudWatch does not answer, the backups go on.
+        mode: non-blocking
     depends_on:
       postgres:
         condition: service_healthy

@@ -19,3 +19,8 @@ services:
       driver: json-file
   restore:
     environment: *endpoint
+
+# Networks without the fixed addresses of the server, so that this runs beside another copy of the stack.
+networks:
+  back:
+    ipam: !reset null

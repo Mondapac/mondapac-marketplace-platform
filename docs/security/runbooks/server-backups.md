@@ -1,7 +1,7 @@
 # Runbook: what the server backups need in AWS
 
 Part of [incident-response.md](../incident-response.md). Owner of the AWS account steps: Kazem
-(devops-engineer). Reviewer: Hassan (security-tester). Decision: ADR-0086. How the backups work and how to
+(devops-engineer). Reviewer: Hassan (security-tester). Decision: ADR-0087. How the backups work and how to
 restore: `apps/docs/src/content/docs/developers/operation/backup.md`.
 
 Do this once, before the raw version 1 starts for real. The online demo runs without it, except step 1.
@@ -77,8 +77,9 @@ An IAM user `mondapac-backup` without console access, with one access key and on
 
 Why a key and not the role of the server: with the role, a break-in in the API could read every past state of
 the database. The key is only in `.env.production` and in the backup container. The server needs a fixed
-address (Elastic IP) for the condition. When it moves, change the condition, or a restore there is refused.
-A leaked key: make a second one, put it on the server, then delete the first.
+address (Elastic IP) for the condition, and its network no S3 gateway endpoint: through one, S3 does not see
+that address. When it moves, change the condition, or a restore there is refused.
+`s3:GetBucketVersioning` and the reading of old versions are left out on purpose. A leaked key: make a second one, put it on the server, then delete the first.
 
 ## 4. The alarm
 
@@ -92,6 +93,9 @@ A leaked key: make a second one, put it on the server, then delete the first.
    breaching**, action: the topic, also for OK.
 6. Prove it: `docker compose ... stop backup`, wait for the email (about 35 minutes), start it again.
 
+The API and the worker can use the role of the server too, so a break-in there could write `backup.healthy` itself
+and hide a failure. Accepted: look once a month, from outside, at the age of the newest object in the bucket.
+
 ## 5. The key of the personal data
 
 Follow [subject-keys-kms.md](subject-keys-kms.md). Its policy lets nobody schedule the deletion of the key.
@@ -100,7 +104,8 @@ Without this key a restored database holds no readable personal data.
 ## 6. Outside AWS
 
 `.env.production` and `server-config` are in no backup, on purpose. Keep a copy in the password store of
-the company, and renew it after each change. A restore needs both.
+the company, and renew it after each change. A restore needs both, above all `STACK_SECRET` (ADR-0084): it and the
+KMS key must be the same as before, and neither is stored in the backup.
 
 ## 7. On the server
 

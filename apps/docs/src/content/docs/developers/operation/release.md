@@ -29,15 +29,21 @@ The commands below are long, so give them a short name first:
 alias prod='docker compose --env-file .env.production -f docker-compose.prod.yml'
 ```
 
+On a server with the [automatic backups](/developers/operation/backup/) the name must hold both files, on both computers. Without the second one, PostgreSQL stops handing over its changes:
+
+```bash
+alias prod='docker compose --env-file .env.production -f docker-compose.prod.yml -f docker-compose.backup.yml'
+```
+
 1. **Note the version that runs now:** the value of `IMAGE_TAG` in `.env.production` on the server. You need it to go back. Keep a copy of the files of that version too:
 
    ```bash
-   (umask 077; tar czf before-$(date +%F-%H%M).tgz .env.production docker-compose.prod.yml server-config scripts)
+   (umask 077; tar czf before-$(date +%F-%H%M).tgz .env.production docker-compose*.yml server-config scripts)
    ```
 
    It holds secrets: delete it when the next release has run well.
 
-2. **Make a backup** of the database, and check that the file is not empty. See [Backup and recovery](/developers/operation/backup/).
+2. **Make a backup** of the database, and check that the file is not empty. See [Backup and recovery](/developers/operation/backup/). With the automatic backups, `prod exec backup backup now` makes one, and `prod exec backup backup status` shows it.
 3. **Build the new version on the computer with the repository.** Give it a new `IMAGE_TAG`, never one that was used before, and send the images to the registry. If `config/markets` changed, also write the Market file again, as on [Production stack](/developers/operation/production-stack/). The old version still runs:
 
    ```bash
@@ -45,6 +51,8 @@ alias prod='docker compose --env-file .env.production -f docker-compose.prod.yml
    prod --profile migrate build
    prod --profile migrate push api migrate admin seller web
    ```
+
+   With the automatic backups, also `prod push backup`: every image has the new `IMAGE_TAG`.
 
    Then, on the server, set the same `IMAGE_TAG` and run `prod --profile migrate pull`. A private registry asks for `docker login` first, on both computers. Do not copy the other files yet: they belong to the new version, and an old container that starts again would read them.
 

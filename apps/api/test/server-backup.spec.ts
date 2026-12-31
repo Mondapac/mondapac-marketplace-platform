@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -49,6 +49,28 @@ describe('the automatic backups of a server', () => {
     expect(due(failed, '2027-01-11T16:36:00Z')).toBe('backup');
   });
 
+  it('makes a full backup when a piece of the changes was lost, and is not healthy before', () => {
+    const gap = { ...well, gapAt: '2027-01-11T09:00:00Z' };
+    expect(due(gap, '2027-01-11T09:01:00Z')).toBe('backup');
+    expect(problems(gap, '2027-01-11T09:01:00Z')).toEqual(['changes-missing']);
+    const closed = { ...gap, backup: { startedAt: '2027-01-11T09:01:00Z' } };
+    expect(due(closed, '2027-01-11T09:05:00Z')).toBeNull();
+    expect(problems(closed, '2027-01-11T09:05:00Z')).toEqual([]);
+  });
+
+  it.each([
+    ['0000000100000000000000FE', '0000000100000000000000FF', false],
+    ['0000000100000000000000FF', '000000010000000100000000', false],
+    ['000000010000000000000003', '000000010000000000000005', true],
+    ['000000010000000000000003', '000000020000000000000004', true],
+    // The same or an older one again: a repeated try.
+    ['000000010000000000000003', '000000010000000000000003', false],
+    ['000000010000000000000003', '000000010000000000000001', false],
+    ['000000010000000000000003', '00000002.history', false],
+  ])('after %s comes %s: a gap is %s', (last, name, gap) => {
+    expect(plan(`plan.leavesGap('${last}', '${name}')`)).toBe(gap);
+  });
+
   it('makes a restore drill after the first backup and each month, never before a backup', () => {
     expect(due({ backup: well.backup }, '2027-01-10T17:00:00Z')).toBe('drill');
     expect(due(well, '2027-01-11T02:00:00Z')).toBeNull();
@@ -67,7 +89,7 @@ describe('the automatic backups of a server', () => {
     const now = '2027-01-11T10:00:00Z';
     expect(problems(well, now)).toEqual([]);
     expect(problems({}, now)).toEqual(['no-backup-yet']);
-    expect(problems(well, '2027-01-11T18:30:00Z')).toEqual(['backup-too-old']);
+    expect(problems(well, '2027-01-11T22:30:00Z')).toEqual(['backup-too-old']);
     expect(problems(well, now, { oldestUnsent: Date.parse('2027-01-11T09:40:00Z') })).toEqual([
       'changes-not-sent',
     ]);
@@ -76,6 +98,9 @@ describe('the automatic backups of a server', () => {
       'archiving-off',
       'archiving-stuck',
     ]);
+    expect(problems(well, now, { listed: false })).toEqual(['backup-not-in-storage']);
+    const failed = { ...well, failed: { drill: { at: '2027-01-11T09:59:00Z' } } };
+    expect(problems(failed, now)).toEqual(['restore-drill-failed']);
     expect(problems({ ...well, drill: undefined }, now)).toEqual(['no-restore-drill-yet']);
     expect(problems({ ...well, drill: { at: '2026-12-01T00:00:00Z' } }, now)).toEqual([
       'restore-drill-too-old',
@@ -123,23 +148,39 @@ describe('the automatic backups of a server', () => {
 
 describe('the hand-over of a piece of the change log', () => {
   let folder: string;
-  beforeEach(() => (folder = mkdtempSync(path.join(tmpdir(), 'archive-wal-'))));
-  afterEach(() => rmSync(folder, { recursive: true, force: true }));
-
-  it('copies it once, accepts the same file again, and refuses another one of that name', () => {
-    const script = path.join(folder, 'archive-wal.sh');
+  let script: string;
+  beforeEach(() => {
+    folder = mkdtempSync(path.join(tmpdir(), 'archive-wal-'));
+    script = path.join(folder, 'archive-wal.sh');
     const committed = readFileSync(path.join(REPO_ROOT, 'scripts/backup/archive-wal.sh'), 'utf8');
     const own = committed.replace('/var/run/postgresql/wal-spool', path.join(folder, 'spool'));
     expect(own).not.toBe(committed);
     writeFileSync(script, own);
-    const piece = path.join(folder, 'piece');
-    const archive = () => spawnSync('sh', [script, piece, '0001']).status;
-    writeFileSync(piece, 'one');
-    expect(archive()).toBe(0);
-    expect(readFileSync(path.join(folder, 'spool/0001'), 'utf8')).toBe('one');
-    expect(archive()).toBe(0);
-    writeFileSync(piece, 'two');
-    expect(archive()).not.toBe(0);
-    expect(readFileSync(path.join(folder, 'spool/0001'), 'utf8')).toBe('one');
+  });
+  afterEach(() => rmSync(folder, { recursive: true, force: true }));
+  /** Runs in the data folder, as PostgreSQL does. */
+  const archive = (data: string, text: string) => {
+    mkdirSync(path.join(folder, data), { recursive: true });
+    writeFileSync(path.join(folder, data, 'piece'), text);
+    return spawnSync('sh', [script, 'piece', '0001'], { cwd: path.join(folder, data) }).status;
+  };
+  const handedOver = (name: string) =>
+    readFileSync(path.join(folder, 'spool', name, '0001'), 'utf8');
+  const nameOf = (data: string) =>
+    readFileSync(path.join(folder, data, 'mondapac_backup_name'), 'utf8');
+
+  it('copies it once, accepts the same file again, and refuses another one of that name', () => {
+    expect(archive('data', 'one')).toBe(0);
+    expect(handedOver(nameOf('data'))).toBe('one');
+    expect(archive('data', 'one')).toBe(0);
+    expect(archive('data', 'two')).not.toBe(0);
+    expect(handedOver(nameOf('data'))).toBe('one');
+  });
+
+  it('keeps the pieces of two databases apart', () => {
+    expect(archive('old', 'one')).toBe(0);
+    expect(archive('new', 'two')).toBe(0);
+    expect(plan(`plan.isDatabaseName('${nameOf('new')}')`)).toBe(true);
+    expect([handedOver(nameOf('old')), handedOver(nameOf('new'))]).toEqual(['one', 'two']);
   });
 });
