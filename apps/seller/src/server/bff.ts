@@ -380,6 +380,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'certification/seller/certificates/:id',
   ],
   POST: [
+    // "This wasn't me" about one change of the payout account, and taking it back (payments); each has
+    // a second-factor code in its body.
+    'payments/seller/payout-account/changes/:id/report',
+    'payments/seller/payout-account/changes/:id/withdraw',
     'identity/seller/team/invitations/:id/resend',
     'identity/seller/team/invitations/:id/revoke',
     'identity/seller/team/accounts/:id/role',

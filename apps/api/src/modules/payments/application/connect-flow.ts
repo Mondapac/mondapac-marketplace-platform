@@ -1,15 +1,31 @@
-import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import { isPayoutReady, type AccountStatus } from '../domain/connected-account';
+import type { ReportChannel, ReportResolution } from '../domain/payout-account-report';
 import { isCoolingOff, type ChangeKind } from '../domain/payout-change';
-import type { ConnectedAccountRecord } from './ports/connected-account-store';
+import type { ConnectedAccountRecord, PayoutChangeRecord } from './ports/connected-account-store';
+import type { PayoutAccountReport } from './ports/payout-account-report-store';
 import type { PaymentsDependencies } from './payments-dependencies';
 
-/** A change of the payout destination as the seller and the admin see it: when and what kind. */
+/** What became of a change that was said to be somebody else's. */
+export interface PayoutChangeReportView {
+  readonly state: 'open' | 'withdrawn' | 'settled';
+  readonly channel: ReportChannel;
+  readonly reportedAt: Temporal.Instant;
+  readonly withdrawnAt: Temporal.Instant | null;
+  /** Stripe's payouts went on again with the report still open. */
+  readonly pauseEndedAt: Temporal.Instant | null;
+  readonly resolution: ReportResolution | null;
+  readonly resolvedAt: Temporal.Instant | null;
+}
+
+/** A change of the payout destination as the seller and the admin see it: when, what kind, reported. */
 export interface PayoutChangeView {
+  readonly id: string;
   readonly detectedAt: Temporal.Instant;
   readonly kind: ChangeKind;
+  readonly report: PayoutChangeReportView | null;
 }
 
 /** How many changes the answers list. */
@@ -30,7 +46,7 @@ export interface PayoutAccountView {
   readonly coolingOffUntil: Temporal.Instant | null;
   /** Stripe payouts are paused for the waiting period. */
   readonly payoutsPaused: boolean;
-  /** Newest first, at most {@link CHANGES_SHOWN}. */
+  /** Newest first: the last {@link CHANGES_SHOWN}, and older ones with an open report. */
   readonly changes: readonly PayoutChangeView[];
 }
 
@@ -97,14 +113,57 @@ export function viewOf(
   };
 }
 
-/** The seller's latest changes for an answer. Runs inside the caller's unit. */
+const reportView = (report: PayoutAccountReport): PayoutChangeReportView => ({
+  state:
+    report.resolvedAt !== null ? 'settled' : report.withdrawnAt !== null ? 'withdrawn' : 'open',
+  channel: report.channel,
+  reportedAt: report.reportedAt,
+  withdrawnAt: report.withdrawnAt,
+  pauseEndedAt: report.pauseEndedAt,
+  resolution: report.resolution,
+  resolvedAt: report.resolvedAt,
+});
+
+/**
+ * The seller's latest changes for an answer, and every older one whose report is still open: many new
+ * changes never push it out of sight. Runs inside the caller's unit.
+ */
 export async function changesView(
   deps: PaymentsDependencies,
   context: CallContext,
   sellerId: string,
 ): Promise<readonly PayoutChangeView[]> {
-  const rows = await deps.accounts.changesOf(context.market, sellerId, CHANGES_SHOWN);
-  return rows.map((row) => ({ detectedAt: row.detectedAt, kind: row.kind }));
+  const { market } = context;
+  const latest = await deps.accounts.changesOf(market, sellerId, CHANGES_SHOWN);
+  const open = await deps.reports.openOf(market, sellerId);
+  const older: PayoutChangeRecord[] = [];
+  for (const { changeId } of open) {
+    if (latest.some(({ id }) => id === changeId)) continue;
+    const change = await deps.reports.changeOf(market, sellerId, changeId);
+    if (change !== null) older.push(change);
+  }
+  const rows = [
+    ...latest,
+    ...older.sort((a, b) => Temporal.Instant.compare(b.detectedAt, a.detectedAt)),
+  ];
+  const reports = new Map(
+    (
+      await deps.reports.ofChanges(
+        market,
+        sellerId,
+        rows.map(({ id }) => id),
+      )
+    ).map((report) => [report.changeId, report]),
+  );
+  return rows.map((row) => {
+    const report = reports.get(row.id);
+    return {
+      id: row.id,
+      detectedAt: row.detectedAt,
+      kind: row.kind,
+      report: report === undefined ? null : reportView(report),
+    };
+  });
 }
 
 /** Stripe keeps an idempotency key 24 h; a create is repeated only well inside that time. */
@@ -121,6 +180,39 @@ async function secondFactorActiveOf(
 ): Promise<Result<boolean, PayoutAccountFailure>> {
   const described = await deps.identity.describeActor(context);
   return described.ok ? ok(described.value.secondFactorActive) : err({ code: 'access.denied' });
+}
+
+/**
+ * A current code of the seller's two-step sign-in, checked and spent. Without the factor the seller must
+ * turn it on first.
+ */
+export async function confirmOwner(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  code: unknown,
+): Promise<Result<undefined, PayoutAccountFailure>> {
+  const factor = await secondFactorActiveOf(deps, context);
+  if (!factor.ok) return factor;
+  if (!factor.value) return err({ code: 'payments.payout-account.second-factor-required' });
+  if (typeof code !== 'string') return err({ code: 'second-factor.invalid' });
+  const confirmed = await deps.identity.confirmSecondFactor(context, code);
+  if (!confirmed.ok) {
+    const failure = confirmed.error;
+    switch (failure.code) {
+      case 'second-factor.locked':
+        return err({ code: failure.code, retryAfterSeconds: failure.retryAfterSeconds });
+      case 'second-factor.invalid':
+      case 'validation.failed':
+        return err({ code: 'second-factor.invalid' });
+      case 'second-factor.unavailable':
+        return err({ code: 'payments.payout-account.second-factor-required' });
+      case 'access.unavailable':
+        return err({ code: 'payments.unavailable' });
+      default:
+        return err({ code: 'access.denied' });
+    }
+  }
+  return ok(undefined);
 }
 
 /** `view-payout-account`: the seller's own account state, from the stored row only. */
@@ -169,29 +261,9 @@ export async function openPayoutAccountLink(
   const urls = deps.policy.onboardingUrls(market);
   if (country === null || urls === null) return err({ code: 'payments.unavailable' });
 
-  // Recent confirmation: a current code of the seller's two-step sign-in, checked and spent before
-  // any write or Stripe call. Without the factor the seller must turn it on first.
-  const factor = await secondFactorActiveOf(deps, context);
-  if (!factor.ok) return factor;
-  if (!factor.value) return err({ code: 'payments.payout-account.second-factor-required' });
-  if (typeof input?.code !== 'string') return err({ code: 'second-factor.invalid' });
-  const confirmed = await deps.identity.confirmSecondFactor(context, input.code);
-  if (!confirmed.ok) {
-    const failure = confirmed.error;
-    switch (failure.code) {
-      case 'second-factor.locked':
-        return err({ code: failure.code, retryAfterSeconds: failure.retryAfterSeconds });
-      case 'second-factor.invalid':
-      case 'validation.failed':
-        return err({ code: 'second-factor.invalid' });
-      case 'second-factor.unavailable':
-        return err({ code: 'payments.payout-account.second-factor-required' });
-      case 'access.unavailable':
-        return err({ code: 'payments.unavailable' });
-      default:
-        return err({ code: 'access.denied' });
-    }
-  }
+  // Recent confirmation, checked and spent before any write or Stripe call.
+  const confirmed = await confirmOwner(deps, context, input?.code);
+  if (!confirmed.ok) return confirmed;
 
   let record: ConnectedAccountRecord | null;
   if (create) {

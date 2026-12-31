@@ -104,6 +104,53 @@ export const MAIL_PARTS = {
     ],
     { ...SIGN_IN, product: 'Loose black tea, 500 g' },
   ),
+  // A security mail (condition HP-2): it names no bank detail and not what changed, and nobody rewords what
+  // to do when it was somebody else. The help address stands in the layout, from Market config.
+  'notifications.seller-payout-account-changed': account(
+    [
+      condition(subject('Your payout account on Mondapac was changed')),
+      condition(heading('Your payout account was changed')),
+      condition(
+        paragraph(
+          'opening',
+          'What happened',
+          'A bank account was added, changed or removed on your payout account, or the payout account was closed.',
+        ),
+      ),
+      condition(
+        paragraph(
+          'was-you',
+          'When it was the seller',
+          "If this was you, you don't need to do anything. We wait a short time before we pay into a new bank account.",
+        ),
+      ),
+      condition(
+        paragraph(
+          'not-you',
+          'When it was somebody else',
+          'If this wasn\'t you, open Payout account in your seller panel now and choose "This wasn\'t me" next to the change. We then hold your payouts until we have looked into it.',
+        ),
+      ),
+      condition(
+        paragraph(
+          'no-access',
+          'When the seller cannot sign in',
+          "If you can't sign in, contact Mondapac support right away. You find the address at the end of this email.",
+        ),
+      ),
+      condition(
+        paragraph(
+          'bank-details',
+          'What we never ask for',
+          'We never ask for your bank details, password or sign-in codes by email.',
+        ),
+      ),
+      ...signInButton('Open your seller panel'),
+      accountLine,
+      footerLine,
+    ],
+    SIGN_IN,
+  ),
   // An admin asked for it. It names no amount, no bank or Stripe detail and no missing document.
   'notifications.seller-payout-account-reminder': account(
     [

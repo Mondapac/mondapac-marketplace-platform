@@ -5627,6 +5627,7 @@
         "added": "Bank account added",
         "updated": "Bank account updated",
         "removed": "Bank account removed",
+        "closed": "Payout account closed",
         "unknown": "Change"
       }
     },
@@ -5643,9 +5644,46 @@
       "unavailable": "Payments are not available right now. Try again in a few minutes.",
       "csrf": "Refresh the page and try again.",
       "denied": "You don't have permission to do this.",
+      "change-not-found": "We can't find this change any more. Refresh the page.",
+      "not-withdrawable": "This report can only be ended by our team. Contact Mondapac support.",
       "unknown": "Something went wrong on our side. Try again."
     },
-    "checked": "Checked just now"
+    "checked": "Checked just now",
+    "report": {
+      "held": {
+        "title": "Your payouts are on hold",
+        "body": "A change of this payout account was reported as not yours. We send you no money until our team has looked into it with you. Your orders and sales go on."
+      },
+      "no-second-factor": "Is one of these changes not yours? Turn on two-step sign-in to report it here, or contact Mondapac support.",
+      "cancel": "Cancel",
+      "report": {
+        "button": "This wasn't me",
+        "button-label": "This wasn't me: {change}, {date}",
+        "title": "Report this change?",
+        "body": "We stop sending you money right away, and payouts to the bank are paused for up to 14 days from the change. Our team then looks into it with you. Your orders and sales go on.",
+        "security": "Also change your password on the Security page. That signs out your other devices.",
+        "confirm": "Report and hold payouts",
+        "code": "report this change of your payout account",
+        "done": "Reported. Your payouts are on hold."
+      },
+      "withdraw": {
+        "button": "It was me",
+        "button-label": "It was me: {change}, {date}",
+        "title": "Was this change yours after all?",
+        "body": "Your payouts stay on hold until someone on our team has confirmed it.",
+        "confirm": "Yes, it was me",
+        "code": "say that this change of your payout account was yours",
+        "done": "Thank you. Our team will confirm it."
+      },
+      "state": {
+        "open": "You reported on {date} that this wasn't you. Our team is looking into it.",
+        "support": "Mondapac support reported this change for you on {date}. Contact support if you have a question.",
+        "withdrawn": "You said on {date} that this change was yours. Our team still has to confirm it.",
+        "pause-ended": "The pause at Stripe ended on {date}: money already in your Stripe account can be paid to the bank again. We still send no new money.",
+        "settled": "Our team confirmed this change on {date}.",
+        "closed": "Our team ended this report on {date}: the payout account is closed."
+      }
+    }
   },
   "route": {
     "loading": "Loading the page",

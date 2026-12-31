@@ -3,17 +3,22 @@
 export const VIEW_PERMISSION = 'payments.connected-account.view';
 /** Check now and Remind seller; the API asks for it beside the view key. */
 export const FOLLOW_UP_PERMISSION = 'payments.connected-account.follow-up';
+/** Report a change for a seller's owner, and settle such a report ("this wasn't me"). */
+export const REPORT_PERMISSION = 'payments.payout-account-report.manage';
 
 /** What an admin may do and open from a seller account. */
 export interface AccountsAccess {
   /** Check now and Remind seller. */
   readonly followUp: boolean;
+  /** Report a change for the owner, and settle a report. */
+  readonly reports: boolean;
   readonly sellers: boolean;
   readonly payouts: boolean;
   readonly heldMoney: boolean;
 }
 export const accountsAccess = (permissionKeys: readonly string[]): AccountsAccess => ({
   followUp: permissionKeys.includes(FOLLOW_UP_PERMISSION),
+  reports: permissionKeys.includes(REPORT_PERMISSION),
   sellers: permissionKeys.includes('sellers.seller.view'),
   payouts: permissionKeys.includes('commission-payouts.payout.view'),
   heldMoney: permissionKeys.includes('commission-payouts.settlement.view'),
@@ -23,7 +28,7 @@ export const accountsAccess = (permissionKeys: readonly string[]): AccountsAcces
 export const STATUSES = ['not-started', 'pending', 'enabled', 'restricted', 'rejected'] as const;
 export type AccountStatus = (typeof STATUSES)[number];
 
-export const CHANGE_KINDS = ['initial', 'added', 'updated', 'removed'] as const;
+export const CHANGE_KINDS = ['initial', 'added', 'updated', 'removed', 'closed'] as const;
 
 export interface ConnectedAccountRow {
   readonly sellerId: string;
@@ -38,9 +43,25 @@ export interface ConnectedAccountRow {
   readonly createdAt: string;
 }
 
+/** "This wasn't me" about one change. */
+export interface PayoutChangeReport {
+  /** `withdrawn`: the owner took it back; an admin still has to settle it. */
+  readonly state: string;
+  /** `seller-panel` or `support`. */
+  readonly channel: string;
+  readonly reportedAt: string;
+  readonly withdrawnAt: string | null;
+  /** Stripe's payouts went on again (after 14 days) with the report still open. */
+  readonly pauseEndedAt: string | null;
+  readonly resolution: string | null;
+  readonly resolvedAt: string | null;
+}
+
 export interface ConnectedAccountChange {
+  readonly id: string;
   readonly detectedAt: string;
   readonly kind: string;
+  readonly report: PayoutChangeReport | null;
 }
 
 export interface ConnectedAccountDetail extends ConnectedAccountRow {

@@ -4642,6 +4642,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       'push-delivery-failing',
       'wallet-books-mismatch',
       'cancels-held',
+      'payout-account-reported',
       'order-credit-stuck',
       'email-code-cap',
       'system-request-overdue',

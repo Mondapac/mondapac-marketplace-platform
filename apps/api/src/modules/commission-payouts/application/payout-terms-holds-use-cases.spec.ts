@@ -37,7 +37,9 @@ import type { LedgerRepository } from './ports/ledger.repository';
 import { ListSellerPayoutHolds } from './use-cases/list-seller-payout-holds.use-case';
 import { NoteSellerReinstated } from './use-cases/note-seller-reinstated.use-case';
 import { PlacePayoutHold } from './use-cases/place-payout-hold.use-case';
+import { payoutReportSubscriptions } from '../presentation/subscribers/payout-report.subscriptions';
 import { payoutReviewSubscriptions } from '../presentation/subscribers/payout-review.subscriptions';
+import { PlacePayoutReportHold } from './use-cases/place-payout-report-hold.use-case';
 import { PlacePayoutReviewHold } from './use-cases/place-payout-review-hold.use-case';
 import { PlaceSellerSuspendedHold } from './use-cases/place-seller-suspended-hold.use-case';
 import { RecordSellerOrderDelivered } from './use-cases/record-seller-order-delivered.use-case';
@@ -399,6 +401,50 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
       expect(stores.holds.rows.size).toBe(0);
       await tell('review', 7);
       expect(stores.holds.rows.size).toBe(1);
+    });
+  });
+
+  describe('the hold of "this wasn\'t me" about the payout account', () => {
+    const REPORT = id<'PayoutAccountReport'>(0xe1);
+    const report = (n: number, reportId: string = REPORT, context = system) =>
+      new PlacePayoutReportHold(gate, deps).execute(context, {
+        delivery: delivery(n, 'commission-payouts.place-payout-report-hold'),
+        sellerId: SELLER_A,
+        reportId,
+      });
+
+    it('places one system hold on the whole seller, once per report', async () => {
+      expect(await report(1)).toEqual(ok('placed'));
+      expect(await report(1)).toEqual(ok('already-placed'));
+      expect(await report(2)).toEqual(ok('already-placed'));
+      expect([...stores.holds.rows.values()]).toMatchObject([
+        {
+          ...{ sellerId: SELLER_A, sellerOrderId: null, reason: 'admin-review' },
+          ...{ origin: 'system', sourceRef: REPORT, releasedAt: null },
+        },
+      ]);
+      // A second report is a second hold: releasing the first lets nothing go.
+      expect(await report(3, id(0xe2))).toEqual(ok('placed'));
+      expect(stores.holds.rows.size).toBe(2);
+    });
+
+    it('takes ids only, and only from the system', async () => {
+      expect(await report(4, 'nope')).toEqual(err({ code: 'validation.failed' }));
+      expect(await report(5, REPORT, admin)).toEqual(err({ code: 'access.denied' }));
+      expect(stores.holds.rows.size).toBe(0);
+    });
+
+    it('answers the event of payments, and throws a refusal so that it is tried again', async () => {
+      const [entry] = payoutReportSubscriptions(new PlacePayoutReportHold(gate, deps));
+      const tell = (reportId: string, n: number) =>
+        entry!.handle(
+          { payload: { reportId, sellerId: SELLER_A } } as never,
+          delivery(n, entry!.name),
+          system as never,
+        );
+      await tell(REPORT, 6);
+      expect(stores.holds.rows.size).toBe(1);
+      await expect(tell('nope', 7)).rejects.toThrow('refused: validation.failed');
     });
   });
 

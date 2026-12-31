@@ -54,7 +54,10 @@ export {
 export {
   DisputeChanged,
   FeeCharged,
+  PayoutAccountChangedEvent,
+  PayoutAccountChangeReportedEvent,
   PayoutAccountReminderRequestedEvent,
+  PayoutAccountReportNotedEvent,
   TransferChanged,
 } from '../domain/events';
 export type {
@@ -74,11 +77,13 @@ export type {
   TransferRefusalCode,
   TransferState,
 } from './payments.facade';
+export { REPORT_NEWS, type ReportNews } from '../domain/payout-account-report';
 export {
   PAYMENTS_CONNECTED_ACCOUNT_FOLLOW_UP,
   PAYMENTS_CONNECTED_ACCOUNT_VIEW,
   PAYMENTS_CUSTOMER_PAYMENT_VIEW,
   PAYMENTS_PAYOUT_ACCOUNT_MANAGE,
+  PAYMENTS_PAYOUT_ACCOUNT_REPORT_MANAGE,
   PAYMENTS_PAYOUT_ACCOUNT_VIEW,
   PAYMENTS_PERMISSIONS,
   PAYMENTS_STRIPE_EVENT_VIEW,

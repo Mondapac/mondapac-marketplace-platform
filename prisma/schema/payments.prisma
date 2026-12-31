@@ -113,10 +113,11 @@ model PaymentsPayoutAccountChange {
   id              String                   @db.Uuid
   tenantId        String                   @map("tenant_id")
   sellerId        String                   @map("seller_id") @db.Uuid
-  /// initial, added, updated or removed (CHECK).
+  /// initial, added, updated, removed or closed (CHECK).
   kind            String
   detectedAt      DateTime                 @map("detected_at") @db.Timestamptz(6)
-  /// The waiting period this change started or extended to; null for the initial destination.
+  /// The waiting period this change started or extended to; null for the initial destination and for
+  /// a closed account.
   coolingOffUntil DateTime?                @map("cooling_off_until") @db.Timestamptz(6)
   /// The Stripe event that reported it (evt_...): stored once, so a repeated event adds nothing.
   /// Null only for a change found by the live check before a transfer (detected_by live-check).
@@ -124,11 +125,43 @@ model PaymentsPayoutAccountChange {
   /// webhook or live-check (CHECK).
   detectedBy      String                   @default("webhook") @map("detected_by")
   account         PaymentsConnectedAccount @relation(fields: [marketId, sellerId], references: [marketId, sellerId])
+  reports         PaymentsPayoutAccountChangeReport[]
 
   @@id([marketId, id])
   @@unique([marketId, sourceEventId])
+  @@unique([marketId, id, sellerId])
   @@index([marketId, sellerId, detectedAt(sort: Desc)])
   @@map("payout_account_changes")
+  @@schema("payments")
+}
+
+/// "This wasn't me": a change of the payout account that its owner, or support for the owner, says was
+/// not theirs (condition HP-2). One per change, never deleted; each step is written once (trigger).
+model PaymentsPayoutAccountChangeReport {
+  marketId                  String    @map("market_id") @db.VarChar(8)
+  id                        String    @db.Uuid
+  tenantId                  String    @map("tenant_id")
+  changeId                  String    @map("change_id") @db.Uuid
+  sellerId                  String    @map("seller_id") @db.Uuid
+  /// seller-panel or support (CHECK).
+  channel                   String
+  /// The Seller Owner, or the admin for `support`.
+  reportedByAccountId       String    @map("reported_by_account_id") @db.Uuid
+  reportedAt                DateTime  @map("reported_at") @db.Timestamptz(6)
+  ownerWithdrawnByAccountId String?   @map("owner_withdrawn_by_account_id") @db.Uuid
+  ownerWithdrawnAt          DateTime? @map("owner_withdrawn_at") @db.Timestamptz(6)
+  /// When Stripe's payouts went on again although nobody had settled the report (after 14 days).
+  pauseEndedAt              DateTime? @map("pause_ended_at") @db.Timestamptz(6)
+  resolvedByAccountId       String?   @map("resolved_by_account_id") @db.Uuid
+  /// owner-confirmed (only after the owner withdrew, never for `support`) or account-closed (CHECK).
+  resolutionCode            String?   @map("resolution_code")
+  resolvedAt                DateTime? @map("resolved_at") @db.Timestamptz(6)
+
+  change PaymentsPayoutAccountChange @relation(fields: [marketId, changeId, sellerId], references: [marketId, id, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, id])
+  @@unique([marketId, changeId, sellerId])
+  @@map("payout_account_change_reports")
   @@schema("payments")
 }
 

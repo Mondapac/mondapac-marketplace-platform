@@ -31,6 +31,7 @@ import {
   COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT,
   COMMISSION_PAYOUTS_RATE_EDIT,
 } from '../../commission-payouts';
+import { PAYMENTS_PAYOUT_ACCOUNT_REPORT_MANAGE } from '../../payments';
 import { REVIEWS_MODERATION_QUEUE, REVIEWS_SELLER_VIEW } from '../../reviews';
 import { PRICING_PRICE_HOLD_DECIDE, PRICING_PRICE_VIEW } from '../../pricing';
 import {
@@ -78,6 +79,7 @@ import {
   ADMIN_WALLET_LIMIT_CHANGED,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
+  ADMIN_PAYOUT_ACCOUNT_REPORTED,
   ADMIN_SLIDER_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_MAIL_DELIVERY_PROBLEM,
@@ -388,6 +390,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
     rule: { kind: 'permissions', allOf: [SETTINGS_SIGN_IN_METHODS_VIEW.key] },
   },
   // The admins who see the acceptance rules and the store hours switch see that sellers cannot answer.
+  // The admin who can settle the report.
+  [ADMIN_PAYOUT_ACCOUNT_REPORTED]: {
+    name: 'notifications.see-admin-payout-account-report-notices',
+    rule: { kind: 'permissions', allOf: [PAYMENTS_PAYOUT_ACCOUNT_REPORT_MANAGE.key] },
+  },
   [ADMIN_CANCELS_HELD]: {
     name: 'notifications.see-admin-cancels-held-notices',
     rule: { kind: 'permissions', allOf: [SETTINGS_ORDER_ACCEPTANCE_VIEW.key] },

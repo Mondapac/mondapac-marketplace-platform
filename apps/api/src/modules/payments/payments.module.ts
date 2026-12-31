@@ -122,6 +122,13 @@ import type { MoneyCheckDependencies } from './application/money-check-dependenc
 import { STRIPE_MONEY_READER } from './application/ports/stripe-money-reader';
 import { TransferByKeyQuery } from './application/use-cases/transfer-by-key.use-case';
 import { TransferOfQuery } from './application/use-cases/transfer-of.use-case';
+import type { AdminReportDependencies } from './application/account-report-flow';
+import { PAYOUT_ACCOUNT_REPORT_STORE } from './application/ports/payout-account-report-store';
+import { ReportPayoutAccountChange } from './application/use-cases/report-payout-account-change.use-case';
+import { ReportPayoutAccountChangeForSeller } from './application/use-cases/report-payout-account-change-for-seller.use-case';
+import { ResolvePayoutAccountReport } from './application/use-cases/resolve-payout-account-report.use-case';
+import { WithdrawPayoutAccountReport } from './application/use-cases/withdraw-payout-account-report.use-case';
+import { AdminPayoutReportsController } from './presentation/admin-payout-reports.controller';
 import { ViewPayoutAccount } from './application/use-cases/view-payout-account.use-case';
 import { ReceiveStripeEvent } from './application/use-cases/receive-stripe-event.use-case';
 import {
@@ -201,6 +208,7 @@ const PORTS: readonly [keyof PaymentsDependencies, InjectionToken][] = [
   ['ordering', ORDERING_FACADE],
   ['accounts', CONNECTED_ACCOUNT_STORE],
   ['connect', CONNECT_GATEWAY],
+  ['reports', PAYOUT_ACCOUNT_REPORT_STORE],
   ['transfers', TRANSFER_STORE],
   ['permits', TRANSFER_PERMIT_STORE],
   ['transferGateway', STRIPE_TRANSFER_GATEWAY],
@@ -246,6 +254,28 @@ function viewUseCaseProvider<U>(type: ViewUseCaseClass<U>): FactoryProvider<U> {
         Object.fromEntries(
           VIEW_PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as AdminAccountViewDependencies,
+      ),
+  };
+}
+
+type ReportUseCaseClass<U> = new (gate: UseCaseGate, deps: AdminReportDependencies) => U;
+
+const REPORT_PORTS: readonly [keyof AdminReportDependencies, InjectionToken][] = [
+  ...VIEW_PORTS,
+  ['stepUp', STEP_UP_CONSUMER],
+];
+
+/** An admin's steps on a "this wasn't me" (condition HP-2): the one-account view and the code. */
+function reportUseCaseProvider<U>(type: ReportUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...REPORT_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          REPORT_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as AdminReportDependencies,
       ),
   };
 }
@@ -345,6 +375,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     StripeWebhookController,
     SellerPayoutAccountController,
     AdminConnectedAccountsController,
+    AdminPayoutReportsController,
     AdminCustomerPaymentsController,
     AdminStripeEventsController,
   ],
@@ -387,6 +418,10 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(ConnectPayoutAccount),
     useCaseProvider(OpenPayoutAccountLink),
     useCaseProvider(ViewPayoutAccount),
+    useCaseProvider(ReportPayoutAccountChange),
+    useCaseProvider(WithdrawPayoutAccountReport),
+    reportUseCaseProvider(ReportPayoutAccountChangeForSeller),
+    reportUseCaseProvider(ResolvePayoutAccountReport),
     useCaseProvider(PayoutReadinessQuery),
     useCaseProvider(DisputeOfQuery),
     useCaseProvider(InstructTransfer),

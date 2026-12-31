@@ -277,6 +277,8 @@ import { SELLER_FIRST_DAYS_REPOSITORY } from './application/ports/seller-first-d
 import type { SellerFirstDaysDependencies } from './application/seller-first-days-flow';
 import { RecordApprovedSeller } from './application/use-cases/record-approved-seller.use-case';
 import { SendFirstProductLiveMail } from './application/use-cases/send-first-product-live-mail.use-case';
+import { SendPayoutAccountChangedMail } from './application/use-cases/send-payout-account-changed-mail.use-case';
+import { payoutAccountChangeSubscriptions } from './presentation/subscribers/payout-account-change.subscriptions';
 import { SendPayoutAccountReminderMail } from './application/use-cases/send-payout-account-reminder-mail.use-case';
 import { payoutAccountReminderSubscriptions } from './presentation/subscribers/payout-account-reminder.subscriptions';
 import { SendNoProductReminders } from './application/use-cases/send-no-product-reminders.use-case';
@@ -1247,6 +1249,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     sellerFirstDaysProvider(SendFirstProductLiveMail),
     sellerFirstDaysProvider(SendNoProductReminders),
     sellerFirstDaysProvider(SendPayoutAccountReminderMail),
+    sellerFirstDaysProvider(SendPayoutAccountChangedMail),
     offerQueueBacklogProvider,
     seoIndexingMailProvider,
     creditSettledMailProvider,
@@ -1404,6 +1407,14 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       'notifications',
       [SendPayoutAccountReminderMail],
       (mail: SendPayoutAccountReminderMail) => payoutAccountReminderSubscriptions(mail),
+    ),
+    // Condition HP-2: the owner hears of every change of the payout account, the admins of a "this
+    // wasn't me".
+    registerSubscriptionsFrom(
+      'notifications',
+      [SendPayoutAccountChangedMail, RecordAdminReviewNotice],
+      (mail: SendPayoutAccountChangedMail, adminNotice: RecordAdminReviewNotice) =>
+        payoutAccountChangeSubscriptions(mail, adminNotice),
     ),
     registerJobsFrom(
       'notifications',

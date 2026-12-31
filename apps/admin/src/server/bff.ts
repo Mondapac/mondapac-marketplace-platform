@@ -1700,6 +1700,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Read one seller account at Stripe now, and ask for the one reminder of the day (payments).
     'payments/admin/connected-accounts/:id/check',
     'payments/admin/connected-accounts/:id/remind',
+    // "This wasn't me" about a payout account change: for the owner, and settling it (payments); both
+    // behind a two-step code for this change.
+    'payments/admin/connected-accounts/:id/changes/:id/report',
+    'payments/admin/connected-accounts/:id/changes/:id/resolve',
     // Delete a buyer's account for them, from a support ticket (customers), behind a two-step code.
     'customers/admin/buyers/:id/deletion-requests',
     // Publish, hide, restore or remove a buyer review, or dismiss its reports (reviews); all but

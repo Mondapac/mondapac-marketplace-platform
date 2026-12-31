@@ -65,6 +65,12 @@ import type {
   PayoutChangeRecord,
 } from '../../src/modules/payments/application/ports/connected-account-store';
 import type {
+  PayoutAccountReport,
+  PayoutAccountReportStore,
+} from '../../src/modules/payments/application/ports/payout-account-report-store';
+import type { ReportResolution } from '../../src/modules/payments/domain/payout-account-report';
+import { laterOf } from '../../src/modules/payments/domain/payout-change';
+import type {
   ConnectFailure,
   ConnectGateway,
   NormalPayoutSchedule,
@@ -561,7 +567,8 @@ export function accountEvent(fields: {
     | 'balance_settings.updated'
     | 'account.external_account.created'
     | 'account.external_account.updated'
-    | 'account.external_account.deleted';
+    | 'account.external_account.deleted'
+    | 'account.application.deauthorized';
   readonly livemode?: boolean;
   readonly account?: string | null;
   readonly marketId?: string;
@@ -570,6 +577,7 @@ export function accountEvent(fields: {
   const capability = fields.type === 'capability.updated';
   const external = fields.type?.startsWith('account.external_account.') === true;
   const balanceSettings = fields.type === 'balance_settings.updated';
+  const left = fields.type === 'account.application.deauthorized';
   return {
     id: fields.id ?? 'evt_test_acct_0001',
     object: 'event',
@@ -586,14 +594,16 @@ export function accountEvent(fields: {
             }
           : external
             ? { id: 'ba_test_0001', object: 'bank_account', account }
-            : {
-                id: account,
-                object: 'account',
-                metadata: {
-                  market_id: fields.marketId ?? 'AU',
-                  seller_id: 'from-payload-not-trusted',
+            : left
+              ? { id: 'ca_test_0001', object: 'application', name: 'Mondapac' }
+              : {
+                  id: account,
+                  object: 'account',
+                  metadata: {
+                    market_id: fields.marketId ?? 'AU',
+                    seller_id: 'from-payload-not-trusted',
+                  },
                 },
-              },
     },
   };
 }
@@ -703,13 +713,41 @@ export class MemoryAccountStore implements ConnectedAccountStore {
       ...row,
       lastChangeId: change.id,
       coolingOffUntil: until,
-      payoutsPausedUntil: until,
+      payoutsPausedUntil: laterOf(until, row.payoutsPausedUntil),
       ...(change.externalAccountHmac === undefined
         ? {}
         : { externalAccountHmac: change.externalAccountHmac }),
     });
     this.changes.push({ ...change, market: market.marketId, sellerId });
     return Promise.resolve('recorded' as const);
+  }
+  markClosed(market: MarketContext, sellerId: string, at: Temporal.Instant) {
+    const row = this.rows.get(this.key(market, sellerId));
+    if (row === undefined || row.status === 'rejected') return Promise.resolve(false);
+    this.rows.set(this.key(market, sellerId), {
+      ...row,
+      status: 'rejected',
+      transfersActive: false,
+      payoutsEnabled: false,
+      lastReadAt: at,
+    });
+    return Promise.resolve(true);
+  }
+  movePause(
+    market: MarketContext,
+    sellerId: string,
+    from: Temporal.Instant | null,
+    until: Temporal.Instant,
+  ) {
+    const row = this.rows.get(this.key(market, sellerId));
+    if (
+      row === undefined ||
+      row.payoutsPausedUntil?.epochMilliseconds !== from?.epochMilliseconds
+    ) {
+      return Promise.resolve(false);
+    }
+    this.rows.set(this.key(market, sellerId), { ...row, payoutsPausedUntil: until });
+    return Promise.resolve(true);
   }
   /** Seller ids whose row was locked for a transfer, in order (the unit that reserved it). */
   readonly locks: string[] = [];
@@ -763,6 +801,7 @@ export class MemoryAccountStore implements ConnectedAccountStore {
       [...this.rows.values()]
         .filter((row) => {
           if (row.market !== market.marketId || row.accountRef === null) return false;
+          if (row.status === 'rejected') return false;
           const paused =
             row.payoutsPausedUntil !== null && row.payoutsPausedUntil.epochMilliseconds > at;
           const applied = row.payoutScheduleApplied ?? 'normal';
@@ -799,6 +838,75 @@ export class MemoryAccountStore implements ConnectedAccountStore {
       payoutScheduleRevision: expectedRevision + 1,
     });
     return Promise.resolve(true);
+  }
+}
+
+/** The reports over the changes of a {@link MemoryAccountStore}; each step is written once, as in the database. */
+export class MemoryReportStore implements PayoutAccountReportStore {
+  readonly rows: (PayoutAccountReport & { market: string })[] = [];
+  constructor(private readonly accounts: MemoryAccountStore = new MemoryAccountStore()) {}
+  changeOf(market: MarketContext, sellerId: string, changeId: string) {
+    return Promise.resolve(
+      this.accounts.changes.find(
+        (c) => c.market === market.marketId && c.sellerId === sellerId && c.id === changeId,
+      ) ?? null,
+    );
+  }
+  ofChanges(market: MarketContext, sellerId: string, changeIds: readonly string[]) {
+    return Promise.resolve(
+      this.rows.filter(
+        (r) =>
+          r.market === market.marketId && r.sellerId === sellerId && changeIds.includes(r.changeId),
+      ),
+    );
+  }
+  openOf(market: MarketContext, sellerId: string) {
+    return Promise.resolve(
+      this.rows.filter(
+        (r) => r.market === market.marketId && r.sellerId === sellerId && r.resolvedAt === null,
+      ),
+    );
+  }
+  insert(market: MarketContext, report: Parameters<PayoutAccountReportStore['insert']>[1]) {
+    if (this.rows.some((r) => r.market === market.marketId && r.changeId === report.changeId)) {
+      return Promise.resolve(false);
+    }
+    this.rows.push({
+      ...report,
+      market: market.marketId,
+      withdrawnAt: null,
+      pauseEndedAt: null,
+      resolution: null,
+      resolvedAt: null,
+    });
+    return Promise.resolve(true);
+  }
+  #step(
+    market: MarketContext,
+    reportId: string,
+    free: (row: PayoutAccountReport) => boolean,
+    change: Partial<PayoutAccountReport>,
+  ) {
+    const index = this.rows.findIndex((r) => r.market === market.marketId && r.id === reportId);
+    const row = this.rows[index];
+    if (row === undefined || row.resolvedAt !== null || !free(row)) return Promise.resolve(false);
+    this.rows[index] = { ...row, ...change };
+    return Promise.resolve(true);
+  }
+  withdraw(market: MarketContext, reportId: string, _by: string, at: Temporal.Instant) {
+    return this.#step(market, reportId, (r) => r.withdrawnAt === null, { withdrawnAt: at });
+  }
+  resolve(
+    market: MarketContext,
+    reportId: string,
+    resolution: ReportResolution,
+    _by: string,
+    at: Temporal.Instant,
+  ) {
+    return this.#step(market, reportId, () => true, { resolution, resolvedAt: at });
+  }
+  notePauseEnded(market: MarketContext, reportId: string, at: Temporal.Instant) {
+    return this.#step(market, reportId, (r) => r.pauseEndedAt === null, { pauseEndedAt: at });
   }
 }
 

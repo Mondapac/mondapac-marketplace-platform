@@ -3256,6 +3256,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['attempts', 'next_attempt_at', 'read_at', 'state'],
     },
     'payments.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
+    // "This wasn't me": a report is inserted once; only its later steps are written (trigger: once each).
+    'payments.payout_account_change_reports': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'owner_withdrawn_at',
+        'owner_withdrawn_by_account_id',
+        'pause_ended_at',
+        'resolution_code',
+        'resolved_at',
+        'resolved_by_account_id',
+      ],
+    },
     'payments.payout_account_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'payments.payout_account_reminders': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Package 6c: a transfer is inserted once; only its state, Stripe id, reversed amount, send

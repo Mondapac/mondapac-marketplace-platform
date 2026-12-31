@@ -1116,6 +1116,15 @@ describe('relay of the payout account', () => {
     expect((await relay(config, get(link.join('/')), link, upstream)).status).toBe(404);
     const other = [...base, 'other'];
     expect((await relay(config, post(other.join('/')), other, upstream)).status).toBe(404);
+    const change = [...base, 'changes', '0190a000-0000-7000-8000-0000000000a1'];
+    for (const [step, status] of [
+      ['report', 200],
+      ['withdraw', 200],
+      ['resolve', 404],
+    ] as const) {
+      const path = [...change, step];
+      expect((await relay(config, post(path.join('/')), path, upstream)).status).toBe(status);
+    }
   });
 });
 
