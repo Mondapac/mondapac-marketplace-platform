@@ -84,7 +84,7 @@ describe('per-seller card and bars in the checkout summary', () => {
     const kedron = idOf(TWO, 'Kedron Halal Butchers');
     const paddington = idOf(TWO, 'Paddington Bakehouse');
     const view = perSeller(TWO, [entry(kedron, 3000, 700), entry(paddington, 2000, 0)]);
-    const { container } = render(wrap(<SellerGroups view={view} delivery photos={false} />, TWO));
+    const { container } = render(wrap(<SellerGroups view={view} delivery />, TWO));
     expect(screen.getByText('Free delivery: 1 of 2 sellers')).toBeTruthy();
     const dots = container.querySelectorAll('.fdd i');
     expect(dots).toHaveLength(2);
@@ -107,7 +107,7 @@ describe('per-seller card and bars in the checkout summary', () => {
       [kedron]: instant(1290),
       [paddington]: instant(1290),
     });
-    render(wrap(<SellerGroups view={view} delivery photos={false} />, TWO));
+    render(wrap(<SellerGroups view={view} delivery />, TWO));
     const free = screen.getByRole('region', { name: 'Paddington Bakehouse' });
     expect(within(free).getByText('Free')).toBeTruthy();
     expect(free.querySelector('s')!.textContent).toBe('A$12.90');
@@ -146,7 +146,7 @@ describe('per-seller card and bars in the checkout summary', () => {
     render(
       wrap(
         <>
-          <SellerGroups view={view} delivery photos={false} />
+          <SellerGroups view={view} delivery />
           <SummaryTotals view={view} />
         </>,
         TWO,
@@ -165,7 +165,7 @@ describe('per-seller card and bars in the checkout summary', () => {
     const kedron = idOf(TWO, 'Kedron Halal Butchers');
     const paddington = idOf(TWO, 'Paddington Bakehouse');
     const view = perSeller(TWO, [entry(kedron, 3000, 0), entry(paddington, 2000, 0)]);
-    const { container } = render(wrap(<SellerGroups view={view} delivery photos={false} />, TWO));
+    const { container } = render(wrap(<SellerGroups view={view} delivery />, TWO));
     expect(screen.getByText('Free delivery: 2 of 2 sellers')).toBeTruthy();
     expect(container.querySelector('.fdc.fds.on')).not.toBeNull();
   });
@@ -173,7 +173,7 @@ describe('per-seller card and bars in the checkout summary', () => {
   it('with one seller, shows the full card in that seller’s words and no extra bar', () => {
     const cart = line('sourdough', 1);
     const view = perSeller(cart, [entry(idOf(cart, 'Paddington Bakehouse'), 2000, 650)]);
-    const { container } = render(wrap(<SellerGroups view={view} delivery photos={false} />, cart));
+    const { container } = render(wrap(<SellerGroups view={view} delivery />, cart));
     expect(screen.getByText('A$6.50 to free delivery')).toBeTruthy();
     expect(screen.getByText('Add more from this seller')).toBeTruthy();
     expect(container.querySelector('.sfb')).toBeNull();

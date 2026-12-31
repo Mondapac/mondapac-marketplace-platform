@@ -62,7 +62,7 @@ describe('free-delivery card', () => {
       remaining: aud(1070),
       reached: false,
     });
-    const { container } = render(wrap(<SellerGroups view={view} delivery photos={false} />, TWO));
+    const { container } = render(wrap(<SellerGroups view={view} delivery />, TWO));
     const card = screen.getByRole('status');
     expect(within(card).getByText('A$10.70 to free delivery')).toBeTruthy();
     expect(within(card).getByText('Add from any seller in this order')).toBeTruthy();
@@ -73,11 +73,11 @@ describe('free-delivery card', () => {
 
   it('turns to the reached state, and is absent when the server says nothing', () => {
     const reached = withFree(TWO, { threshold: aud(8000), remaining: aud(0), reached: true });
-    const first = render(wrap(<SellerGroups view={reached} delivery photos={false} />, TWO));
+    const first = render(wrap(<SellerGroups view={reached} delivery />, TWO));
     expect(screen.getByText('You get free delivery')).toBeTruthy();
     expect(first.container.querySelector('.fdc.on')).not.toBeNull();
     cleanup();
-    render(wrap(<SellerGroups view={withFree(TWO, null)} delivery photos={false} />, TWO));
+    render(wrap(<SellerGroups view={withFree(TWO, null)} delivery />, TWO));
     expect(screen.queryByText(/free delivery/i)).toBeNull();
   });
 });
@@ -85,7 +85,7 @@ describe('free-delivery card', () => {
 describe('seller link in the checkout summary', () => {
   it('makes the whole seller header one link to the store page, from checkout', () => {
     const view = withFree(TWO, null);
-    render(wrap(<SellerGroups view={view} delivery photos={false} />, TWO));
+    render(wrap(<SellerGroups view={view} delivery />, TWO));
     const link = screen.getByRole('link', { name: 'Shop more from Kedron Halal Butchers' });
     expect(link.getAttribute('href')).toBe('/s/kedron?from=checkout');
     expect(within(link).getByText('Kedron Halal Butchers')).toBeTruthy();
@@ -107,7 +107,7 @@ describe('seller link in the checkout summary', () => {
     render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
         <StoreProvider cartSource={source} initialCart={TWO}>
-          <SellerGroups view={view} delivery photos={false} />
+          <SellerGroups view={view} delivery />
         </StoreProvider>
       </NextIntlClientProvider>,
     );
