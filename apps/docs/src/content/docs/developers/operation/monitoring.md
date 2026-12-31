@@ -55,6 +55,8 @@ Example: a seller reports an error at 10:42.
 | `connections.not-opened` | A saved key cannot be read |
 | `audit.…` with `"alert": true` | The check of the audit log found something, such as a changed or missing row. Treat it as an incident |
 
+`audit.anchor.failed` is the one of these that is no finding: the copy outside the server could not be written or read. It comes once per outage, not each minute.
+
 ## The alerts in the panel
 
 **Security › Alerts** shows what needs a person: unusual changes, failed checks of the books, and signs of misuse. **Security › On call** says who is responsible this week. Money has a page of its own, **Accounting › Money checks**.
@@ -75,6 +77,8 @@ On a server the program is inside the container:
 docker compose --env-file .env.production -f docker-compose.prod.yml \
   exec api node dist/audit-verify.js --market AU --full
 ```
+
+When the [outside copy](/developers/operation/audit-copy/) is switched on, write `exec worker` in place of `exec api`. Only the worker can compare the rows with that copy. `outsideCopy` in the answer says whether it did: `read` is good, `incomplete` means that a part could not be read, `not-set-up` that there is no copy or that you asked the wrong container.
 
 `0` means that everything is in order, `2` that something was found, `3` that the check did not finish (it ran out of time, or a part of it could not be read). `1` means that the command itself was wrong. It only reads.
 

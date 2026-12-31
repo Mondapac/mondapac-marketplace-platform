@@ -65,6 +65,8 @@ export interface VerifyReport {
   readonly totalsAtLeast: readonly AuditAlertCode[];
   /** False when the budget ran out or the anchors could not be read (`audit.verify.incomplete`). */
   readonly complete: boolean;
+  /** Whether the chain was held against its copy outside the server (check (f)). */
+  readonly outsideCopy: 'not-set-up' | 'read' | 'incomplete';
 }
 
 /** The state of the walk along one epoch's chain. */
@@ -486,6 +488,8 @@ export class AuditVerifier {
       findingTotals,
       totalsAtLeast: [...atLeast],
       complete,
+      outsideCopy:
+        this.anchorSource === null ? 'not-set-up' : missing === null ? 'read' : 'incomplete',
     };
     this.logger.log({
       msg: 'audit.verify.done',

@@ -37,6 +37,13 @@ export const CHECKPOINT_ROWS = 10_000n;
 /** An anchor that could not be sent is sent again after this long (PA 7.1 steps 5 and 6). */
 export const ANCHOR_RETRY_EVERY = Temporal.Duration.from({ minutes: 1 });
 
+/** The longest one send may take, its read-back included; the sealer waits for it. */
+export const ANCHOR_SEND_MS = 10_000;
+
+/** `audit.anchor.failed` again while the same outage lasts, and at the earliest for a new one. */
+export const ANCHOR_ALERT_AGAIN_AFTER = Temporal.Duration.from({ hours: 24 });
+export const ANCHOR_ALERT_EVERY = Temporal.Duration.from({ hours: 1 });
+
 /**
  * How many UTC dates before today the hourly check reads back from the anchor (PA 8 (f)). Two,
  * so the window is never shorter than 48 hours; the daily full check reads every anchor.

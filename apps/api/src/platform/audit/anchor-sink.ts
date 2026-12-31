@@ -18,15 +18,14 @@ export interface ChainAnchor {
 
 /**
  * The external copy of chain checkpoints (PA 8). `checkpoint` is sent after the unit that
- * inserted the checkpoint row commits; `heartbeat` once per UTC date and Market with the current
+ * inserted the checkpoint row commits, and for a head that stayed quiet for an hour; `heartbeat` once per UTC date and Market with the current
  * head, whether or not it moved, and with no checkpoint row (PA 7.1 step 6). A failed send
  * alerts `audit.anchor.failed`; the sealer continues and sends again a minute later. A send
  * that finds other content under its key rejects with {@link AnchorConflictError} and alerts
  * `audit.anchor.mismatch`.
  *
- * {@link LogAnchorSink} is bound today. The Object Lock anchor is built (`s3-anchor-store.ts`)
- * and not bound yet: the worker gets it with its own credentials (ADR-0032 decision 2), due
- * before the hardening trigger.
+ * The worker binds the Object Lock anchor (`s3-anchor-store.ts`) when `AUDIT_ANCHOR_*` is set
+ * (ADR-0032 decision 2, due before the hardening trigger), and {@link LogAnchorSink} otherwise.
  */
 export interface AnchorSink {
   checkpoint(anchor: ChainAnchor): Promise<void>;
@@ -64,9 +63,9 @@ export type AnchorScope = 'all' | 'recent';
 
 /**
  * The readable side of the anchor (PA 8 (f), `AnchorSource`): every stored version of every
- * checkpoint and heartbeat anchor of a Market and epoch. Not bound yet: the log anchor cannot be
- * read back, so check (f) is a runbook comparison against the logs until the Object Lock anchor
- * is switched on (ADR-0032 decision 2). The verifier runs check (f) whenever one is bound.
+ * checkpoint and heartbeat anchor of a Market and epoch. Null while the log anchor is bound: it
+ * cannot be read back, so check (f) is then a runbook comparison against the logs. The verifier
+ * runs check (f) whenever there is one.
  */
 export interface AnchorSource {
   /**
@@ -95,7 +94,7 @@ export interface StoredAnchor {
   readonly damaged?: boolean;
 }
 
-/** Nest token of the {@link AnchorSource}; optional. */
+/** Nest token of the {@link AnchorSource}, or null when the anchors cannot be read back. */
 export const ANCHOR_SOURCE = Symbol('ANCHOR_SOURCE');
 
 /**
