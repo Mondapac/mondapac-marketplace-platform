@@ -17,8 +17,7 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
-import { AUDIT_LOG_VIEWS } from '../application/audit-log-directory';
-import { ListAuditLog } from '../application/use-cases/list-audit-log.use-case';
+import { AUDIT_LOG_VIEWS, ListAuditLog } from '../application/use-cases/list-audit-log.use-case';
 import { ViewAuditLogEntry } from '../application/use-cases/view-audit-log-entry.use-case';
 import {
   AuditLogEntryBody,

@@ -34,7 +34,10 @@ async function failureOf(work: Promise<unknown>): Promise<{ status: number; body
 }
 
 describe('audit log routes', () => {
-  beforeEach(() => jest.spyOn(Logger.prototype, 'log').mockImplementation());
+  let logged: jest.SpyInstance;
+  beforeEach(() => {
+    logged = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+  });
   afterEach(() => jest.restoreAllMocks());
 
   it('gives the paging as numbers, refuses a bad query and is never cached', async () => {
@@ -86,6 +89,6 @@ describe('audit log routes', () => {
 
     await failureOf(controller.getList(context, { q: 'secret words' }, response));
 
-    expect(JSON.stringify(jest.mocked(Logger.prototype.log).mock.calls)).not.toContain('secret');
+    expect(JSON.stringify(logged.mock.calls)).not.toContain('secret');
   });
 });

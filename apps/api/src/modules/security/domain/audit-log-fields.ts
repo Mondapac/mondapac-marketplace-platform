@@ -50,9 +50,7 @@ const NUMBER_SETTING = 'settings.market-setting.number-changed';
 const GUARDED_SETTING = /-(?:bps|amount|minor)$/;
 
 function leafOf(kind: FieldKind): string {
-  return kind.kind === 'optional' || kind.kind === 'listOf'
-    ? leafOf(kind.of as FieldKind)
-    : kind.kind;
+  return kind.kind === 'optional' || kind.kind === 'listOf' ? leafOf(kind.of) : kind.kind;
 }
 
 /**
@@ -146,7 +144,7 @@ export function hasGuardedValue(
     (side) =>
       side !== null &&
       Object.entries(side).some(([name, kind]) =>
-        isGuardedField(definition.action, name, kind as FieldKind, targetId),
+        isGuardedField(definition.action, name, kind, targetId),
       ),
   );
 }

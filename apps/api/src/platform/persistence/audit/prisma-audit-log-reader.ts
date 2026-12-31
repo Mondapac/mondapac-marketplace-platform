@@ -280,7 +280,7 @@ class PrismaAuditLogReader implements AuditLogReader {
       targetType: filter.targetType ?? '',
       targetId: filter.targetId ?? '',
       correlationId: filter.correlationId ?? '',
-      alsoSeller: both ? filter.sellerId! : '',
+      alsoSeller: both ? filter.sellerId : '',
       ...boundsOf(filter, window),
     };
     const rows =

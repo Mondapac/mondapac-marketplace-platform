@@ -9,6 +9,9 @@ import {
   type AuditLogListPage,
 } from '../audit-log-flow';
 
+export { AUDIT_LOG_VIEWS } from '../audit-log-directory';
+export type { AuditLogListPage };
+
 /** `security.list-audit-log` (`security.audit-log.view`); see {@link listAuditLog}. */
 export class ListAuditLog extends UseCase<AuditLogInput, AuditLogListPage, AuditLogListFailure> {
   static override readonly access: AccessDeclaration = {

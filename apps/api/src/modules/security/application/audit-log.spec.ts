@@ -178,8 +178,7 @@ describe.each([['AU'], ['ZZ']] as const)('the audit log in market %s', (code) =>
         count: () => Promise.resolve(matching),
         ids: () => Promise.reject(new Error('not used')),
         byIds: () => Promise.reject(new Error('not used')),
-        entry: (_market, wanted) =>
-          Promise.resolve(rows.find((row) => row.id === (wanted as string)) ?? null),
+        entry: (_market, wanted) => Promise.resolve(rows.find((row) => row.id === wanted) ?? null),
         hasOwnAct: (_market, act) => {
           ownActs.push(act);
           return Promise.resolve(seen);

@@ -8,6 +8,8 @@ import {
   type AuditLogEntryView,
 } from '../audit-log-flow';
 
+export type { AuditLogEntryView };
+
 /** `security.view-audit-log-entry` (`security.audit-log.view`); see {@link viewAuditLogEntry}. */
 export class ViewAuditLogEntry extends UseCase<
   { readonly entryId: unknown },

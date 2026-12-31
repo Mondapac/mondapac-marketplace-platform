@@ -1,9 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type {
-  AuditLogEntryView,
-  AuditLogItem,
-  AuditLogListPage,
-} from '../application/audit-log-flow';
+import type { AuditLogListPage } from '../application/use-cases/list-audit-log.use-case';
+import type { AuditLogEntryView } from '../application/use-cases/view-audit-log-entry.use-case';
 
 const ACTORS = ['staff', 'account', 'anonymous', 'system'] as const;
 
@@ -99,7 +96,7 @@ export class AuditLogEntryBody extends AuditLogRowBody {
   sameRequest!: number;
 }
 
-function rowBody(item: Omit<AuditLogItem, 'fields'>): AuditLogRowBody {
+function rowBody(item: Omit<AuditLogListPage['items'][number], 'fields'>): AuditLogRowBody {
   return {
     id: item.id,
     occurredAt: item.occurredAt.toString(),
