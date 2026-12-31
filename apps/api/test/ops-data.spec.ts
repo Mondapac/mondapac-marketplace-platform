@@ -1077,6 +1077,157 @@ describe('the ops-data AU business details', () => {
   });
 });
 
+describe('the ops-data base profile (version 1, raw)', () => {
+  it('is the pilot set-up with no seller, product, offer or sample legal text', () => {
+    const answer = run(`
+      import { SCENARIO } from './scripts/ops-data/scenarios/AU/index.mjs';
+      import { pilotProfile } from './scripts/ops-data/scenarios/AU/pilot.mjs';
+      import { baseProfile, BASE_PACKS } from './scripts/ops-data/scenarios/AU/base.mjs';
+      const options = { adminEmail: 'launch-admin@mondapac.example' };
+      const base = baseProfile(SCENARIO, options);
+      const pilot = pilotProfile(SCENARIO, options);
+      const same = ['business', 'catalog', 'activities', 'reviewsOff', 'admin', 'reviewer'].filter(
+        (key) => JSON.stringify(base[key]) !== JSON.stringify(pilot[key]),
+      );
+      const { sellers, products, offers, content } = base;
+      console.log(JSON.stringify({ sellers, products, offers, content, same, packs: BASE_PACKS }));`);
+    const base = JSON.parse(answer.out) as {
+      sellers: unknown[];
+      products: unknown[];
+      offers: Record<string, unknown>;
+      content: { slider: { slides: { link?: string }[] }; pages: unknown[] };
+      same: string[];
+      packs: string[];
+    };
+    expect(base.sellers).toEqual([]);
+    expect(base.products).toEqual([]);
+    expect(base.offers).toEqual({});
+    expect(base.same).toEqual([]);
+    // The sellers pack is the one that publishes the sample Seller terms.
+    expect(base.packs).not.toContain('sellers');
+    expect(base.packs.at(-1)).toBe('handover');
+    // A department with no product is hidden, so a slide that links to one cannot be published.
+    expect(base.content.slider.slides.filter((slide) => slide.link !== undefined)).toEqual([]);
+  });
+});
+
+describe('the ops-data trial profile (ten sample sellers)', () => {
+  interface Trial {
+    sellers: {
+      key: string;
+      email: string;
+      abn: string;
+      certificate: null;
+      activity: string;
+      address: { postcode: string };
+    }[];
+    products: {
+      key: string;
+      name: string;
+      category: string;
+      origin: string;
+      photo: string | null;
+      attributes: Record<string, string>;
+    }[];
+    categoryPhotos: Record<string, string>;
+    offers: Record<string, { product: string; price: number; stock: number }[]>;
+    activities: { code: string; departments: string[] | null }[];
+    catalog: { categories: { slug: string; parent: string | null }[] };
+  }
+  const trial = JSON.parse(
+    run(`
+      import { SCENARIO } from './scripts/ops-data/scenarios/AU/index.mjs';
+      import { trialProfile } from './scripts/ops-data/scenarios/AU/trial.mjs';
+      const trial = trialProfile(SCENARIO, { adminEmail: 'launch-admin@mondapac.example' });
+      console.log(JSON.stringify(trial, (key, value) => (value instanceof Set ? [...value] : value)));`)
+      .out,
+  ) as Trial;
+  const parentOf = new Map(trial.catalog.categories.map((row) => [row.slug, row.parent]));
+  const departmentOf = (slug: string): string => {
+    const parent = parentOf.get(slug);
+    return parent === null || parent === undefined ? slug : departmentOf(parent);
+  };
+
+  it('has ten sellers in ten postcodes, about 250 products and about 1000 offers', () => {
+    expect(trial.sellers).toHaveLength(10);
+    for (const field of ['key', 'email', 'abn'] as const)
+      expect(new Set(trial.sellers.map((seller) => seller[field])).size).toBe(10);
+    expect(new Set(trial.sellers.map((seller) => seller.address.postcode)).size).toBe(10);
+    expect(new Set(trial.products.map((product) => product.key)).size).toBe(trial.products.length);
+    expect(trial.products.length).toBeGreaterThanOrEqual(240);
+    expect(trial.products.length).toBeLessThanOrEqual(270);
+    const offers = Object.values(trial.offers).flat();
+    expect(offers.length).toBeGreaterThanOrEqual(950);
+    expect(offers.length).toBeLessThanOrEqual(1050);
+    expect(new Set(offers.map((offer) => offer.product)).size).toBe(trial.products.length);
+    expect(offers.every((offer) => Number.isInteger(offer.price) && offer.price > 0)).toBe(true);
+  });
+
+  it('gives a picture to every category with a pictured product, one of its own', () => {
+    const wrong: string[] = [];
+    const isUnder = (slug: string, top: string): boolean =>
+      slug === top || (parentOf.get(slug) ? isUnder(parentOf.get(slug)!, top) : false);
+    const pictured = trial.products.filter((product) => product.photo !== null);
+    for (const [category, photo] of Object.entries(trial.categoryPhotos)) {
+      const owner = pictured.find((product) => product.photo === photo);
+      if (!owner || !isUnder(owner.category, category)) wrong.push(category);
+    }
+    expect(wrong).toEqual([]);
+    expect(pictured.filter((product) => !(product.category in trial.categoryPhotos))).toEqual([]);
+  });
+
+  it('fills the values the feature set of meat and of seafood requires', () => {
+    const REQUIRED: Record<string, string[]> = {
+      meat: ['species'],
+      seafood: ['seafood-species', 'wild-or-farmed'],
+    };
+    const missing = trial.products.flatMap((product) =>
+      (REQUIRED[departmentOf(product.category)] ?? [])
+        .filter((code) => product.attributes[code] === undefined)
+        .map((code) => `${product.key}: ${code}`),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('puts every product on the third level or deeper, where the API accepts products', () => {
+    const levelOf = (slug: string): number => {
+      const parent = parentOf.get(slug);
+      return parent === null || parent === undefined ? 1 : levelOf(parent) + 1;
+    };
+    const high = trial.products.filter((product) => levelOf(product.category) < 3);
+    expect(high.map((product) => `${product.key}: ${product.category}`)).toEqual([]);
+  });
+
+  it('puts every product in a known category and every offer in a department of its seller', () => {
+    const categoryOf = new Map(trial.products.map((item) => [item.key, item.category]));
+    const unknown = trial.products.filter((product) => !parentOf.has(product.category));
+    expect(unknown.map((product) => product.key)).toEqual([]);
+    const wrong = trial.sellers.flatMap((seller) => {
+      const reach = trial.activities.find((row) => row.code === seller.activity)!.departments!;
+      return trial.offers[seller.key]!.filter(
+        (offer) => !reach.includes(departmentOf(categoryOf.get(offer.product)!)),
+      ).map((offer) => `${seller.key}: ${offer.product}`);
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  it('uses each picture once, certifies nobody and writes no claim term', () => {
+    const photos = trial.products.map((product) => product.photo).filter((photo) => photo !== null);
+    expect(new Set(photos).size).toBe(photos.length);
+    expect(trial.sellers.every((seller) => seller.certificate === null)).toBe(true);
+    const { types } = JSON.parse(
+      readFileSync(path.join(REPO_ROOT, 'config/certification-seed/AU.json'), 'utf8'),
+    ) as { types: { locales: Record<string, { claimTerms: string[] }> }[] };
+    const terms = types.flatMap((type) =>
+      Object.values(type.locales).flatMap((locale) => locale.claimTerms),
+    );
+    const text = JSON.stringify([trial.products, trial.sellers]).toLowerCase();
+    expect(terms.filter((term) => new RegExp(`\\b${term.toLowerCase()}\\b`).test(text))).toEqual(
+      [],
+    );
+  });
+});
+
 describe('the ops-data pilot profile (the first launch)', () => {
   const PILOT = `
     import { SCENARIO } from './scripts/ops-data/scenarios/AU/index.mjs';

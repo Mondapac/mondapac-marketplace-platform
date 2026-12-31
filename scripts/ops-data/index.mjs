@@ -10,7 +10,8 @@
 //
 // The pilot profile builds the first launch's database (scenarios/<MARKET>/pilot.mjs) in a database
 // that carries the pilot marker, with the worker's catalog seed jobs ON; scripts\pilot-local.bat
-// runs it.
+// runs it. The base profile (scenarios/<MARKET>/base.mjs) builds version 1 the same way: the same
+// set-up with no seller and no product.
 //
 // Needs the API and the worker running (the worker with CATALOG_SEED_JOBS_OFF, see README.md) and
 // Mailpit. Runs the scenario packs of the Market in order; each pack creates only what is missing,
@@ -31,10 +32,11 @@ import {
   assertStripeTestKey,
   loadDotEnv,
 } from './guard.mjs';
-import { API, MAILPIT, sleep } from './lib.mjs';
+import { API, MAILPIT, ensureStarterActivities, sleep } from './lib.mjs';
 import { acquireRun } from './lock.mjs';
 import { adminPack } from './packs/admin.mjs';
 import { catalogPack } from './packs/catalog.mjs';
+import { categoryPicturesPack } from './packs/category-pictures.mjs';
 import { certificatesPack } from './packs/certificates.mjs';
 import { contentPack } from './packs/content.mjs';
 import { finishHandover, handoverPack } from './packs/handover.mjs';
@@ -42,7 +44,7 @@ import { languagesPack } from './packs/languages.mjs';
 import { ordersPack } from './packs/orders.mjs';
 import { backdateFirstRegularPrices } from './packs/price-history.mjs';
 import { productsPack } from './packs/products.mjs';
-import { reviewsPack } from './packs/reviews.mjs';
+import { reviewsPack, switchReviewsOn } from './packs/reviews.mjs';
 import { promotionsPack } from './packs/promotions.mjs';
 import { sellersPack } from './packs/sellers.mjs';
 import { approveOpen, useNote } from './packs/requests.mjs';
@@ -75,21 +77,40 @@ const { values } = parseArgs({
     // Save the finished database as the backup `ops-local.bat fast` restores (ops.mjs backup).
     backup: { type: 'boolean', default: false },
     // `ci` builds the small scenario of a pull request's CI run (scenarios/<MARKET>/ci.mjs): no
-    // Stripe, no content, no orders. `pilot` builds the first launch's database. Unset, the full
-    // scenario.
+    // Stripe, no content, no orders. `pilot` builds the first launch's database, `base` the same
+    // without a seller or a product (version 1), `trial` the same with ten sample sellers. Unset, the
+    // full scenario.
     profile: { type: 'string' },
   },
 });
 const market = values.market.toUpperCase();
 if (!/^[A-Z]{2}$/.test(market)) throw new Error(`--market must be a Market code such as AU`);
-if (values.profile !== undefined && !['ci', 'pilot'].includes(values.profile))
-  throw new Error(`unknown --profile ${values.profile} (profiles: ci, pilot)`);
+if (values.profile !== undefined && !['ci', 'pilot', 'base', 'trial'].includes(values.profile))
+  throw new Error(`unknown --profile ${values.profile} (profiles: ci, pilot, base, trial)`);
 const ci = values.profile === 'ci';
-const pilot = values.profile === 'pilot';
+const base = values.profile === 'base';
+const trial = values.profile === 'trial';
+// These two are built as the pilot is: same marker, same admin email, same handover.
+const pilot = values.profile === 'pilot' || base || trial;
 if (pilot && (values.only !== undefined || values.backup || values['within-reset']))
-  throw new Error('the pilot profile takes no --only, --backup or --within-reset');
-/** The packs of the pilot profile (kept in step with scenarios/<MARKET>/pilot.mjs). */
-const PILOT_DEFAULT = ['admin', 'catalog', 'sellers', 'products', 'content', 'handover'];
+  throw new Error(`the ${values.profile} profile takes no --only, --backup or --within-reset`);
+/** The packs of each profile built as the pilot is (kept in step with scenarios/<MARKET>/). */
+const PILOT_DEFAULTS = {
+  pilot: ['admin', 'catalog', 'sellers', 'products', 'content', 'handover'],
+  base: ['admin', 'catalog', 'activities', 'features', 'content', 'handover'],
+  trial: [
+    'admin',
+    'catalog',
+    'activities',
+    'features',
+    'sellers',
+    'products',
+    'category-pictures',
+    'content',
+    'handover',
+  ],
+};
+const PILOT_DEFAULT = PILOT_DEFAULTS[values.profile];
 const only =
   values.only === undefined
     ? ci
@@ -141,13 +162,16 @@ if (ci) {
     );
 }
 if (pilot) {
-  const profileFile = resolve(ROOT, 'scripts/ops-data/scenarios', market, 'pilot.mjs');
+  const name = values.profile;
+  const profileFile = resolve(ROOT, 'scripts/ops-data/scenarios', market, `${name}.mjs`);
   if (!existsSync(profileFile))
-    throw new Error(`Market ${market} has no pilot profile (${profileFile})`);
+    throw new Error(`Market ${market} has no ${name} profile (${profileFile})`);
   const profile = await import(pathToFileURL(profileFile).href);
-  SCENARIO = profile.pilotProfile(FULL_SCENARIO, { adminEmail: process.env.PILOT_ADMIN_EMAIL });
-  if (profile.PILOT_PACKS.join() !== PILOT_DEFAULT.join())
-    throw new Error('PILOT_PACKS and PILOT_DEFAULT differ');
+  SCENARIO = profile[`${name}Profile`](FULL_SCENARIO, {
+    adminEmail: process.env.PILOT_ADMIN_EMAIL,
+  });
+  if (profile[`${name.toUpperCase()}_PACKS`].join() !== PILOT_DEFAULT.join())
+    throw new Error(`the packs of the ${name} profile and PILOT_DEFAULT differ`);
   useNote(SCENARIO.note);
 }
 if (SCENARIO.market !== market)
@@ -349,11 +373,28 @@ try {
   save();
 
   // Discounts are off until an admin switches them on (a runtime row, no row means off). The pilot
-  // leaves them off: switching them on also starts the first-order discount.
-  if (!pilot) {
+  // leaves them off: switching them on also starts the first-order discount. Version 1 (base)
+  // and the trial have every section on.
+  if (!pilot || base || trial) {
     log('[promotions] Switch promotions on for the Market');
     await promotionsPack({ admin, reviewer, log });
     state.packs = { ...state.packs, promotions: 'done' };
+    save();
+  }
+
+  // The activities a seller chooses from when signing up; the other profiles make them with their
+  // first seller.
+  if (only.includes('activities')) {
+    log('[activities] Business activities and their departments');
+    await ensureStarterActivities(admin, SCENARIO.locale, SCENARIO.activities);
+    state.packs = { ...state.packs, activities: 'done' };
+    save();
+  }
+
+  if (only.includes('features')) {
+    log('[features] Buyer reviews switched on');
+    await switchReviewsOn({ admin, reviewer, secret: state.admin.secret, log });
+    state.packs = { ...state.packs, features: 'done' };
     save();
   }
 
@@ -365,7 +406,8 @@ try {
   }
 
   const wants = (name) =>
-    only.includes(name) || only.some((pack) => PACKS.indexOf(pack) > PACKS.indexOf(name));
+    only.includes(name) ||
+    (!pilot && only.some((pack) => PACKS.indexOf(pack) > PACKS.indexOf(name)));
   let sessions = new Map();
   if (wants('sellers')) {
     log('[sellers] Sellers in every onboarding state, store profiles, halal certificates');
@@ -399,6 +441,12 @@ try {
     const aged = await backdateFirstRegularPrices(db);
     if (aged > 0) log(`  ${aged} regular prices given a history (for the "was" price)`);
     state.packs = { ...state.packs, products: 'done' };
+    save();
+  }
+  if (only.includes('category-pictures')) {
+    log('[category-pictures] A picture on each category that has products');
+    await categoryPicturesPack({ admin, scenario: SCENARIO, categoryIds, log });
+    state.packs = { ...state.packs, 'category-pictures': 'done' };
     save();
   }
   if (only.includes('content')) {

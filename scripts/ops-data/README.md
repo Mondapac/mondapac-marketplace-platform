@@ -219,3 +219,8 @@ orders pack runs only where a Stripe test key exists (future enhancements regist
 admin, one seller and 50 products (`scenarios/AU/pilot.mjs`). It runs only in a database marked
 `pilot`, with the worker's catalog seed jobs on, and ends with the pack `handover`. The commands of
 `ops-local.bat` refuse that database. `scripts\pilot-local.bat` runs it: see [PILOT.md](PILOT.md).
+
+## The base profile (version 1, raw)
+
+`index.mjs --profile base` builds the pilot's set-up with no seller and no product, and with promotions
+and buyer reviews on: the raw version 1 of the platform. Steps and limits: `PILOT.md`.
