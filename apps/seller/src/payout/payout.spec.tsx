@@ -147,8 +147,18 @@ describe('payout account status', () => {
       account({
         status: 'enabled',
         changes: [
-          { detectedAt: '2026-10-13T01:00:00.000Z', kind: 'updated' },
-          { detectedAt: '2026-10-01T01:00:00.000Z', kind: 'initial' },
+          {
+            id: '0190b000-0000-7000-8000-000000000001',
+            report: null,
+            detectedAt: '2026-10-13T01:00:00.000Z',
+            kind: 'updated',
+          },
+          {
+            id: '0190b000-0000-7000-8000-000000000002',
+            report: null,
+            detectedAt: '2026-10-01T01:00:00.000Z',
+            kind: 'initial',
+          },
         ],
       }),
     );
@@ -317,5 +327,101 @@ describe('payoutProblemOf', () => {
     expect(payoutProblemOf({ status: 401, code: 'second-factor.invalid' }).key).toBe('invalid');
     expect(payoutProblemOf({ status: 0, code: 'network' }).key).toBe('unavailable');
     expect(payoutProblemOf({ status: 500, code: 'x' }).key).toBe('unknown');
+  });
+});
+
+describe('"This wasn\'t me"', () => {
+  const ID = '0190b000-0000-7000-8000-000000000009';
+  const report = {
+    ...{ state: 'open', channel: 'seller-panel', reportedAt: '2026-10-13T02:00:00.000Z' },
+    ...{ withdrawnAt: null, pauseEndedAt: null, resolution: null, resolvedAt: null },
+  };
+  const changed = (over: Partial<typeof report> | null = null, more: Partial<PayoutAccount> = {}) =>
+    account({
+      status: 'enabled',
+      ready: true,
+      changes: [
+        {
+          ...{ id: ID, detectedAt: '2026-10-13T01:00:00.000Z', kind: 'updated' },
+          report: over === null ? null : { ...report, ...over },
+        },
+      ],
+      ...more,
+    });
+  const step = (name: RegExp, confirm: string) => {
+    fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: confirm }));
+    return screen.getByRole('dialog', { name: 'Confirm it is you' });
+  };
+
+  it('explains, asks for a code, reports the change and shows the hold', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: changed({}, { payoutsPaused: true }) });
+    mount(changed());
+    expect(screen.queryByText('Your payouts are on hold')).toBeNull();
+    const dialog = step(/^This wasn't me: Bank account updated/, 'Report and hold payouts');
+    expect(call).not.toHaveBeenCalled();
+    enter(dialog, '123456');
+    expect(await screen.findByText('Your payouts are on hold')).toBeTruthy();
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      `payments/seller/payout-account/changes/${ID}/report`,
+      { code: '123456' },
+      'csrf-1',
+    );
+    expect(screen.getByText(/You reported on .* that this wasn't you/)).toBeTruthy();
+    expect(screen.getByText('Not ready for payouts')).toBeTruthy();
+    expect(screen.queryByText(/paused until then/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^This wasn't me/ })).toBeNull();
+  });
+
+  it('takes an own report back, and keeps the hold until the team has confirmed it', async () => {
+    const withdrawn = { state: 'withdrawn', withdrawnAt: '2026-10-14T02:00:00.000Z' };
+    call.mockResolvedValue({ ok: true, status: 200, body: changed(withdrawn as never) });
+    mount(changed({}));
+    enter(step(/^It was me/, 'Yes, it was me'), '123456');
+    expect(await screen.findByText(/stay on hold until our team has confirmed it/)).toBeTruthy();
+    expect(call.mock.calls[0]?.[1]).toBe(`payments/seller/payout-account/changes/${ID}/withdraw`);
+    expect(screen.getByText('Your payouts are on hold')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^It was me/ })).toBeNull();
+  });
+
+  it.each([
+    [{ channel: 'support' }, /Mondapac support reported this change for you/, true],
+    [
+      { state: 'settled', resolution: 'owner-confirmed', resolvedAt: '2026-10-15T01:00:00.000Z' },
+      /Our team confirmed on .* that this change was yours/,
+      false,
+    ],
+    [
+      { state: 'settled', resolution: 'account-closed', resolvedAt: '2026-10-15T01:00:00.000Z' },
+      /the payout account is closed/,
+      false,
+    ],
+  ])('offers no step for %j', (over, text, held) => {
+    mount(changed(over as never));
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.queryAllByRole('button', { name: /wasn't me|It was me/ })).toEqual([]);
+    expect(screen.queryByText('Your payouts are on hold') !== null).toBe(held);
+  });
+
+  it('says that the pause at Stripe ended, and what to do without two-step sign-in', () => {
+    mount(
+      changed({ pauseEndedAt: '2026-10-27T01:00:00.000Z' } as never, { secondFactorActive: false }),
+    );
+    expect(screen.getByText(/The pause at Stripe ended on/)).toBeTruthy();
+    cleanup();
+    mount(changed(null, { secondFactorActive: false }));
+    expect(screen.queryByRole('button', { name: /^This wasn't me/ })).toBeNull();
+    expect(screen.getByText(/or contact Mondapac support/)).toBeTruthy();
+  });
+
+  it('names a refusal in the code dialog and changes nothing', async () => {
+    call.mockResolvedValue({
+      ok: false,
+      failure: { status: 409, code: 'payments.payout-account.report-not-withdrawable' },
+    });
+    mount(changed({}));
+    enter(step(/^It was me/, 'Yes, it was me'), '123456');
+    expect(await screen.findByText(/can only be ended by our team/)).toBeTruthy();
   });
 });

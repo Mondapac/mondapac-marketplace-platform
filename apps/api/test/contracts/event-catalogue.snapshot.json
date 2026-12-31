@@ -1408,6 +1408,31 @@
     }
   },
   {
+    "type": "payments.payout-account-change-reported.v1",
+    "aggregateType": "payout-account-change-report",
+    "fields": {
+      "reportId": "id",
+      "sellerId": "id"
+    }
+  },
+  {
+    "type": "payments.payout-account-changed.v1",
+    "aggregateType": "payout-account-change",
+    "fields": {
+      "changeId": "id",
+      "sellerId": "id"
+    }
+  },
+  {
+    "type": "payments.payout-account-report-noted.v1",
+    "aggregateType": "payout-account-change-report",
+    "fields": {
+      "reportId": "id",
+      "sellerId": "id",
+      "news": "enumOf(withdrawn|pause-ended)"
+    }
+  },
+  {
     "type": "pricing.effective-price-changed.v1",
     "aggregateType": "price-series",
     "fields": {

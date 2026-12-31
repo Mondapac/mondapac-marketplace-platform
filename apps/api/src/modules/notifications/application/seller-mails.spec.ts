@@ -34,6 +34,19 @@ it('locks the values, what happens to money and products, what we send, and why 
       'account-line',
       'footer',
     ],
+    // A security mail: nobody rewords any of it.
+    'seller-payout-account-changed': [
+      'subject',
+      'heading',
+      'opening',
+      'was-you',
+      'not-you',
+      'no-access',
+      'bank-details',
+      'button-note',
+      'account-line',
+      'footer',
+    ],
     'seller-payout-account-reminder': ['bank-details', 'button-note', 'account-line', 'footer'],
     'seller-no-product-yet': [
       'opening',

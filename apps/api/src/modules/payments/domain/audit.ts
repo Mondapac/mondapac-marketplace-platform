@@ -1,5 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { CHANGE_KINDS } from './payout-change';
+import { REPORT_CHANNELS, REPORT_RESOLUTIONS } from './payout-account-report';
 import { STRIPE_EVENT_KINDS } from './stripe-event-list';
 import { TRANSFER_PERMIT_REASONS } from './transfer-permit';
 
@@ -42,6 +43,38 @@ export const PayoutAccountReminderRequested = defineAuditAction({
   targetType: CONNECTED_ACCOUNT_TARGET,
   actors: ['authenticated'],
   after: { reminderId: auditField.id() },
+});
+
+/** The Seller Owner, or an admin for them, said a change of the payout account was not theirs. */
+export const PayoutChangeReported = defineAuditAction({
+  action: 'payments.payout-change.reported',
+  targetType: CONNECTED_ACCOUNT_TARGET,
+  actors: ['authenticated'],
+  after: {
+    reportId: auditField.id(),
+    changeId: auditField.id(),
+    channel: auditField.enumOf(REPORT_CHANNELS),
+  },
+});
+
+/** The Seller Owner took such a report back. It ends nothing by itself. */
+export const PayoutChangeReportWithdrawn = defineAuditAction({
+  action: 'payments.payout-change-report.withdrawn',
+  targetType: CONNECTED_ACCOUNT_TARGET,
+  actors: ['authenticated'],
+  after: { reportId: auditField.id(), changeId: auditField.id() },
+});
+
+/** An admin settled such a report. */
+export const PayoutChangeReportResolved = defineAuditAction({
+  action: 'payments.payout-change-report.resolved',
+  targetType: CONNECTED_ACCOUNT_TARGET,
+  actors: ['authenticated'],
+  after: {
+    reportId: auditField.id(),
+    changeId: auditField.id(),
+    resolution: auditField.enumOf(REPORT_RESOLUTIONS),
+  },
 });
 
 /** Stripe payouts of the account were set to manual for the waiting period. */
@@ -175,6 +208,9 @@ export const PAYMENTS_AUDIT_ACTIONS = [
   PayoutChangeRecorded,
   ConnectedAccountChecked,
   PayoutAccountReminderRequested,
+  PayoutChangeReported,
+  PayoutChangeReportWithdrawn,
+  PayoutChangeReportResolved,
   PayoutSchedulePaused,
   PayoutScheduleResumed,
   PayoutPauseFailed,

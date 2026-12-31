@@ -122,6 +122,17 @@ Two admin routes on one seller's account, both with `payments.connected-account.
   adapters compare `livemode` with their key (`isLiveStripeKey`), application code with `deps.liveMode`.
 - A set of keys of the other mode counts as no keys (`stripeKeysFrom`), so a new adapter gets the check by reading its key there.
 - **No transfer to a seller is created in live mode** (`LIVE_SELLER_PAYOUTS_OPEN`): the mail about a changed payout account is
-  missing (FE-20261231-payout-account-changed-mail). The payout run stops before it, and the gateway refuses once more.
+  built (below), opening them is a change of its own with the security review. The payout run stops before it, and the gateway refuses once more.
 - The nightly check answers `live-mode` when an object of the other mode comes back.
 - Turning it on, the rights of the key and going back: [stripe-live.md](../../security/runbooks/stripe-live.md).
+
+## A changed payout account and "this wasn't me" (HP-2, 2026-12-31)
+
+Rules: docs/design/domain/payments.md 4.16. Where the code is:
+
+- `application/payout-change-news.ts` is the one place that follows a stored change (audit line and event). A new way to store a change calls it.
+- `application/account-report-flow.ts` holds report, withdraw and settle. `governingReport` (domain) picks the report that speaks for a change.
+- Seller routes `POST payments/seller/payout-account/changes/:id/report` and `.../withdraw`; admin routes under
+  `payments/admin/connected-accounts/:sellerId/changes/:changeId/`.
+- The Connect endpoint at Stripe must send `account.application.deauthorized`. `scripts/stripe-test/forward-events.mjs` has the full list.
+- **Release:** migration, then the workers, then the API, then both panels. A worker of the old version does not know the kind `closed`.

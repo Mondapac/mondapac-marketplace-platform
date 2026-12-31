@@ -90,6 +90,9 @@ export class FakeStripeBooks {
   }
 }
 
+/** What `FakeOrderMoney` throws when it is down. No bare digits: a log line starts with the process id. */
+export const ORDERS_DOWN_TEXT = 'a text with a card number in it';
+
 /** Ordering's books as the money check asks them. */
 export class FakeOrderMoney implements OrderingMoneyCheckFacade {
   readonly payments: (CardPaymentFact & {
@@ -133,7 +136,7 @@ export class FakeOrderMoney implements OrderingMoneyCheckFacade {
     );
   }
   private answer<T>(value: T) {
-    return this.down ? Promise.reject(new Error('a card number 4242')) : Promise.resolve(ok(value));
+    return this.down ? Promise.reject(new Error(ORDERS_DOWN_TEXT)) : Promise.resolve(ok(value));
   }
 }
 

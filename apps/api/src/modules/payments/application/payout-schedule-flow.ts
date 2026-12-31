@@ -3,6 +3,7 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import { PayoutPauseFailed, PayoutSchedulePaused, PayoutScheduleResumed } from '../domain/audit';
 import { desiredSchedule, scheduleKey } from '../domain/payout-change';
+import { noteReport } from './account-report-flow';
 import type { PaymentsDependencies } from './payments-dependencies';
 import type { ConnectedAccountRecord } from './ports/connected-account-store';
 
@@ -129,6 +130,16 @@ export async function syncPayoutSchedules(
           ? PayoutSchedulePaused.entry(sellerId, { after: { changeId } })
           : PayoutScheduleResumed.entry(sellerId, { after: { changeId } }),
       );
+      if (!pause) {
+        // After 14 days Stripe pays out again, settled or not: the admins must know, because money on a
+        // hijacked account then leaves it.
+        const at = deps.clock.now();
+        for (const report of await deps.reports.openOf(market, record.sellerId)) {
+          if (await deps.reports.notePauseEnded(market, report.id, at)) {
+            await noteReport(deps, context, report, 'pause-ended', at);
+          }
+        }
+      }
       return ok(true);
     });
     if (!stored.ok || !stored.value) continue;

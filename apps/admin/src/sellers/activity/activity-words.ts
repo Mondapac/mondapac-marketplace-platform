@@ -19,6 +19,7 @@ const SECTIONS = [
   'code-words.action.payments.connected-account',
   'code-words.action.payments.payout-account-reminder',
   'code-words.action.payments.payout-change',
+  'code-words.action.payments.payout-change-report',
   'code-words.action.payments.payout-pause',
   'code-words.action.payments.payout-schedule',
   'code-words.action.reporting.seller-goal',

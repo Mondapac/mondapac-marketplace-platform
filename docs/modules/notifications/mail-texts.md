@@ -571,3 +571,5 @@ FE-20261227-security-mail-line-in-market-language.
   (FE-20261225-mail-frame-translated).
 - The tracking button links only to the hosts in `mailLayout.trackingHosts` of the Market. A carrier whose host is not
   there (today Mondapac Drive, whose tracking address is not known yet: FE-20261226-mondapac-drive-tracking-host) has no button in the HTML; the plain text has the link.
+- `seller-payout-account-changed` (HP-2, 2026-12-31) has fixed paragraphs: a security mail to the owner about every change of the payout account. No admin can
+  reword or switch it off; it carries no bank data and does not say what changed.

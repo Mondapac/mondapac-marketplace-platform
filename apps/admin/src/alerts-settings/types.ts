@@ -112,6 +112,7 @@ export const ALERT_KINDS = [
   'push-delivery-failing',
   'wallet-books-mismatch',
   'cancels-held',
+  'payout-account-reported',
   'order-credit-stuck',
   'email-code-cap',
   'system-request-overdue',

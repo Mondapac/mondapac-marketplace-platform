@@ -4,8 +4,14 @@ import { Temporal } from '@mondapac/shared-kernel';
 // Pure rules over instants; the callers pass the instants they read from the injected Clock.
 
 /** What happened to the seller's payout destination, never which bank or account. */
-export const CHANGE_KINDS = ['initial', 'added', 'updated', 'removed'] as const;
+export const CHANGE_KINDS = ['initial', 'added', 'updated', 'removed', 'closed'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
+
+/**
+ * Stripe's word that an account left the platform, also when its owner closed it in the Express
+ * Dashboard (https://docs.stripe.com/connect/webhooks). Its object is our own application.
+ */
+export const ACCOUNT_LEFT_EVENT_TYPE = 'account.application.deauthorized';
 
 /** The Connect events that report a change of the payout destination. */
 export const EXTERNAL_ACCOUNT_EVENT_TYPES = [
@@ -64,8 +70,12 @@ export function laterOf(
   return Temporal.Instant.compare(a, b) >= 0 ? a : b;
 }
 
+/** A waiting period follows every change but the first bank account and a closed account. */
+export const startsCoolingOff = (kind: ChangeKind): boolean =>
+  kind !== 'initial' && kind !== 'closed';
+
 /**
- * The cooling-off end after a change: none for `initial`, otherwise `detectedAt + hours`, never
+ * The cooling-off end after a change: none for `initial` and `closed`, otherwise `detectedAt + hours`, never
  * earlier than a value already stored.
  */
 export function coolingOffAfter(
@@ -74,7 +84,7 @@ export function coolingOffAfter(
   hours: number,
   existing: Temporal.Instant | null,
 ): Temporal.Instant | null {
-  if (kind === 'initial') return existing;
+  if (!startsCoolingOff(kind)) return existing;
   return laterOf(existing, detectedAt.add(Temporal.Duration.from({ hours })));
 }
 
