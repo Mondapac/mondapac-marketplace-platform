@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-super-list-empty-actions-column",
+  "area": "admin",
+  "title": "Super list: no Actions column on an empty list without row actions",
+  "desc": "A list with hideEmptyActions hides the Actions column only when it has rows (packages/ui/src/paged-list/paged-super-list.tsx, shown.length > 0), so the empty Backups list shows a column the filled one lacks.",
+  "src": "PR 2743, UI review",
+  "date": "2026-12-31",
+  "trig": "The next change of the paged super list",
+  "prio": "پایین",
+  "status": "موکول"
+}

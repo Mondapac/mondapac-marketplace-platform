@@ -4031,6 +4031,10 @@
     "rule": "system"
   },
   {
+    "name": "security.audit-backup-runs",
+    "rule": "system"
+  },
+  {
     "name": "security.deliver-security-alerts",
     "rule": "system"
   },

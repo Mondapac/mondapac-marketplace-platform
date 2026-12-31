@@ -28,6 +28,9 @@
    makes a full backup at once.
 8. **What cannot be proved is not healthy.** A gap in the change log, a failed drill or a backup the storage does not
    list stops `backup.healthy`.
+9. **The admin panel shows, it never acts.** The container writes its state and each finished run into two tables of
+   `security` through the socket. The API only reads them, and no page starts a backup or a restore. The panel is
+   not the alarm: it is on the same server.
 
 ## Consequences
 - Data counts as erased about 38 days after its deletion: 35 days, one day for old versions, and S3 works by whole days (ADR-0009 decision 6).
