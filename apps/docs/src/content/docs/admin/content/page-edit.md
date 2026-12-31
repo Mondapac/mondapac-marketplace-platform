@@ -1,7 +1,7 @@
 ---
 title: Edit and publish a page
 description: Arrange the modules of a page, preview it, publish it now or later, and bring back an old version.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sidebar:
   order: 2
 covers:
@@ -38,6 +38,7 @@ Some parts show **Locked block** or **Filled by the app**. The site needs them, 
 | --- | --- |
 | **Showcase** | Products, brands or categories. You set it up once and can place it on several pages. See [Showcases](/admin/content/showcases/) |
 | **Slider** | Large pictures that take turns. See [Sliders](/admin/content/sliders/) |
+| **Shop by category** | Tiles of the top categories. As in the [menus](/admin/content/menus/), an empty category, or one that is switched off, is hidden |
 | **Banner**, **Image and text** | One picture with words and a link |
 | **Info strip**, **FAQ**, **Text** | Facts, questions and plain text |
 | **Plan cards**, **Plan comparison** | The plans of a [program](/admin/memberships/programs/). Prices and benefits come from the program |

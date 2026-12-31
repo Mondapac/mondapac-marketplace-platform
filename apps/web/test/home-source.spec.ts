@@ -135,6 +135,44 @@ const shelf = (sections: readonly HomeSection[], title: string) =>
   sections.find((s) => s.kind === 'products' && s.title === title);
 
 describe('home source: configuration', () => {
+  it('leaves a category the menus hide out of the tiles, also when it was chosen by hand', async () => {
+    const HOUSEHOLD = 'c0000000-0000-4000-8000-00000000000c';
+    const categories = [
+      ...TREE.categories.map((c) => ({ ...c, inMenu: true })),
+      // No product listed, so the API says it is not in the menu.
+      { ...TREE.categories[0], id: HOUSEHOLD, slug: 'household', name: 'Household', inMenu: false },
+    ];
+    const pageOf = (config: object) => ({
+      kind: 'page',
+      page: {
+        slots: [
+          {
+            key: 'categories',
+            kind: 'modules',
+            modules: [{ id: 'c1', module: 'category-circles', config }],
+          },
+        ],
+      },
+    });
+    const show = (config: object, rows: readonly object[] = categories) => {
+      const calls = serve({
+        'storefront/pages/home': pageOf(config),
+        'catalog/categories': { ...TREE, categories: rows },
+      });
+      return loadWith().then((home) => ({ home, calls }));
+    };
+    const all = await show({});
+    expect(all.home.categories.map((c) => c.code)).toEqual(['meat', 'bakery']);
+    // The tree the page already reads says it: no further read.
+    expect(all.calls).toHaveLength(2);
+    const chosen = await show({ categoryIds: [HOUSEHOLD, BAKERY] });
+    expect(chosen.home.categories.map((c) => c.code)).toEqual(['bakery']);
+    // Nothing left to show: no empty section and no "did not load".
+    const none = await show({ categoryIds: [HOUSEHOLD] });
+    expect(none.home.categories).toEqual([]);
+    expect(none.home.sections).toEqual([]);
+  });
+
   it('answers the sample home and reads no shelf while API_BASE_URL is empty', async () => {
     serve({ 'storefront/pages/home': OFF, 'catalog/categories': OFF });
     const result = await loadWith();

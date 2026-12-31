@@ -116,12 +116,17 @@ interface LiveCategory {
   readonly picture?: string;
 }
 
-/** The live tree as the home page's categories: the top level with its direct children. */
+/**
+ * The live tree as the home page's categories: the top level with its direct children. `hidden`
+ * holds the top categories the menus leave out (no listed product, or Show in menu is off): the
+ * category tiles leave them out too, while a shelf or a showcase still finds their names.
+ */
 export function categoriesOf(
   body: unknown,
   mediaOrigin: string | null = null,
 ): {
   readonly top: readonly (Category & { readonly id: string })[];
+  readonly hidden: ReadonlySet<string>;
   readonly slugs: ReadonlyMap<string, string>;
   /** The department slug of each category id: a card's `category` (see ./departments.ts). */
   readonly departments: ReadonlyMap<string, string>;
@@ -129,6 +134,7 @@ export function categoriesOf(
   readonly names: ReadonlyMap<string, string>;
 } {
   const rows: LiveCategory[] = [];
+  const hidden = new Set<string>();
   if (isObject(body) && Array.isArray(body.categories)) {
     for (const row of body.categories as unknown[]) {
       if (!isObject(row) || typeof row.id !== 'string') continue;
@@ -137,6 +143,8 @@ export function categoriesOf(
       if (slug === undefined || name === undefined || !/^[a-z0-9-]+$/u.test(slug)) continue;
       const parentId = typeof row.parentId === 'string' ? row.parentId : null;
       const picture = categoryPictureUrl(row.imageUrl, mediaOrigin);
+      // As in ./category-tree.ts: an answer without the field counts as shown.
+      if (row.inMenu === false) hidden.add(row.id);
       rows.push({
         id: row.id,
         parentId,
@@ -160,6 +168,7 @@ export function categoriesOf(
     }));
   return {
     top,
+    hidden,
     slugs: new Map(rows.map((c) => [c.id, c.slug])),
     departments: departmentsOf(rows),
     names: new Map(rows.map((c) => [c.id, c.name])),
@@ -719,7 +728,7 @@ export function homeFrom(
           ids === null
             ? categories.top
             : ids.flatMap((id) => categories.top.filter((c) => c.id === id));
-        shownCategories = chosen.length > 0 ? chosen : [];
+        shownCategories = chosen.filter((c) => !categories.hidden.has(c.id));
         if (shownCategories.length > 0) {
           sections.push(
             m.config.shape === 'tile'
