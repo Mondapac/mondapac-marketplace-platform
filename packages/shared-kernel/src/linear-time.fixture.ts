@@ -18,6 +18,8 @@ const GROWTH = 4;
 /** Half way, as a factor, between linear (4) and quadratic (16). */
 const MOST_GROWTH = 8;
 const MOST_ROUNDS = 5;
+/** Noise does not make a reading this many times slower: no more rounds, so a blow-up fails soon. */
+const HOPELESS = 3;
 
 /** Some machines count CPU time in steps of about 10 ms, so a shorter reading is repeated. */
 const ENOUGH_MILLIS = 50;
@@ -57,6 +59,7 @@ export function timeProblem(
       cpuMillis(() => read(long)),
     );
     if (longMillis < limitMillis && longMillis < shortMillis * MOST_GROWTH) return null;
+    if (longMillis > limitMillis * HOPELESS) break;
   }
   return (
     `"${word}" repeated to ${length} characters took ${longMillis.toFixed(1)} ms of CPU time ` +

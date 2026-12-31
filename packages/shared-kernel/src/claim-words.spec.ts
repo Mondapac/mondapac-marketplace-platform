@@ -370,7 +370,7 @@ describe('claim words', () => {
     for (const word of ['schwein', 'svin', 'laktos', 'oeuf', 'gelatin', 'varken']) {
       expect(timeProblem(hasClaimWord, { word, length: 100_000, limitMillis: 1500 })).toBeNull();
     }
-  }, 60_000);
+  });
 
   it('folds accents and invisible marks', () => {
     expect(foldForClaims('ḥalāl')).toBe('halal');

@@ -813,7 +813,7 @@ describe('the words of one language only', () => {
       const read = (text: string): boolean => hasClaimWordIn(language, text);
       expect(timeProblem(read, { word, length: 50_000, limitMillis: 1500 })).toBeNull();
     }
-  }, 60_000);
+  });
 });
 
 describe('what the security review of 2026-12-30 added', () => {
@@ -913,5 +913,5 @@ describe('scripts without spaces', () => {
     for (const word of words) {
       expect(timeProblem(hasClaimWord, { word, length: 50_000, limitMillis: 1500 })).toBeNull();
     }
-  }, 60_000);
+  });
 });

@@ -134,5 +134,5 @@ describe('a claim in a name or a code that a seller writes', () => {
         timeProblem(hasClaimWordInSellerText, { word, length: 5400, limitMillis: 750 }),
       ).toBeNull();
     }
-  }, 60_000);
+  });
 });

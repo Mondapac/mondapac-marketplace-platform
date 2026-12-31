@@ -19,7 +19,7 @@ describe('timeProblem', () => {
     expect(timeProblem(read, { word: 'a', length: 10_000, limitMillis: 60_000 })).toContain(
       'a quarter of it',
     );
-  }, 60_000);
+  });
 
   it('refuses a reading over the limit, also when it grows evenly', () => {
     expect(timeProblem(readOnce, { word: 'ab', length: 20_000, limitMillis: 0.001 })).toContain(
@@ -29,10 +29,11 @@ describe('timeProblem', () => {
 
   it('does not count the time the thread waits for the machine', () => {
     const cell = new Int32Array(new SharedArrayBuffer(4));
+    const length = 100_000;
     const read = (text: string): number => {
-      Atomics.wait(cell, 0, 0, 100);
+      if (text.length === length) Atomics.wait(cell, 0, 0, 1000);
       return readOnce(text);
     };
-    expect(timeProblem(read, { word: 'ab', length: 20_000, limitMillis: 90 })).toBeNull();
-  }, 60_000);
+    expect(timeProblem(read, { word: 'ab', length, limitMillis: 900 })).toBeNull();
+  });
 });
