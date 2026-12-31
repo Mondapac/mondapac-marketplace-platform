@@ -15,12 +15,6 @@ import { Temporal } from '@mondapac/shared-kernel';
  */
 export const SETTLE_WINDOW = Temporal.Duration.from({ minutes: 5 });
 
-/** The current chain epoch (PA 6.2, F12): a constant until the epoch table of 9.1 exists. */
-export const CURRENT_EPOCH = 1;
-
-/** The epochs the verifier knows: epoch 1, and later the rows of the epoch table (PA 8 (a)). */
-export const KNOWN_EPOCHS: readonly number[] = Object.freeze([CURRENT_EPOCH]);
-
 /** Rows sealed per batch, one read-write unit each (PA 7.1 step 3). */
 export const SEAL_BATCH_SIZE = 500;
 
@@ -64,6 +58,9 @@ export const SEAL_JOB_MAX_RUN_MS = 60_000;
 export const VERIFY_JOB_EVERY = Temporal.Duration.from({ hours: 1 });
 export const FULL_VERIFY_EVERY = Temporal.Duration.from({ hours: 24 });
 export const VERIFY_JOB_MAX_RUN_MS = 600_000;
+
+/** How soon the worker sees an admin's request for a check (PA 8.1). */
+export const CHECK_REQUEST_JOB_EVERY = Temporal.Duration.from({ seconds: 15 });
 
 /** Seals the verifier reads per read-only unit (DP 11.7: 1 000 seals in 2.4 ms). */
 export const VERIFY_BATCH_SIZE = 1000;

@@ -75,6 +75,7 @@ describe.each(TEST_MARKETS)('ChangeDisplayName in market %s', (code) => {
       unitOfWork: fakes.unitOfWork,
       accounts: fakes.accountRepository,
       outbox: fakes.outbox,
+      audit: fakes.audit,
       clock: new FixedClock(START),
     });
   const contextOf = (population: 'admin' | 'seller' | 'customer', accountId: Id<'Account'>) =>
@@ -113,6 +114,14 @@ describe.each(TEST_MARKETS)('ChangeDisplayName in market %s', (code) => {
       expect(fakes.accounts.get(accountId)).toMatchObject({ displayName: 'Amina R.', version: 4 });
       expect(events()).toEqual([expect.objectContaining({ payload: { accountId, population } })]);
       expect(JSON.stringify(events())).not.toContain('Amina');
+      expect(fakes.audits).toEqual([
+        expect.objectContaining({
+          action: 'identity.account.renamed',
+          targetId: accountId,
+          after: { population },
+        }),
+      ]);
+      expect(JSON.stringify(fakes.audits)).not.toContain('Amina');
     },
   );
 

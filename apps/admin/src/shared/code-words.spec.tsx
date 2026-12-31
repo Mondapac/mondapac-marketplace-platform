@@ -65,6 +65,14 @@ describe('every code of the API has a word', () => {
         (match) => match[1]!,
       );
     const types = between('SELLER_ACTIVITY_AREAS', 'as const satisfies');
+    const namedIn = between(
+      'SELLER_ACTIVITY_NAMED_IN = {',
+      '/** Every target type of the tab that',
+    );
+    expect(namedIn.length).toBeGreaterThan(20);
+    const namesSeller = (side: object | null) =>
+      side !== null &&
+      ['sellerId', 'ownerSellerId', 'referringSellerId'].some((name) => name in side);
     const ignored = between('SELLER_ACTIVITY_IGNORED_KEYS', '/** The views');
     const rows = (
       JSON.parse(readApi('test/contracts/audit-action-catalogue.snapshot.json')) as readonly {
@@ -73,8 +81,12 @@ describe('every code of the API has a word', () => {
         readonly before: object | null;
         readonly after: object | null;
       }[]
-    ).filter((row) => types.includes(row.targetType));
-    expect(rows.length).toBeGreaterThan(50);
+    ).filter(
+      (row) =>
+        types.includes(row.targetType) ||
+        (namedIn.includes(row.targetType) && (namesSeller(row.before) || namesSeller(row.after))),
+    );
+    expect(rows.length).toBeGreaterThan(100);
     const actionOf = hook(useSellerActionWords);
     expect(
       rows.map((row) => row.action).filter((a) => actionOf(a) !== at(words.action, a)),
@@ -83,7 +95,12 @@ describe('every code of the API has a word', () => {
       rows.flatMap((row) => [...Object.keys(row.before ?? {}), ...Object.keys(row.after ?? {})]),
     );
     expect(
-      [...fields].filter((field) => !ignored.includes(field) && !at(words.field, wordKey(field))),
+      [...fields].filter(
+        (field) =>
+          !ignored.includes(field) &&
+          !at(words['audit-field'], wordKey(field)) &&
+          !at(words.field, wordKey(field)),
+      ),
     ).toEqual([]);
   });
 

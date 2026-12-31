@@ -11,6 +11,14 @@ export interface AdminNames {
     context: CallContext,
     accountIds: readonly string[],
   ): Promise<ReadonlyMap<string, string>>;
+  /**
+   * The same names, or null when the source refused or failed: for a file, where an admin without a
+   * name would read as somebody else.
+   */
+  namesIfAnswered(
+    context: CallContext,
+    accountIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string> | null>;
 }
 
 export const ADMIN_NAMES = Symbol('ADMIN_NAMES');

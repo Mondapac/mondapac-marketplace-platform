@@ -481,7 +481,9 @@ there: the picker and the guest's cookie follow the published list. See
   with its counts 0.11 to 0.17 s, an export of 10,000 rows 0.33 s, the areas 0.03 s, coverage of all
   languages 0.09 s. First sync of all keys 15 s, longest unit 0.4 s; 500 changed texts 5 s, longest
   unit 1.0 s; 6,400 changed texts 15 s; the daily run with nothing to do 4 s, nearly all of it the claim
-  check, in steps of a tenth of a second. No new index: a page reads all keys of one language by design.
+  check, in turns of 5 ms
+  (`take-turns.ts`): longer ones held up every other job at the worker's start. The insert of new keys
+  still checks up to 500 texts in one go, about 0.05 s. No new index: a page reads all keys of one language by design.
 - **Deploy**: migration `20261225178065`, then API and worker, then the job runs at the worker's start and
   fills `claim_word`. Until it has run, the claim filter keeps every row. An old node that syncs a page
   leaves a new key without facts, and a changed text with its old `claim_word`: the claim filter may then

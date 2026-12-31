@@ -38,7 +38,9 @@ import {
   type ListedStripeEvent,
   type StripeEventCursor,
   type StripeEventFilter,
+  needsReview,
   type StripeEventRerun,
+  type StripeEventReview,
   type StripeEventSort,
   type StripeEventView,
 } from '../../src/modules/payments/domain/stripe-event-list';
@@ -71,6 +73,8 @@ import type {
 import type { ReportResolution } from '../../src/modules/payments/domain/payout-account-report';
 import { laterOf } from '../../src/modules/payments/domain/payout-change';
 import type {
+  AccountClosure,
+  CloseFailure,
   ConnectFailure,
   ConnectGateway,
   NormalPayoutSchedule,
@@ -281,11 +285,18 @@ export class MemoryInbox implements StripeEventInbox {
 /** The admin's reads of a {@link MemoryInbox}, and putting an event back in it. */
 export class MemoryStripeEventList implements StripeEventListStore {
   readonly reruns: (StripeEventRerun & { readonly marketId: string })[] = [];
+  readonly reviews: (StripeEventReview & { readonly marketId: string })[] = [];
   /** Runs before the event is put back (another admin, or a worker, was first). */
   beforePutBack: () => void = () => undefined;
 
   constructor(private readonly inbox: MemoryInbox) {}
 
+  private listed(row: Row): ListedStripeEvent {
+    const review = this.reviews.find(
+      (one) => one.marketId === row.market && one.eventId === row.eventId,
+    );
+    return { ...row, reviewedAt: review?.reviewedAt ?? null };
+  }
   private matching(market: MarketContext, view: StripeEventView, window: AttentionWindow) {
     const before = (a: Temporal.Instant, b: Temporal.Instant) =>
       a.epochMilliseconds < b.epochMilliseconds;
@@ -295,7 +306,8 @@ export class MemoryStripeEventList implements StripeEventListStore {
         case 'attention':
           return row.processedAt === null
             ? before(row.receivedAt, window.staleBefore)
-            : row.outcome === 'failed' && !before(row.processedAt, window.failedSince);
+            : (row.outcome === 'failed' && !before(row.processedAt, window.failedSince)) ||
+                needsReview(this.listed(row));
         case 'failed':
           return row.outcome === 'failed';
         case 'waiting':
@@ -335,7 +347,7 @@ export class MemoryStripeEventList implements StripeEventListStore {
     );
     const start =
       after === null ? offset : rows.findIndex((row) => row.eventId === after.eventId) + 1;
-    return Promise.resolve(rows.slice(start, start + limit));
+    return Promise.resolve(rows.slice(start, start + limit).map((row) => this.listed(row)));
   }
   count(market: MarketContext, filter: StripeEventFilter, window: AttentionWindow) {
     return Promise.resolve(this.filtered(market, filter, window).length);
@@ -351,7 +363,7 @@ export class MemoryStripeEventList implements StripeEventListStore {
     return Promise.resolve(
       [...this.inbox.rows.values()]
         .filter((row) => row.market === market.marketId && eventIds.includes(row.eventId))
-        .map((row) => ({ ...row })),
+        .map((row) => this.listed(row)),
     );
   }
   rerunsOf(market: MarketContext, eventId: string) {
@@ -379,6 +391,20 @@ export class MemoryStripeEventList implements StripeEventListStore {
     });
     this.reruns.push({ ...rerun, marketId: market.marketId });
     return Promise.resolve(true);
+  }
+  reviewOf(market: MarketContext, eventId: string) {
+    return Promise.resolve(
+      this.reviews.find((one) => one.marketId === market.marketId && one.eventId === eventId) ??
+        null,
+    );
+  }
+  /** Runs before the review is stored (another admin was first). */
+  beforeReview: () => void = () => undefined;
+  async addReview(market: MarketContext, review: StripeEventReview) {
+    this.beforeReview();
+    if ((await this.reviewOf(market, review.eventId)) !== null) return false;
+    this.reviews.push({ ...review, marketId: market.marketId });
+    return true;
   }
 }
 
@@ -449,7 +475,12 @@ export class FakeOrderingFacade implements OrderingFacade {
     return Promise.resolve(
       paymentIntentId === undefined
         ? err({ code: 'ordering.order-not-found' })
-        : ok({ orderId, paymentIntentId, withoutCard: this.withoutCard.has(orderId) }),
+        : ok({
+            orderId,
+            paymentIntentId,
+            withoutCard: this.withoutCard.has(orderId),
+            confirmed: true,
+          }),
     );
   }
   /** Orders store credit paid in full. */
@@ -630,6 +661,9 @@ export class MemoryAccountStore implements ConnectedAccountStore {
       ) ?? null,
     );
   }
+  lockByRef(market: MarketContext, accountRef: string) {
+    return this.findByRef(market, accountRef);
+  }
   now: Temporal.Instant | null = null;
   insert(market: MarketContext, sellerId: string, at?: Temporal.Instant) {
     const key = this.key(market, sellerId);
@@ -652,6 +686,9 @@ export class MemoryAccountStore implements ConnectedAccountStore {
       payoutScheduleRevision: 0,
       lastChangeId: null,
       externalAccountHmac: null,
+      accountSeq: 1,
+      closedAt: null,
+      firstBankPending: false,
     });
     return Promise.resolve(true);
   }
@@ -723,21 +760,78 @@ export class MemoryAccountStore implements ConnectedAccountStore {
       ...(change.externalAccountHmac === undefined
         ? {}
         : { externalAccountHmac: change.externalAccountHmac }),
+      ...(change.kind === 'replaced' ? { firstBankPending: false } : {}),
     });
     this.changes.push({ ...change, market: market.marketId, sellerId });
     return Promise.resolve('recorded' as const);
   }
-  markClosed(market: MarketContext, sellerId: string, at: Temporal.Instant) {
+  markClosed(
+    market: MarketContext,
+    { sellerId, accountRef }: { readonly sellerId: string; readonly accountRef: string },
+    closed: boolean,
+    at: Temporal.Instant,
+  ) {
     const row = this.rows.get(this.key(market, sellerId));
-    if (row === undefined || row.status === 'rejected') return Promise.resolve(false);
+    const before = row?.status === 'rejected';
+    if (
+      row === undefined ||
+      row.accountRef !== accountRef ||
+      (before && (!closed || row.closedAt !== null))
+    ) {
+      return Promise.resolve('already' as const);
+    }
     this.rows.set(this.key(market, sellerId), {
       ...row,
       status: 'rejected',
       transfersActive: false,
       payoutsEnabled: false,
       lastReadAt: at,
+      closedAt: closed ? at : row.closedAt,
+    });
+    return Promise.resolve(before ? ('confirmed' as const) : ('ended' as const));
+  }
+  /** The closed accounts that were replaced, as the database keeps them. */
+  readonly replaced: { market: string; sellerId: string; accountRef: string; by: string }[] = [];
+  replaceClosed(
+    market: MarketContext,
+    closed: ConnectedAccountRecord,
+    by: string,
+    at: Temporal.Instant,
+  ) {
+    const key = this.key(market, closed.sellerId);
+    const row = this.rows.get(key);
+    if (row === undefined || row.accountRef === null || row.closedAt === null) {
+      return Promise.resolve(false);
+    }
+    this.replaced.push({
+      market: market.marketId,
+      sellerId: closed.sellerId,
+      accountRef: row.accountRef,
+      by,
+    });
+    this.rows.set(key, {
+      ...row,
+      accountSeq: row.accountSeq + 1,
+      accountRef: null,
+      status: 'not-started',
+      closedAt: null,
+      firstBankPending: true,
+      externalAccountHmac: null,
+      detailsSubmitted: false,
+      transfersActive: false,
+      payoutsEnabled: false,
+      requirementsDue: 0,
+      requirementsPastDue: false,
+      lastReadAt: null,
+      payoutScheduleApplied: null,
+      createdAt: at,
     });
     return Promise.resolve(true);
+  }
+  isReplaced(market: MarketContext, accountRef: string) {
+    return Promise.resolve(
+      this.replaced.some((r) => r.market === market.marketId && r.accountRef === accountRef),
+    );
   }
   movePause(
     market: MarketContext,
@@ -921,6 +1015,32 @@ export class MemoryReportStore implements PayoutAccountReportStore {
   notePauseEnded(market: MarketContext, reportId: string, at: Temporal.Instant) {
     return this.#step(market, reportId, (r) => r.pauseEndedAt === null, { pauseEndedAt: at });
   }
+  /** The reports whose end of the pause the admins were told of ahead. */
+  readonly endingNoted = new Set<string>();
+  endingSoon(market: MarketContext, now: Temporal.Instant, until: Temporal.Instant, limit: number) {
+    return Promise.resolve(
+      this.rows
+        .filter((r) => {
+          const row = this.accounts.rows.get(`${market.marketId}/${r.sellerId}`);
+          const end = row?.payoutsPausedUntil?.epochMilliseconds ?? 0;
+          return (
+            r.market === market.marketId &&
+            r.resolvedAt === null &&
+            r.pauseEndedAt === null &&
+            !this.endingNoted.has(r.id) &&
+            row?.status !== 'rejected' &&
+            end > now.epochMilliseconds &&
+            end <= until.epochMilliseconds
+          );
+        })
+        .slice(0, limit),
+    );
+  }
+  notePauseEnding(_market: MarketContext, reportId: string) {
+    const first = !this.endingNoted.has(reportId);
+    this.endingNoted.add(reportId);
+    return Promise.resolve(first);
+  }
 }
 
 export class FakeConnectGateway implements ConnectGateway {
@@ -964,6 +1084,26 @@ export class FakeConnectGateway implements ConnectGateway {
   readAccount(accountRef: string) {
     this.reads.push(accountRef);
     return Promise.resolve(this.readAnswer);
+  }
+  /** What Stripe says of the account itself; the default is an account the key cannot see. */
+  closureAnswer: Result<AccountClosure, ConnectFailure> = err({
+    code: 'payment.provider-rejected',
+  });
+  balanceAnswer: Result<boolean, ConnectFailure> = ok(false);
+  closeAnswer: Result<void, CloseFailure> = ok(undefined);
+  readonly closes: string[] = [];
+  /** Runs when a close is asked for, for what Stripe does although its answer is lost. */
+  onClose: () => void = () => undefined;
+  closureOf() {
+    return Promise.resolve(this.closureAnswer);
+  }
+  hasBalance() {
+    return Promise.resolve(this.balanceAnswer);
+  }
+  closeAccount(accountRef: string) {
+    this.closes.push(accountRef);
+    this.onClose();
+    return Promise.resolve(this.closeAnswer);
   }
   readonly schedules: { accountRef: string; schedule: PayoutSchedule; idempotencyKey: string }[] =
     [];
@@ -1119,6 +1259,46 @@ export class MemoryDisputeStore implements DisputeStore {
         .filter((r) => r.market === market.marketId && orderIds.includes(r.orderId))
         .sort((a, b) => a.openedAt.epochMilliseconds - b.openedAt.epochMilliseconds)
         .map(strip),
+    );
+  }
+  findByRefs(market: MarketContext, refs: readonly string[]) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((r) => r.market === market.marketId && refs.includes(r.providerDisputeId))
+        .map(strip),
+    );
+  }
+  movedIn(
+    market: MarketContext,
+    move: 'withdrawn' | 'reinstated',
+    { from, to }: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    after: { readonly at: Temporal.Instant; readonly id: string } | null,
+    limit: number,
+  ) {
+    const within = (at: Temporal.Instant | null) =>
+      at !== null &&
+      at.epochMilliseconds >= from.epochMilliseconds &&
+      at.epochMilliseconds < to.epochMilliseconds;
+    const key = (r: DisputeRecord) => {
+      const at = move === 'withdrawn' ? r.fundsWithdrawnAt : r.fundsReinstatedAt;
+      return `${String(at!.epochMilliseconds).padStart(16, '0')} ${r.id}`;
+    };
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((r) => r.market === market.marketId)
+        .filter((r) =>
+          move === 'withdrawn'
+            ? within(r.fundsWithdrawnAt)
+            : within(r.fundsReinstatedAt) && !within(r.fundsWithdrawnAt),
+        )
+        .map(strip)
+        .sort((a, b) => (key(a) < key(b) ? -1 : 1))
+        .filter(
+          (r) =>
+            after === null ||
+            key(r) > `${String(after.at.epochMilliseconds).padStart(16, '0')} ${after.id}`,
+        )
+        .slice(0, limit),
     );
   }
   withdrawnAfter(market: MarketContext, after: string | null, limit: number) {

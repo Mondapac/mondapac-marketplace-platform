@@ -10,6 +10,7 @@ import {
 import type {
   StripeEventFilter,
   StripeEventRerun,
+  StripeEventReview,
 } from '../../src/modules/payments/domain/stripe-event-list';
 import { PrismaStripeEventInbox } from '../../src/modules/payments/infrastructure/prisma-stripe-event-inbox';
 import { PrismaStripeEventListStore } from '../../src/modules/payments/infrastructure/prisma-stripe-event-list.store';
@@ -118,10 +119,12 @@ describe.each(TEST_MARKETS)('Stripe event list in market %s (database)', (code) 
     const refused = await event(NOW.subtract({ hours: 3 }), 'rejected');
     await event(NOW.subtract({ hours: 2 }), 'confirmed');
 
-    expect(await idsOf({ view: 'attention' }, NEWEST)).toEqual([failed, stuck]);
+    // A refused card payment needs a person until one has reviewed it; a refused dispute does not.
+    await event(NOW.subtract({ hours: 4 }), 'rejected', 'charge.dispute.created', 'dp_list_0002');
+    expect(await idsOf({ view: 'attention' }, NEWEST)).toEqual([refused, failed, stuck]);
     expect(await idsOf({ view: 'failed' }, OLDEST)).toEqual([oldFailed, failed]);
     expect(await idsOf({ view: 'waiting' }, NEWEST)).toEqual([fresh, stuck]);
-    expect(await idsOf({ view: 'refused' }, NEWEST)).toEqual([refused]);
+    expect(await idsOf({ view: 'refused', kind: 'card-payment' }, NEWEST)).toEqual([refused]);
     expect(await idsOf({ view: 'rerun' }, NEWEST)).toEqual([]);
     expect(await idsOf({ kind: 'dispute' }, NEWEST)).toEqual([oldFailed]);
     expect(await idsOf({ kind: 'card-payment' }, NEWEST)).toEqual([failed]);
@@ -134,7 +137,7 @@ describe.each(TEST_MARKETS)('Stripe event list in market %s (database)', (code) 
     // waiting and failed ones past the age limit.
     const queue = await run(market, () => counts.failedWebhooks(market, NOW, WINDOW.staleBefore));
     expect(queue.oldestAt).toEqual((await read(stuck)).receivedAt);
-    expect(queue.overdue).toBe(2);
+    expect(queue.overdue).toBe(3);
 
     // Previous/Next starts after the cursor.
     const cursor = { receivedAt: (await read(failed)).receivedAt, eventId: failed };
@@ -147,6 +150,45 @@ describe.each(TEST_MARKETS)('Stripe event list in market %s (database)', (code) 
     const totals = await run(market, () => list.countByView(market, WINDOW));
     expect(totals.failed).toBeGreaterThanOrEqual(2);
     expect(totals.attention).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps one review of an event for good, and takes it out of Needs attention', async () => {
+    const eventId = await event(NOW.subtract({ hours: 700 }), 'rejected');
+    const review = (note: string, target = market): StripeEventReview => ({
+      id: randomUUID() as Id<'StripeEventReview'>,
+      eventId,
+      note,
+      reviewedBy: ADMIN,
+      reviewedAt: target === market ? NOW : NOW.add({ hours: 1 }),
+    });
+    const store = (one: StripeEventReview, target = market) =>
+      run(target, () => list.addReview(target, one));
+    expect(await idsOf({ view: 'attention', reference: eventId }, NEWEST)).toEqual([eventId]);
+    expect((await read(eventId)).reviewedAt).toBeNull();
+
+    // The event is not one of the other Market.
+    await expect(store(review('elsewhere', other), other)).rejects.toThrow();
+    await expect(store(review(' padded'))).rejects.toThrow();
+    // Two admins at the same moment: one note stands.
+    const [first, second] = [review('one'), review('two')];
+    const both = await Promise.all([store(first), store(second)]);
+    expect(both.sort()).toEqual([false, true]);
+    const kept = await run(market, () => list.reviewOf(market, eventId));
+    expect([first, second]).toContainEqual(kept);
+    expect(await run(other, () => list.reviewOf(other, eventId))).toBeNull();
+    expect(await idsOf({ view: 'attention', reference: eventId }, NEWEST)).toEqual([]);
+    expect(await idsOf({ view: 'refused', reference: eventId }, NEWEST)).toEqual([eventId]);
+    expect((await read(eventId)).reviewedAt).toEqual(NOW);
+
+    for (const statement of [
+      `UPDATE payments.stripe_event_reviews SET note = 'x' WHERE event_id = '${eventId}'`,
+      `DELETE FROM payments.stripe_event_reviews WHERE event_id = '${eventId}'`,
+      'TRUNCATE payments.stripe_event_reviews',
+    ]) {
+      await expect(sql.query(statement)).rejects.toMatchObject({
+        code: expect.stringMatching(/^(42501|23001)$/) as string,
+      });
+    }
   });
 
   it('puts a failed event back once, past every earlier round, and keeps who did it', async () => {

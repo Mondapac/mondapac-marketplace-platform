@@ -997,15 +997,16 @@ export async function loadSellers(query: SellerQuery): Promise<SellerResults> {
  */
 export async function loadAccount(): Promise<AccountSource> {
   if (!storefrontIsLive()) return { ...SAMPLE_ACCOUNT, live: false };
-  const [read, counted, labels, departments, area, session] = await Promise.all([
+  const [read, counted, labels, departments, photo, area, session] = await Promise.all([
     sessionGet('orders?limit=100'),
     sessionGet('orders/counts'),
     orderLabels(),
     loadDepartments(),
+    photoUrls(),
     loadServiceArea(),
     sessionGet<{ marketTimezone?: unknown; passwordSet?: unknown }>('identity/customer/session'),
   ]);
-  const orders = read.kind === 'ok' ? accountOrdersOf(read.body, labels, departments) : null;
+  const orders = read.kind === 'ok' ? accountOrdersOf(read.body, labels, departments, photo) : null;
   const orderCounts = counted.kind === 'ok' ? orderTabCountsOf(counted.body) : null;
   // The Market's zone, in which order days are counted (BUG-F16); without it the UTC dates show.
   const zone = session.kind === 'ok' ? session.body.marketTimezone : undefined;
@@ -1036,14 +1037,15 @@ export async function loadAccountOrder(id: string): Promise<AccountOrder | null 
   if (!storefrontIsLive()) return 'sample';
   if (!isOrderId(id)) return null;
   const path = `orders/${id.toLowerCase()}` as const;
-  const [read, labels, departments] = await Promise.all([
+  const [read, labels, departments, photo] = await Promise.all([
     sessionGet(path),
     orderLabels(),
     loadDepartments(),
+    photoUrls(),
   ]);
   const order =
     read.kind === 'ok'
-      ? accountOrderOf(read.body, labels, shipToLine(read.body), departments)
+      ? accountOrderOf(read.body, labels, shipToLine(read.body), departments, photo)
       : null;
   // The shop's address is asked for only when a part is still to collect: each read is audited.
   if (order === null || !order.parts.some(toCollect)) return order;

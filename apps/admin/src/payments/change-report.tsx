@@ -15,13 +15,25 @@ const PROBLEMS: Readonly<Record<string, string>> = {
   'payments.payout-account.report-not-withdrawn': 'not-withdrawn',
   'payments.payout-account.report-settled': 'settled',
   'payments.payout-account.not-closed': 'not-closed',
+  'payments.payout-account.already-reported': 'already-reported',
   'access.denied': 'denied',
   'request.throttled': 'throttled',
   'request.csrf': 'session',
 };
 
 /** The steps an admin may take on this change now; the server decides again. */
-export function stepsOf(change: ConnectedAccountChange, status: string): readonly Step[] {
+/** The account the change was made on is closed: the one of now, or an earlier one that was replaced. */
+const isOnClosed = (
+  change: ConnectedAccountChange,
+  account: Pick<ConnectedAccountDetail, 'status' | 'accountNumber' | 'createdAt'>,
+): boolean =>
+  account.status === 'rejected' ||
+  (account.accountNumber > 1 && Date.parse(change.detectedAt) <= Date.parse(account.createdAt));
+
+export function stepsOf(
+  change: ConnectedAccountChange,
+  account: Pick<ConnectedAccountDetail, 'status' | 'accountNumber' | 'createdAt'>,
+): readonly Step[] {
   const { report } = change;
   // Support reports beside the panel's report: somebody else may hold the panel.
   const support = report?.channel === 'support' ? [] : (['report'] as const);
@@ -31,7 +43,7 @@ export function stepsOf(change: ConnectedAccountChange, status: string): readonl
     ...(report.state === 'withdrawn' && report.channel === 'seller-panel'
       ? (['owner-confirmed'] as const)
       : []),
-    ...(status === 'rejected' ? (['account-closed'] as const) : []),
+    ...(isOnClosed(change, account) ? (['account-closed'] as const) : []),
   ];
 }
 
@@ -63,7 +75,9 @@ export function ChangeReport({
   const busy = useRef(false);
   const box = useRef<HTMLDivElement>(null);
   const { report } = change;
-  const steps = stepsOf(change, account.status);
+  const steps = stepsOf(change, account);
+  // A report about an account that is closed already: nothing is left to pause at Stripe.
+  const late = step === 'report' && isOnClosed(change, account);
   const kind = t(`change.${known(change.kind, CHANGE_KINDS)}`);
 
   function close() {
@@ -184,8 +198,16 @@ export function ChangeReport({
             {problem === null ? null : (
               <Banner tone="critical">{t(`report.error.${problem}`)}</Banner>
             )}
-            <p>{t(`report.${step}.body`)}</p>
-            <p>{t(step === 'report' ? 'report.report.last' : 'report.hold-stays')}</p>
+            <p>{t(late ? 'report.report.closed-body' : `report.${step}.body`)}</p>
+            <p>
+              {t(
+                late
+                  ? 'report.report.closed-last'
+                  : step === 'report'
+                    ? 'report.report.last'
+                    : 'report.hold-stays',
+              )}
+            </p>
           </div>
         </Dialog>
       )}

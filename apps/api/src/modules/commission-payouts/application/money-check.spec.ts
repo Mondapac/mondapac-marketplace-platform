@@ -362,13 +362,13 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
       expect(source.asked).toHaveLength(DAYS_BACK);
       expect(source.asked[0]!.from.toString()).toBe(startOf());
       expect(source.asked.at(-1)!.from.toString()).toBe(startOf(DAYS_BACK - 1));
-      expect(checks.runs).toHaveLength(DAYS_BACK * 4);
+      expect(checks.runs).toHaveLength(DAYS_BACK * STRIPE_CHECKS.length);
       expect(security.events).toEqual([]);
 
       // The next hour of the same night has nothing left to do.
       clock.advance(HOUR);
       await quietNight();
-      expect(checks.runs).toHaveLength(DAYS_BACK * 4);
+      expect(checks.runs).toHaveLength(DAYS_BACK * STRIPE_CHECKS.length);
     });
 
     it('asks again for the three newest days every night', async () => {
@@ -389,12 +389,14 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
       source.answers.clear();
       for (let nights = 0; nights < 4; nights += 1) nextNight();
       must(await pass());
-      const written = checks.runs.slice(DAYS_BACK * 4);
+      const written = checks.runs.slice(DAYS_BACK * STRIPE_CHECKS.length);
       expect(
         written.filter(({ day }) => day.equals(NEWEST.subtract({ days: 5 }))).map((r) => r.check),
       ).toEqual(['refunds']);
       // The four nights the job was away.
-      expect(written.filter(({ day }) => day.equals(NEWEST.add({ days: 1 })))).toHaveLength(4);
+      expect(written.filter(({ day }) => day.equals(NEWEST.add({ days: 1 })))).toHaveLength(
+        STRIPE_CHECKS.length,
+      );
     });
 
     it('asks only for the checks that are due', async () => {
@@ -409,14 +411,17 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
     it('goes on past one day that is always silent', async () => {
       const silent = { state: 'not-run', reason: 'provider-unavailable' } as const;
       for (const check of STRIPE_CHECKS) source.answer(check, silent, startOf(1));
-      expect(must(await pass())).toMatchObject({ daysCompared: DAYS_BACK - 1, checksNotRun: 4 });
+      expect(must(await pass())).toMatchObject({
+        daysCompared: DAYS_BACK - 1,
+        checksNotRun: STRIPE_CHECKS.length,
+      });
     });
 
     it.each(['no-key', 'live-mode'] as const)('stops at the first day with %s', async (reason) => {
       for (const check of STRIPE_CHECKS) source.answer(check, { state: 'not-run', reason });
       must(await pass());
       expect(source.asked).toHaveLength(1);
-      expect(checks.runs).toHaveLength(4);
+      expect(checks.runs).toHaveLength(STRIPE_CHECKS.length);
     });
 
     it('stores a day that is too long, but not one the days before it left no time for', async () => {
@@ -437,7 +442,10 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
       const silent = { state: 'not-run', reason: 'provider-unavailable' } as const;
       for (const check of STRIPE_CHECKS) source.answer(check, silent);
       for (let hours = 0; hours < 3; hours += 1) {
-        expect(must(await pass())).toMatchObject({ daysCompared: 0, checksNotRun: 8 });
+        expect(must(await pass())).toMatchObject({
+          daysCompared: 0,
+          checksNotRun: 2 * STRIPE_CHECKS.length,
+        });
         clock.advance(HOUR);
       }
       expect(source.asked).toHaveLength(6);
@@ -445,14 +453,14 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
       expect(alerts()).toEqual(STRIPE_CHECKS.map((check) => `${check}: not-run`));
       nextNight();
       must(await pass());
-      expect(alerts()).toHaveLength(8);
+      expect(alerts()).toHaveLength(2 * STRIPE_CHECKS.length);
     });
 
     it('is not run when payments refuses or cannot say what became of the payouts', async () => {
       source.unavailable = true;
       must(await pass());
       expect(checks.runs.map(({ outcome }) => outcome)).toEqual(
-        Array(4).fill({ state: 'not-run', reason: 'books-unavailable' }),
+        Array(STRIPE_CHECKS.length).fill({ state: 'not-run', reason: 'books-unavailable' }),
       );
       source.unavailable = false;
       payments.lookupUnavailable = true;
@@ -491,14 +499,32 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
       expect(alerts()).toEqual(['refunds: day-missed']);
     });
 
+    it('does not miss the days before a check existed', async () => {
+      await quietNight();
+      checks.runs.splice(
+        0,
+        checks.runs.length,
+        ...checks.runs.filter(({ check }) => check !== 'disputes'),
+      );
+      for (let nights = 0; nights < DAYS_BACK; nights += 1) nextNight();
+      must(await pass());
+      expect(alerts()).not.toContain('disputes: day-missed');
+      // The others were away for that long: what they looked at then and what follows has no gap.
+      clock.advance(HOUR);
+      await quietNight();
+      expect((await checks.firstDays(market)).get('disputes')?.toString()).toBe(
+        NEWEST.add({ days: 1 }).toString(),
+      );
+    });
+
     it('goes on when one result cannot be written, says the job failed, and writes it an hour later', async () => {
       checks.failNext = 'buyer-payments';
       expect(await pass()).toEqual(err({ code: 'commission-payouts.money-check-failed' }));
-      expect(checks.runs).toHaveLength(DAYS_BACK * 4 - 1);
+      expect(checks.runs).toHaveLength(DAYS_BACK * STRIPE_CHECKS.length - 1);
       expect(alerts()).toEqual(['buyer-payments: not-stored']);
       clock.advance(HOUR);
       expect((await pass()).ok).toBe(true);
-      expect(checks.runs).toHaveLength(DAYS_BACK * 4);
+      expect(checks.runs).toHaveLength(DAYS_BACK * STRIPE_CHECKS.length);
     });
   });
 
@@ -874,6 +900,6 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
     must(await pass());
     const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
     expect(checks.ofMarket(other)).toEqual([]);
-    expect(await checks.firstDay(other)).toBeNull();
+    expect((await checks.firstDays(other)).size).toBe(0);
   });
 });

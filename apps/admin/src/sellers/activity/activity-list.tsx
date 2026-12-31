@@ -81,6 +81,7 @@ export function ActivityList({
   accountId,
   marketId,
   zone,
+  auditLog = false,
   csrfToken,
 }: {
   readonly sellerId: string;
@@ -91,6 +92,11 @@ export function ActivityList({
   readonly marketId: string;
   /** The IANA zone of the table's times and of the date presets (ADR-0005). */
   readonly zone: string;
+  /**
+   * security.audit-log.view: the API then also answers records that only mention this seller, and
+   * each row opens its record in the Audit log.
+   */
+  readonly auditLog?: boolean;
   readonly csrfToken: string;
 }) {
   const t = useTranslations('sellers.activity');
@@ -346,9 +352,11 @@ export function ActivityList({
         className="outline-none"
       >
         <ActivityTable
+          sellerId={sellerId}
           rows={shown}
           columns={columns}
           zone={zone}
+          auditLog={auditLog}
           empty={empty}
           skeletonRows={skeleton ? listSkeletonRowCount(query.pageSize) : undefined}
           selection={selection}
@@ -362,7 +370,7 @@ export function ActivityList({
       <SuperList
         heading={{
           embedded: true,
-          note: t('note'),
+          note: t(auditLog ? 'note' : 'note-own'),
           actions: (
             <ActivityBulk
               sellerId={sellerId}
@@ -428,6 +436,7 @@ export function ActivityList({
           panel: (close) => (
             <ActivityFilterPanel
               filters={query.filters}
+              auditLog={auditLog}
               onApply={(filters) => change({ filters })}
               close={close}
             />

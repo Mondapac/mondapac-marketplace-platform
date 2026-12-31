@@ -1,10 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { SELLERS_SELLER_FILE_REVIEW } from '../../contracts/permissions';
+import { SellerCultureDecidedAudit } from '../../domain/audit';
 import {
   decideMembership,
   parseDecision,
@@ -46,6 +48,7 @@ export interface SellerCultureDecideDependencies {
   readonly cultureDirectory: CultureDirectory;
   readonly certificateDirectory: SellerCertificateDirectory;
   readonly outbox: OutboxWriter;
+  readonly audit: AuditWriter;
   readonly clock: Clock;
 }
 
@@ -60,7 +63,7 @@ export interface SellerCultureDecideDependencies {
  * closed; the reviewer also needs `certification.seller-certificate.view`, as that contract
  * asks). The write is guarded by the state it read, so two reviewers deciding at once end in one
  * decision and one `culture.not-requested`. Every decision writes
- * `sellers.seller-culture-status-changed.v1`. The reviewer is never the AI (R2).
+ * `sellers.seller-culture-status-changed.v1` and an audit row. The reviewer is never the AI (R2).
  */
 export class SellerCultureDecide extends UseCase<
   SellerCultureDecideInput,
@@ -113,7 +116,7 @@ export class SellerCultureDecide extends UseCase<
     const body = parseDecision(input.body);
     if (!body.ok) return err({ code: 'validation.failed', fields: body.error });
 
-    const { unitOfWork, files, sellerCultures, outbox, clock } = this.deps;
+    const { unitOfWork, files, sellerCultures, outbox, audit, clock } = this.deps;
     // Read the membership first (a read-only unit): the directory calls run outside any unit.
     let before: SellerCultureState | null;
     try {
@@ -175,6 +178,16 @@ export class SellerCultureDecide extends UseCase<
         // Another reviewer decided first.
         if (!won) return err({ code: 'culture.not-requested' });
         await announce(outbox, context, next.value);
+        await audit.record(
+          context,
+          SellerCultureDecidedAudit.entry(sellerId, {
+            before: { status: 'requested' },
+            after: {
+              cultureId,
+              status: body.value.decision === 'approve' ? 'approved' : 'rejected',
+            },
+          }),
+        );
         return ok({ culture: viewOf(next.value, found) });
       });
     } catch {

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_QUERY, queryString as ordersQueryString } from '../orders/orders-query.ts';
 import { pictureUrlOf } from '../content/sliders/slider-tools.ts';
+import { CHECKS } from '../money-checks/types.ts';
 import { REVIEW_REASONS } from '../offer-review/types.ts';
 import { HOLD_REASONS } from '../referrals/types.ts';
 import { CLOSED_FOR, HELD_FOR } from '../seller-referral/types.ts';
@@ -5134,6 +5135,12 @@ describe('relay of the wallet and step-up routes', () => {
       readHeaders,
     );
     expect(dropped.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${base}`);
+    for (const check of CHECKS) {
+      for (const path of [base, `${base}/export`]) {
+        const sent = await run('GET', `${path}?check=${check}`, readHeaders);
+        expect(sent.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}?check=${check}`);
+      }
+    }
     // One seller or one record: refused, never dropped, or the list would show every seller.
     for (const query of ['sellerId=nope', 'sellerId=', 'q=a%27b', 'q=']) {
       const refused = await run('GET', `${base}?${query}`, readHeaders);
@@ -5531,6 +5538,7 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', 'commission-payouts/admin/held-money'],
     ['POST', `payments/admin/connected-accounts/${id}/check`],
     ['POST', `payments/admin/connected-accounts/${id}/remind`],
+    ['POST', `payments/admin/connected-accounts/${id}/close`],
     ['POST', `payments/admin/connected-accounts/${id}/changes/${id}/report`],
     ['POST', `payments/admin/connected-accounts/${id}/changes/${id}/resolve`],
   ])('relays the payout route %s %s', async (method, path) => {
@@ -6616,6 +6624,7 @@ describe('relay of the saved views of the Sales lists', () => {
     'admin.catalog.products-missing-details',
     'admin.pricing.price-holds',
     'admin.security.alerts',
+    'admin.security.audit-integrity',
     'admin.security.audit-log',
     'admin.security.backups',
     'admin.reviews.moderation',
@@ -7275,6 +7284,21 @@ describe('relay of the security alert super list', () => {
     }
   });
 
+  it('passes the filters of the audit checks, and refuses a malformed one', async () => {
+    const query =
+      'view=problems&q=48213&from=2026-12-01T00:00:00Z&kind=full&result=problem-found' +
+      '&copy=not-set-up&finding=row-mismatch&severity=s1&startedBy=person&sort=findings' +
+      '&direction=asc&paging=pages&page=2&pageSize=25';
+    const { url } = await get(`security/admin/audit-integrity/checks?${query}&x=1`);
+    expect(decodeURIComponent(url!)).toBe(
+      `http://api.test/security/admin/audit-integrity/checks?${query}`,
+    );
+    for (const bad of ['view=other', 'kind=quick', 'result=ok', 'severity=s4', 'finding=A b']) {
+      const { response, url: none } = await get(`security/admin/audit-integrity/checks?${bad}`);
+      expect([bad, response.status, none]).toEqual([bad, 400, undefined]);
+    }
+  });
+
   it('passes the filters of the backup runs, and refuses a malformed file instead of widening it', async () => {
     const query =
       'view=failed&outcome=failed&startedBy=person&from=2026-12-01T00:00:00Z&sort=size&direction=asc';
@@ -7334,6 +7358,8 @@ describe('relay of the security alert super list', () => {
       'security/admin/on-call',
       'security/admin/audit-log/filters',
       `security/admin/audit-log/${ID}`,
+      'security/admin/audit-integrity',
+      `security/admin/audit-integrity/checks/${ID}`,
       'security/admin/backups/status',
       `security/admin/alerts/${ID}`,
     ]) {
@@ -8660,6 +8686,38 @@ describe('relay of coupons and apology coupons (marketing plan PR 1.4)', () => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });
 });
+
+describe.each(['security/admin/audit-log/export', 'security/admin/audit-integrity/checks/export'])(
+  'relay of %s (Audit log PR 1.4 and 2.2)',
+  (target) => {
+    const send = async (method: string, body?: string) => {
+      const upstream = upstreamOk();
+      const response = await relay(
+        config,
+        new Request(`http://admin.localhost:3002/api/${target}`, {
+          method,
+          headers: sameOrigin,
+          ...(body === undefined ? {} : { body }),
+        }),
+        target.split('/'),
+        upstream,
+      );
+      return { status: response.status, address: upstream.mock.calls[0]?.[0] };
+    };
+
+    it('passes the export, with 200 chosen records in the body', async () => {
+      const ids = Array.from({ length: 200 }, () => '01990000-0000-7000-8000-0000000000a1');
+      expect(await send('POST', JSON.stringify({ format: 'csv', ids }))).toEqual({
+        status: 200,
+        address: `http://api.test/${target}`,
+      });
+    });
+
+    it('makes no file from a link', async () => {
+      expect((await send('GET')).address).not.toBe(`http://api.test/${target}`);
+    });
+  },
+);
 
 describe('relay of the points program (marketing plan PR 6.2)', () => {
   const program = 'loyalty/admin/program';

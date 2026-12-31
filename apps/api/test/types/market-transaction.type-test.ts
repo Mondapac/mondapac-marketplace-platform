@@ -45,6 +45,14 @@ export const auditAbsent = [
   tx.auditLogSeal,
   // @ts-expect-error no audit_chain_checkpoint
   tx.auditChainCheckpoint,
+  // @ts-expect-error no audit_chain_epochs
+  tx.auditChainEpoch,
+  // @ts-expect-error no audit_check_runs
+  tx.auditCheckRun,
+  // @ts-expect-error no audit_check_findings
+  tx.auditCheckFinding,
+  // @ts-expect-error no audit_check_requests
+  tx.auditCheckRequest,
 ] as const;
 
 /** A delegate holds its guarded operations only: not the client it came from (Hassan, H1). */

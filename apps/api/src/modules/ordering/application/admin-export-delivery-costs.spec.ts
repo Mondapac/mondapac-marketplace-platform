@@ -9,6 +9,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { FakeLabels } from '../../../../test/support/ordering-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
+import type { AuditEntry } from '@mondapac/shared-kernel';
 import type { AuthorisationCheck } from '../../../platform/authz';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { ExceljsSheetWriter } from '../../../platform/list-export';
@@ -114,6 +115,7 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery costs export in market %s',
           costs: available ? costs : new Map(),
         }),
     };
+    const audited: AuditEntry[] = [];
     const exportCosts = new AdminExportDeliveryCosts(createUseCaseGate(markets, check), {
       unitOfWork: {
         run: <T, E>(_m: MarketContext, work: () => Promise<Result<T, E>>) => work(),
@@ -123,6 +125,12 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery costs export in market %s',
       costReader,
       clock: new FixedClock(T0),
       sheetWriter: new ExceljsSheetWriter(),
+      audit: {
+        record: (_context: CallContext, entry: AuditEntry) => {
+          audited.push(entry);
+          return Promise.resolve();
+        },
+      },
       zones: { zoneOf: (m: MarketContext) => ZONES[m.marketId]! },
     });
     const context: CallContext = testCallContext(
@@ -134,7 +142,15 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery costs export in market %s',
         sellerId: null,
       }),
     );
-    return { exportCosts, reader, labels, costs, context, deny: () => (available = false) };
+    return {
+      audited,
+      exportCosts,
+      reader,
+      labels,
+      costs,
+      context,
+      deny: () => (available = false),
+    };
   }
 
   const money = (amount: bigint) => ({ amount, currency });
@@ -165,10 +181,29 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery costs export in market %s',
 
   it('needs ordering.order.view and reads nothing without it', async () => {
     expect(AdminExportDeliveryCosts.access.rule).toEqual({ kind: 'permissions', allOf: [VIEW] });
-    const { exportCosts, reader, context } = setup([]);
+    const { audited, exportCosts, reader, context } = setup([]);
     const result = await exportCosts.execute(context, {});
     expect(!result.ok && result.error.code).toBe('access.denied');
+    expect(audited).toEqual([]);
     expect(reader.filters).toEqual([]);
+  });
+
+  it('writes an audit row that names the list', async () => {
+    const { audited, exportCosts, reader, context } = setup();
+    reader.records = [record()];
+    expect((await exportCosts.execute(context, {})).ok).toBe(true);
+    expect(audited).toEqual([
+      expect.objectContaining({
+        action: 'ordering.sales-list.exported',
+        after: {
+          list: 'delivery-costs',
+          format: 'csv',
+          rowCount: 1,
+          selection: 'filter',
+          withCustomers: true,
+        },
+      }),
+    ]);
   });
 
   it('writes every column, with money split in two cells and the times in the zone', async () => {

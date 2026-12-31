@@ -28,7 +28,8 @@ function isDay(text: string): boolean {
   }
 }
 
-function isWhen(value: string): boolean {
+/** A preset, or two days of the admin's own clock. */
+export function isWhen(value: string): boolean {
   if (ALERT_DATE_PRESETS.some((preset) => preset === value)) return true;
   const match = DAYS.exec(value);
   return match !== null && isDay(match[1]!) && isDay(match[2]!) && match[1]! <= match[2]!;

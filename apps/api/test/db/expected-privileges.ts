@@ -2,8 +2,8 @@
  * Every privilege a migration grants, checked in (docs/design/data/platform.md 10.2 and 10.5
  * guard 1). `privileges.db-spec.ts` compares the catalogs of the migrated database with this
  * map; a migration that grants, revokes or adds a table changes this file in the same PR.
- * The grantees are the group role `mondapac_app` and, for the few extra rights of the worker, its
- * group `mondapac_worker`; the owner's own privileges are not listed.
+ * The grantees are the group role `mondapac_app` and, for the few extra rights of the worker and of the
+ * operator commands, their groups `mondapac_worker` and `mondapac_operator`; the owner's own privileges are not listed.
  */
 export interface ExpectedPrivileges {
   /** Schema-level privileges of `mondapac_app`, by schema. */
@@ -15,11 +15,17 @@ export interface ExpectedPrivileges {
   readonly tables: Readonly<
     Record<string, { readonly table: readonly string[]; readonly columnUpdate: readonly string[] }>
   >;
+  /** The columns `mondapac_app` may INSERT, by table, where it has no table-level INSERT. */
+  readonly columnInsert: Readonly<Record<string, readonly string[]>>;
   /**
    * What `mondapac_worker` holds on top of `mondapac_app`, by table: table-level privileges only.
    * The worker's group is a member of `mondapac_app`, so a right both have stands above, once.
    */
   readonly workerTables: Readonly<Record<string, readonly string[]>>;
+  /** The same for `mondapac_operator`, the group of the operator commands' login. */
+  readonly operatorTables: Readonly<Record<string, readonly string[]>>;
+  /** The columns `mondapac_worker` alone may UPDATE, by table. */
+  readonly workerColumnUpdate: Readonly<Record<string, readonly string[]>>;
   /**
    * Extensions the migrations install, each with its schema. A member function of a mapped
    * extension may be executable by PUBLIC (its owner is a superuser, so the migration role
@@ -74,6 +80,44 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
   workerTables: {
     'platform.audit_log_seal': ['INSERT'],
     'platform.audit_chain_checkpoint': ['INSERT'],
+    'platform.audit_check_findings': ['INSERT'],
+    'platform.audit_check_runs': ['INSERT'],
+  },
+  // docs/design/data/platform.md 11.13: only an operator opens an epoch, with its genesis checkpoint.
+  operatorTables: {
+    'platform.audit_chain_epochs': ['INSERT'],
+    'platform.audit_chain_checkpoint': ['INSERT'],
+  },
+  // docs/design/data/platform.md 11.16: the results of the audit check.
+  // 11.16: the API asks for a check; only the worker says that a request was answered.
+  columnInsert: {
+    'platform.audit_check_requests': [
+      'id',
+      'market_id',
+      'requested_at',
+      'requested_by',
+      'tenant_id',
+    ],
+  },
+  workerColumnUpdate: {
+    'platform.audit_check_findings': [
+      'alert_event_id',
+      'alerted_at',
+      'cleared_at',
+      'last_run_id',
+      'last_seen_at',
+      'state',
+    ],
+    'platform.audit_check_requests': ['closed_at', 'run_id'],
+    'platform.audit_check_runs': [
+      'anchors',
+      'finished_at',
+      'findings',
+      'from_seq',
+      'pinned_head',
+      'seals_checked',
+      'state',
+    ],
   },
   tables: {
     // docs/design/data/identity.md section 7: DELETE only for the unverified purge and erasure
@@ -223,6 +267,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // docs/design/data/platform.md 11.6: only the worker inserts (`workerTables`).
     'platform.audit_log_seal': { table: ['SELECT'], columnUpdate: [] },
     'platform.audit_chain_checkpoint': { table: ['SELECT'], columnUpdate: [] },
+    'platform.audit_chain_epochs': { table: ['SELECT'], columnUpdate: [] },
+    // 11.16: the worker writes the results (`workerTables`, `workerColumnUpdate`); the API only
+    // asks for a check.
+    'platform.audit_check_runs': { table: ['SELECT'], columnUpdate: [] },
+    'platform.audit_check_findings': { table: ['SELECT'], columnUpdate: [] },
+    'platform.audit_check_requests': { table: ['SELECT'], columnUpdate: [] },
     // SOC package 1 (docs/design/data/platform.md 13): insert-only events; DELETE
     // for the retention job only, which a trigger refuses for a row younger than its floor.
     'platform.security_events': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
@@ -3235,13 +3285,19 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['read_to', 'updated_at'],
     },
     'payments.account_fees': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // A closed payout account that was replaced (HP-3): a fact, inserted once.
+    'payments.closed_connected_accounts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'payments.connected_accounts': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'account_ref',
+        'account_seq',
+        'closed_at',
         'cooling_off_until',
+        'created_at',
         'details_submitted',
         'external_account_hmac',
+        'first_bank_pending',
         'last_change_id',
         'last_read_at',
         'payout_schedule_applied',
@@ -3297,6 +3353,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'owner_withdrawn_at',
         'owner_withdrawn_by_account_id',
         'pause_ended_at',
+        'pause_ending_noted_at',
         'resolution_code',
         'resolved_at',
         'resolved_by_account_id',
@@ -3330,6 +3387,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // Accounting 1.5: who ran a failed event again; insert-only (a trigger too).
     'payments.stripe_event_reruns': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Who looked at a refused card payment, with a note; insert-only (a trigger too).
+    'payments.stripe_event_reviews': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/catalog.md section 7 (slice 1): the outbox is immutable to the application
     // but for the relay's mark; no DELETE on products or variants, ever (Q-K2: a discard is a
     // status and a retired variant). The identity columns of a product and a variant never change;

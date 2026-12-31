@@ -311,6 +311,103 @@ describe('StripeConnectGateway', () => {
     });
   });
 
+  it('asks the v2 API whether an account is closed, and whose it is', async () => {
+    const calls: { url: string; init: Parameters<StripeRequest>[1] }[] = [];
+    const reading = (status: number, body: unknown) =>
+      new StripeConnectGateway(KEY, (url, init) => {
+        calls.push({ url, init });
+        return answer(status, body)();
+      }).closureOf('acct_test_a1');
+    const v2 = {
+      id: 'acct_test_a1',
+      object: 'v2.core.account',
+      closed: false,
+      contact_email: 'should-not-be-kept@example.test',
+      metadata: { market_id: 'AU', seller_id: 'seller-1' },
+    };
+    expect(await reading(200, v2)).toEqual({
+      ok: true,
+      value: { closed: false, metadataMarketId: 'AU', metadataSellerId: 'seller-1' },
+    });
+    expect(calls[0]?.url).toBe('https://api.stripe.com/v2/core/accounts/acct_test_a1');
+    expect(calls[0]?.init.method).toBe('GET');
+    expect(calls[0]?.init.headers).toMatchObject({ 'Stripe-Version': STRIPE_V2_VERSION });
+    // Stripe erases the metadata when an account is closed.
+    expect(await reading(200, { ...v2, closed: true, metadata: null })).toEqual({
+      ok: true,
+      value: { closed: true, metadataMarketId: null, metadataSellerId: null },
+    });
+    // Another account, another object or no word about `closed` is no answer.
+    for (const body of [
+      { ...v2, id: 'acct_test_b2' },
+      { ...v2, object: 'account' },
+      { ...v2, closed: undefined },
+      null,
+    ]) {
+      expect(await reading(200, body)).toMatchObject({ ok: false });
+    }
+    expect(await reading(403, { error: { message: 'secret words' } })).toEqual({
+      ok: false,
+      error: { code: 'payment.provider-rejected' },
+    });
+  });
+
+  it('sees money in any part and any currency of a balance, also below zero', async () => {
+    const calls: Parameters<StripeRequest>[1][] = [];
+    const reading = (status: number, body: unknown) =>
+      new StripeConnectGateway(KEY, (_url, init) => {
+        calls.push(init);
+        return answer(status, body)();
+      }).hasBalance('acct_test_a1');
+    const zero = { amount: 0, currency: 'aud' };
+    const empty = { object: 'balance', available: [zero], pending: [zero] };
+    expect(await reading(200, empty)).toEqual({ ok: true, value: false });
+    expect(calls[0]?.headers).toMatchObject({ 'Stripe-Account': 'acct_test_a1' });
+    for (const body of [
+      { ...empty, available: [zero, { amount: 5, currency: 'jpy' }] },
+      { ...empty, pending: [{ amount: -5, currency: 'aud' }] },
+    ]) {
+      expect(await reading(200, body)).toEqual({ ok: true, value: true });
+    }
+    for (const body of [{ object: 'list' }, { ...empty, available: [{ amount: '0' }] }, null]) {
+      expect(await reading(200, body)).toMatchObject({ ok: false });
+    }
+    expect(await reading(500, {})).toMatchObject({ ok: false });
+  });
+
+  it('closes an account for good, and names only the refusal over money in it', async () => {
+    const calls: { url: string; init: Parameters<StripeRequest>[1] }[] = [];
+    const closing = (status: number, body: unknown) =>
+      new StripeConnectGateway(KEY, (url, init) => {
+        calls.push({ url, init });
+        return answer(status, body)();
+      }).closeAccount('acct_test_a1');
+    expect(await closing(200, { id: 'acct_test_a1', closed: true })).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect(calls[0]?.url).toBe('https://api.stripe.com/v2/core/accounts/acct_test_a1/close');
+    expect(calls[0]?.init.method).toBe('POST');
+    expect(JSON.parse(calls[0]?.init.body ?? '')).toEqual({
+      applied_configurations: ['recipient'],
+    });
+    // Only a clear "closed" counts.
+    expect(await closing(200, { id: 'acct_test_a1', closed: false })).toMatchObject({ ok: false });
+    for (const code of [
+      'cannot_delete_account_with_balance',
+      'pending_transactions_cannot_be_deleted',
+    ]) {
+      expect(await closing(400, { error: { code, message: 'secret words' } })).toEqual({
+        ok: false,
+        error: { code: 'balance-remaining' },
+      });
+    }
+    const other = await closing(400, { error: { code: 'other', message: 'secret words' } });
+    expect(other).toMatchObject({ ok: false, error: { code: 'payment.provider-rejected' } });
+    expect(JSON.stringify(other)).not.toContain('secret words');
+    expect(await closing(500, {})).toMatchObject({ ok: false });
+  });
+
   it('gives up after the timeout', async () => {
     const hanging = new StripeConnectGateway(
       KEY,

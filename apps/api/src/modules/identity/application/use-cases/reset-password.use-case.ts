@@ -1,10 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, IdGenerator, Population, Result } from '@mondapac/shared-kernel';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { Account } from '../../domain/account';
+import { AccountPasswordChangedAudit, auditedPopulation } from '../../domain/audit';
 import type { OneTimeLink } from '../../domain/one-time-link';
 import {
   checkNewPassword,
@@ -68,6 +70,8 @@ export interface ResetPasswordDependencies {
   readonly keys: ThrottleKeys;
   readonly linkTokens: LinkTokens;
   readonly outbox: OutboxWriter;
+  /** The row of a panel account's reset (Audit log upgrade, PR 4.1). */
+  readonly audit: AuditWriter;
   readonly hasher: PasswordHasher;
   readonly commonPasswords: CommonPasswordList;
   readonly policy: IdentityMarketPolicy;
@@ -275,6 +279,20 @@ export class ResetPassword extends UseCase<
         await this.deps.records.add(market, record);
         await recordSignInSecurityEvent(this.deps.securityEvents, context, record);
         await this.deps.outbox.append(context, current.pendingEvents);
+        const audited = auditedPopulation(population);
+        if (audited !== null) {
+          await this.deps.audit.record(
+            context,
+            AccountPasswordChangedAudit.entry(accountId, {
+              after: {
+                population: audited,
+                cause: 'reset',
+                revokedSessions,
+                boundSubjectId: accountId,
+              },
+            }),
+          );
+        }
         return ok({ kind: 'reset', revokedSessions });
       }),
     );

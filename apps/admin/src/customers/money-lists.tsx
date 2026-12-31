@@ -149,6 +149,8 @@ const DISPUTE_OPEN = [
   'needs_response',
   'warning_under_review',
   'under_review',
+  'appeal_needs_response',
+  'appeal_under_review',
 ];
 
 export const DISPUTES_SPEC: MoneyListSpec<DisputeRow, ListAnswer<DisputeRow>> = {

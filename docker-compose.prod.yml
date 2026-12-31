@@ -14,8 +14,8 @@
 # publish no port. The proxy is on `front`; the apps reach the API on `back`, and sign the visitor's
 # address there (ADR-0037). What the proxy passes straight to the API carries the address the proxy
 # writes, and only the proxy's own IP may do that (ADR-0082). So the API's limits count visitors and not
-# containers. `proxy`, `api` and `worker` have fixed IPs; the others get one from the upper half of the
-# network. The host's firewall names those of `api` and `worker` (docs/security/runbooks/subject-keys-kms.md).
+# containers. `proxy`, `api`, `worker` and `operator` have fixed IPs; the others get one from the upper half
+# of the network. The host's firewall names those of `api`, `worker` and `operator` (docs/security/runbooks/subject-keys-kms.md).
 #
 # Deploy: the host needs this file, .env.production, server-config/ (written by
 # scripts/deploy/server-market.mjs), scripts/deploy/Caddyfile and scripts/db/bootstrap-staging.sh, not
@@ -30,7 +30,7 @@
 # hand before that step (the page "Releases" of the documentation).
 name: mondapac-staging
 
-# What `api` and `worker` both get. Each adds its own role and its own database login below; a secret that
+# What `api`, `worker` and `operator` all get. Each adds its own role and its own database login below; a secret that
 # only one of them may hold is written there, never here.
 x-app-environment: &app-environment
   # A variable without a value here is passed on from .env.production, and left OUT of the container
@@ -361,6 +361,35 @@ services:
       AUDIT_ANCHOR_READ_SECRET_ACCESS_KEY:
     depends_on:
       api:
+        condition: service_healthy
+
+  # One operator command, then it exits (docs/security/runbooks/operator-commands.md):
+  # `docker compose ... run --rm operator node dist/operator.js <command> ... --operator <your name>`.
+  # Its own login, the only one that may open an epoch of the audit log. Before a command acts, a line
+  # about it goes to the bucket outside the server; without the bucket the commands refuse, unless
+  # OPERATOR_LOG=stderr says that this server holds no real data yet. One at a time: its address is fixed.
+  operator:
+    image: ${IMAGE_PREFIX:-mondapac-}api:${IMAGE_TAG:-local}
+    profiles: ['operator']
+    networks:
+      back:
+        ipv4_address: 172.30.20.22
+    volumes: *market-files
+    environment:
+      <<: *app-environment
+      APP_ROLE: operator
+      DATABASE_URL: postgresql://mondapac_operator_login:${POSTGRES_OPERATOR_PASSWORD:?set in .env.production}@postgres:5432/mondapac
+      OPERATOR_LOG:
+      AUDIT_ANCHOR_BUCKET:
+      AUDIT_ANCHOR_REGION:
+      AUDIT_ANCHOR_WRITE_ACCESS_KEY_ID:
+      AUDIT_ANCHOR_WRITE_SECRET_ACCESS_KEY:
+      AUDIT_ANCHOR_READ_ACCESS_KEY_ID:
+      AUDIT_ANCHOR_READ_SECRET_ACCESS_KEY:
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   # HTTPS for the four public names, with certificates it gets and renews by itself.

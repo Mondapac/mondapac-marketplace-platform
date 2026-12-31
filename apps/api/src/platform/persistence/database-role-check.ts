@@ -18,6 +18,8 @@ export type RoleProblemCode =
   | 'security_events_privilege'
   | 'audit_seal_insert'
   | 'worker_group_missing'
+  | 'operator_group_missing'
+  | 'audit_epoch_insert'
   | 'role_timeouts';
 
 export interface RoleProblem {
@@ -32,33 +34,55 @@ export const APPLICATION_GROUP_ROLE = 'mondapac_app';
 /** The group of the worker's login (10.1): it alone may insert into the seal tables (11.6). */
 export const WORKER_GROUP_ROLE = 'mondapac_worker';
 
+/** The group of the operator's login: it alone may open an epoch of the audit chain (11.13). */
+export const OPERATOR_GROUP_ROLE = 'mondapac_operator';
+
 /**
- * Whose login is checked: the `worker` role has one of its own; every other process (`api`,
- * `photo-worker` and the operator commands) runs as the application's.
+ * Whose login is checked: the `worker` role and, on a server, the operator commands have one of
+ * their own; every other process (`api`, `photo-worker`) runs as the application's.
  */
-export type LoginKind = 'application' | 'worker';
+export type LoginKind = 'application' | 'worker' | 'operator';
+
+/** The group a login has besides the application's. */
+const OWN_GROUP: Readonly<Record<LoginKind, string | null>> = {
+  application: null,
+  worker: WORKER_GROUP_ROLE,
+  operator: OPERATOR_GROUP_ROLE,
+};
 
 /** Schemas that are not PostgreSQL's own; `n` is `pg_namespace`. */
 const USER_SCHEMA = `n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'`;
 
 const allowedGroups = (login: LoginKind): string =>
-  (login === 'worker' ? [APPLICATION_GROUP_ROLE, WORKER_GROUP_ROLE] : [APPLICATION_GROUP_ROLE])
-    .map((group) => `'${group}'`)
+  [APPLICATION_GROUP_ROLE, OWN_GROUP[login]]
+    .flatMap((group) => (group === null ? [] : [`'${group}'`]))
     .join(', ');
 
-/** The worker must hold its group's rights, or the sealer fails at its first run and not at start. */
-const WORKER_GROUP_MISSING = `
-SELECT 'worker_group_missing', '${WORKER_GROUP_ROLE}'
+/** A login must hold its group's rights, or it fails at its first write and not at start. */
+const groupMissing = (login: 'worker' | 'operator'): string => `
+SELECT '${login}_group_missing', '${OWN_GROUP[login]}'
  WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles r
-                    WHERE r.rolname = '${WORKER_GROUP_ROLE}'
+                    WHERE r.rolname = '${OWN_GROUP[login]}'
                       AND pg_catalog.pg_has_role(current_user, r.oid, 'USAGE'))`;
 
-/** Nobody but the worker may add a seal or a checkpoint (11.6; ADR-0032). */
-const SEAL_INSERT = `
-SELECT 'audit_seal_insert', t.name
-  FROM (VALUES ('platform.audit_log_seal'), ('platform.audit_chain_checkpoint')) AS v(name)
+const mayInsert = (code: RoleProblemCode, tables: readonly string[]): string => `
+SELECT '${code}', t.name
+  FROM (VALUES ${tables.map((table) => `('platform.${table}')`).join(', ')}) AS v(name)
  CROSS JOIN LATERAL (SELECT v.name, pg_catalog.to_regclass(v.name) AS rel) AS t
  WHERE t.rel IS NOT NULL AND pg_catalog.has_any_column_privilege(t.rel, 'INSERT')`;
+
+/**
+ * Only the worker may add a seal, only the operator an epoch; both add checkpoints, the operator
+ * the genesis of an epoch (11.6, 11.13; ADR-0032).
+ */
+const AUDIT_CHAIN_INSERTS: Readonly<Record<LoginKind, readonly string[]>> = {
+  application: [
+    mayInsert('audit_seal_insert', ['audit_log_seal', 'audit_chain_checkpoint']),
+    mayInsert('audit_epoch_insert', ['audit_chain_epochs']),
+  ],
+  worker: [groupMissing('worker'), mayInsert('audit_epoch_insert', ['audit_chain_epochs'])],
+  operator: [groupMissing('operator'), mayInsert('audit_seal_insert', ['audit_log_seal'])],
+};
 
 /**
  * One row per problem; no row means the role is what the application may run as. Both the
@@ -107,7 +131,7 @@ SELECT 'temporary_on_database', NULL
 UNION ALL
 SELECT 'audit_log_privilege', t.name
   FROM (VALUES ('platform.audit_log'), ('platform.audit_log_seal'),
-               ('platform.audit_chain_checkpoint')) AS v(name)
+               ('platform.audit_chain_checkpoint'), ('platform.audit_chain_epochs')) AS v(name)
  CROSS JOIN LATERAL (SELECT v.name, pg_catalog.to_regclass(v.name) AS rel) AS t
  WHERE t.rel IS NOT NULL
    AND (pg_catalog.has_table_privilege(t.rel, 'UPDATE, DELETE, TRUNCATE, TRIGGER')
@@ -130,7 +154,7 @@ SELECT 'security_events_privilege', t.name
                 THEN pg_catalog.has_table_privilege(t.rel, 'MAINTAIN')
                 ELSE false END)
 UNION ALL
-${login === 'worker' ? WORKER_GROUP_MISSING : SEAL_INSERT}
+${AUDIT_CHAIN_INSERTS[login].join('\nUNION ALL\n')}
 ORDER BY 1, 2`;
 
 /** One row of the start-up queries, as any client returns it. */

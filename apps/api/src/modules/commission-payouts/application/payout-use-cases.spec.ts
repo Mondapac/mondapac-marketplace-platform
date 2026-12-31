@@ -755,6 +755,21 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect(only().slotAt.toString()).toBe(Temporal.Instant.from(fixture.slot).toString());
     });
 
+    it('names a reported change of the payout account as the reason, not a pause', async () => {
+      await addSeller();
+      await makeAuto(10000n);
+      await addOrder(ORDER_1, 20000n);
+      payments.instructAnswer = {
+        kind: 'refused',
+        code: 'payments.transfer.account-under-review',
+      };
+      await run();
+      // The seller reads why, not "paused"; nobody is asked to approve a payout for it.
+      expect((await cursor()).blockReason).toBe('account-under-review');
+      const next = must(await new ViewNextPayout(gate, deps).execute(sellerCtx, undefined));
+      expect(next.blockReason).toBe('account-under-review');
+    });
+
     it('sends nothing and tells the seller while real payouts are not open, then pays', async () => {
       await addSeller();
       await makeAuto(10000n);

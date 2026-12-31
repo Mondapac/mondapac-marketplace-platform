@@ -304,6 +304,12 @@ export interface OrderPaymentRef {
   readonly withoutCard: boolean;
 }
 
+/** Its {@link OrderPaymentRef}, and whether the order was ever confirmed. */
+export interface OrderPaymentStanding extends OrderPaymentRef {
+  /** False: the order still waits for its payment, or ended without one. */
+  readonly confirmed: boolean;
+}
+
 export type OrderPaymentRefFailure =
   | AccessDenied
   | { readonly code: 'validation.failed' }
@@ -607,7 +613,7 @@ export interface OrderingFacade {
   orderPaymentRef(
     context: CallContext,
     orderId: string,
-  ): Promise<Result<OrderPaymentRef, OrderPaymentRefFailure>>;
+  ): Promise<Result<OrderPaymentStanding, OrderPaymentRefFailure>>;
 
   /**
    * The orders whose payment was captured, cancelled or refunded later included, with the

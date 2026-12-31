@@ -37,7 +37,7 @@ const logger = new Logger('ApplyDisputeEvent');
 
 /**
  * A dispute event: the dispute is read again from Stripe with its PaymentIntent, which ordering
- * created with the order id and the Market in its metadata. A test-mode dispute of this Market's
+ * created with the order id and the Market in its metadata. A dispute of this Market's
  * order is stored once by its Stripe id, and each change of what payments keeps raises the
  * version and writes one `payments.dispute-changed.v1` in the same unit; so are the fees Stripe
  * took once money was withdrawn (4.10). An inquiry is stored the

@@ -3,12 +3,14 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { ObjectStore } from '../../../../platform/storage/object-store';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_PRODUCT_DELETE } from '../../contracts/permissions';
 import { IMAGE_TAKEDOWN_REASONS, ProductImageTakenDown } from '../../domain/events';
 import { parseAdminImageIds } from '../images/admin-image-input';
 import type { ProductImage, ProductImageRepository } from '../ports/product-image.repository';
+import { ProductImageTakenDownAudit } from '../../domain/audit';
 import { invalid, type ValidationFailure } from '../own-reads/own-reads.shared';
 
 export interface ProductImageTakeDownInput {
@@ -33,6 +35,7 @@ export interface ProductImageTakeDownDependencies {
   readonly images: ProductImageRepository;
   readonly objectStore: ObjectStore;
   readonly outbox: OutboxWriter;
+  readonly audit: AuditWriter;
   readonly clock: Clock;
 }
 
@@ -119,6 +122,11 @@ export class ProductImageTakeDown extends UseCase<
         reasonCode: reason,
       });
       if (changed) {
+        const reasonCode = reason as (typeof IMAGE_TAKEDOWN_REASONS)[number];
+        await deps.audit.record(
+          context,
+          ProductImageTakenDownAudit.entry(productId, { after: { imageId, reasonCode } }),
+        );
         await deps.outbox.append(context, [
           ProductImageTakenDown.record({
             aggregateId: imageId,
@@ -127,7 +135,7 @@ export class ProductImageTakeDown extends UseCase<
             payload: {
               productId,
               imageId,
-              reasonCode: reason as (typeof IMAGE_TAKEDOWN_REASONS)[number],
+              reasonCode,
             },
           }),
         ]);

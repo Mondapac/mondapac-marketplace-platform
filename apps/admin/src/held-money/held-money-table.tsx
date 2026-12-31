@@ -22,6 +22,7 @@ const TONE: Readonly<Record<Reason, BadgeTone>> = {
   'zone-missing': 'critical',
   'below-minimum': 'neutral',
   'payouts-paused': 'attention',
+  'account-under-review': 'critical',
   'second-factor-required': 'attention',
   'business-id-recheck': 'attention',
   'cooling-off': 'attention',
@@ -77,14 +78,20 @@ function NextStep({
       </>
     );
   };
+  const open = link(
+    `/payout-accounts/${encodeURIComponent(row.sellerId)}`,
+    t('open-account'),
+    access.accounts,
+  );
   switch (reasonOf(row)) {
+    case 'account-under-review':
+      return (
+        <>
+          {t('under-review')} {open}
+        </>
+      );
     case 'account-not-ready': {
       const state = ACCOUNT_STATES.find((value) => value === row.account?.state);
-      const open = link(
-        `/payout-accounts/${encodeURIComponent(row.sellerId)}`,
-        t('open-account'),
-        access.accounts,
-      );
       switch (state) {
         case undefined:
           return open;

@@ -1,9 +1,10 @@
 ---
 title: Create the first admin
 description: Make the first and the second admin account of a Market from the command line.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sources:
   - apps/api/src/identity-admin.ts
+  - apps/api/src/operator-entry.ts
   - apps/api/src/modules/identity/presentation/commands/admin-operator-commands.ts
 ---
 
@@ -58,7 +59,20 @@ APP_ROLE=api node apps/api/dist/identity-admin.js reset-admin-second-factor --ma
 
 It ends every session of that account. At the next sign-in the person gets an email with a link to set up the authenticator app again. If their mailbox may be in the wrong hands too, disable the account instead.
 
-The command prints a line with the name of the computer user who ran it. Keep this line. On a server it only says `node`, so also write down who ran it, when and why. There the program is inside the container: `docker compose --env-file .env.production -f docker-compose.prod.yml exec api node dist/identity-admin.js …`.
+Before the command acts, it prints a line that says who ran it, where and when. Keep this line.
+
+## On a server
+
+There the commands run in a container of their own, `operator`. Add your own name in small letters, because the container does not know who you are:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml \
+  run --rm operator node dist/identity-admin.js first-admin --market AU --email you@example.com --operator dana.k
+```
+
+Before it acts, it writes one line to a log **outside** the database: your name, the command, the Market and the time. When it cannot write this line, it does nothing. The line goes to the bucket of the [outside copy of the audit log](/developers/operation/audit-copy/). A server without that copy and without real data, such as the online demo, may set `OPERATOR_LOG=stderr` in `.env.production`. Then the line is printed, and you keep it yourself.
+
+The container `api` refuses these commands on a server. The whole procedure is in `docs/security/runbooks/operator-commands.md`.
 
 ## The exit code
 
@@ -76,4 +90,6 @@ The command prints a line with the name of the computer user who ran it. Keep th
 | `second-admin.no-first-admin` | There is no first admin yet | Run `first-admin` first |
 | `MIGRATION_DATABASE_URL: must not be set for the application` | The terminal holds the address of the migration role | Run `unset MIGRATION_DATABASE_URL`. Do not start the command with `node --env-file=.env` |
 | `Cannot find module …/dist/identity-admin.js` | The API is not built | Do step 1 |
+| `add --operator <your name>` | You are on a server and did not say who you are | Add your name in small letters, such as `dana.k` |
+| `the command failed`, on a server | Often the log outside the database could not be written | Use the container `operator`. Look at the `AUDIT_ANCHOR_` lines or `OPERATOR_LOG` |
 | No mail arrives | The worker does not run | Start `pnpm dev:worker` |

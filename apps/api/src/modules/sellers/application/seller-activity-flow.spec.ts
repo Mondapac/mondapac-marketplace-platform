@@ -7,17 +7,25 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import type { AuthorisationCheck } from '../../../platform/authz';
 import type { ChangeActorSource } from '../../../platform/audit/change-trail';
+import { RARE_SELLER_FIELDS } from '../../../platform/audit/audit-log-reader';
 import {
   changedFieldNames,
   type SubjectActivityFilter,
   type SubjectActivityReader,
   type SubjectActivityRow,
+  type SubjectActivityScope,
   type SubjectActivitySort,
 } from '../../../platform/audit/subject-activity-reader';
 import type { SheetWriter } from '../../../platform/list-export';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
-import { SELLER_ACTIVITY_AREAS, SELLER_ACTIVITY_TARGET_TYPES } from '../domain/seller-activity';
+import {
+  SELLER_ACTIVITY_AREAS,
+  SELLER_ACTIVITY_NAMED_IN,
+  SELLER_ACTIVITY_SIDE_TYPES,
+  SELLER_ACTIVITY_TARGET_TYPES,
+} from '../domain/seller-activity';
 import type { SellerFileRepository } from './ports/seller-file.repository';
 import {
   exportSellerActivity,
@@ -47,7 +55,7 @@ class FakeReader implements SubjectActivityReader {
   readonly filters: SubjectActivityFilter[] = [];
   constructor(readonly rows: SubjectActivityRow[]) {}
   #match(filter: SubjectActivityFilter) {
-    const types = filter.onlyTargetTypes ?? filter.targetTypes;
+    const types = filter.onlyTargetTypes ?? [...filter.targetTypes, ...filter.sideTargetTypes];
     return this.rows.filter(
       (entry) =>
         filter.targetId === SELLER &&
@@ -78,8 +86,11 @@ class FakeReader implements SubjectActivityReader {
         .map((entry) => entry.id),
     );
   }
-  byIds(_m: MarketContext, _s: unknown, ids: readonly string[]) {
-    return Promise.resolve(this.rows.filter((entry) => ids.includes(entry.id)));
+  byIds(_m: MarketContext, scope: SubjectActivityScope, ids: readonly string[]) {
+    const types = [...scope.targetTypes, ...scope.sideTargetTypes];
+    return Promise.resolve(
+      this.rows.filter((entry) => ids.includes(entry.id) && types.includes(entry.targetType)),
+    );
   }
 }
 
@@ -98,6 +109,8 @@ describe.each(['AU', 'ZZ'])('the seller Activity list in market %s', (code) => {
   const depsOf = (
     rows: SubjectActivityRow[],
     actors?: ChangeActorSource,
+    /** The caller also holds `security.audit-log.view`; an error is a check that fails. */
+    auditLog: boolean | Error = false,
   ): SellerActivityDependencies & { activity: FakeReader } => ({
     unitOfWork: {
       run: (_m: MarketContext, work: () => unknown) => Promise.resolve(work()),
@@ -110,6 +123,19 @@ describe.each(['AU', 'ZZ'])('the seller Activity list in market %s', (code) => {
     actors: actors ?? {
       labelsOf: () =>
         Promise.resolve(new Map([[ADMIN, { kind: 'member' as const, displayName: 'Dana Admin' }]])),
+    },
+    authorisation: {
+      check: (_c, access) => {
+        expect(access.rule).toEqual({ kind: 'permissions', allOf: ['security.audit-log.view'] });
+        if (auditLog instanceof Error) return Promise.reject(auditLog);
+        return Promise.resolve(
+          (auditLog
+            ? { allowed: true }
+            : { allowed: false, reason: 'permission-missing' }) as Awaited<
+            ReturnType<AuthorisationCheck['check']>
+          >,
+        );
+      },
     },
     audit: {
       record: (_c: CallContext, entry: AuditEntry) => {
@@ -154,6 +180,49 @@ describe.each(['AU', 'ZZ'])('the seller Activity list in market %s', (code) => {
     expect(page.counts).toEqual({ all: 4, people: 3, system: 1 });
     // The reader is always asked for this seller's target types, never another's.
     expect(deps.activity.filters[0]!.targetTypes).toEqual(SELLER_ACTIVITY_TARGET_TYPES);
+  });
+
+  it('shows the rows that only name the seller to an admin who may see the audit log', async () => {
+    const hold = row(2, {
+      action: 'commission-payouts.payout-hold.place',
+      targetType: 'commission-payouts.payout-hold',
+    });
+    const promotion = row(3, {
+      action: 'promotions.promotion.created',
+      targetType: 'promotions.promotion',
+    });
+    const rows = [row(1), hold, promotion];
+    const input = { sellerId: SELLER, paging: 'pages' };
+
+    const wide = depsOf(rows, undefined, true);
+    const all = await listSellerActivity(wide, admin, input);
+    expect(all.ok && all.value.items.map(({ id, area }) => [id, area])).toEqual([
+      [promotion.id, 'marketing'],
+      [hold.id, 'money'],
+      [row(1).id, 'money'],
+    ]);
+    expect(all.ok && all.value.counts.all).toBe(3);
+    expect(wide.activity.filters[0]!.sideTargetTypes).toEqual(SELLER_ACTIVITY_SIDE_TYPES);
+    const money = await listSellerActivity(wide, admin, { ...input, area: 'money' });
+    expect(money.ok && money.value.total).toBe(2);
+    expect(wide.activity.filters.at(-1)!.onlyTargetTypes).toEqual([
+      ...SELLER_ACTIVITY_AREAS.money,
+      ...SELLER_ACTIVITY_NAMED_IN.money,
+    ]);
+
+    // Without the key, and when the check fails: only the seller's own rows, in the file too.
+    for (const denied of [false, new Error('identity is away')]) {
+      const deps = depsOf(rows, undefined, denied);
+      const own = await listSellerActivity(deps, admin, input);
+      expect(own.ok && [own.value.total, own.value.counts.all]).toEqual([1, 1]);
+      expect(deps.activity.filters[0]!.sideTargetTypes).toEqual([]);
+      expect(await listSellerActivity(deps, admin, { ...input, area: 'marketing' })).toMatchObject({
+        error: { code: 'validation.failed', fields: [{ path: 'area', code: 'value' }] },
+      });
+      expect(
+        await exportSellerActivity(deps, admin, { sellerId: SELLER, format: 'csv', ids: hold.id }),
+      ).toMatchObject({ error: { code: 'sellers.activity-row-not-found' } });
+    }
   });
 
   it('narrows by view, area and the search text, and pages with Previous and next', async () => {
@@ -204,6 +273,8 @@ describe.each(['AU', 'ZZ'])('the seller Activity list in market %s', (code) => {
       { sellerId: SELLER, q: 'rate%' },
       { sellerId: SELLER, sort: 'who' },
       { sellerId: SELLER, from: '2026-12-02T00:00:00Z', to: '2026-12-01T00:00:00Z' },
+      { sellerId: SELLER, from: '0000-06-01T00:00:00Z' },
+      { sellerId: SELLER, to: '9999-12-31T23:59:59-10:00' },
     ]) {
       const result = await listSellerActivity(deps, admin, input);
       expect(!result.ok && result.error.code).toBe('validation.failed');
@@ -261,11 +332,27 @@ describe('the target types of the Activity tab', () => {
         join(__dirname, '../../../../test/contracts/audit-action-catalogue.snapshot.json'),
         'utf8',
       ),
-    ) as { targetType: string; targetId: string }[];
+    ) as {
+      targetType: string;
+      targetId: string;
+      before: object | null;
+      after: object | null;
+    }[];
     for (const type of SELLER_ACTIVITY_TARGET_TYPES) {
       const actions = snapshot.filter((entry) => entry.targetType === type);
       expect({ type, declared: actions.length > 0 }).toEqual({ type, declared: true });
       expect(actions.every((entry) => entry.targetId === 'id')).toBe(true);
     }
+    // A type with a row that names a seller in a side is on one of the two lists, and none is on both.
+    const naming = snapshot
+      .filter(({ before, after }) =>
+        ['sellerId', ...RARE_SELLER_FIELDS].some(
+          (name) => name in (before ?? {}) || name in (after ?? {}),
+        ),
+      )
+      .map((entry) => entry.targetType);
+    expect([...SELLER_ACTIVITY_SIDE_TYPES].sort()).toEqual(
+      [...new Set(naming)].filter((type) => !SELLER_ACTIVITY_TARGET_TYPES.includes(type)).sort(),
+    );
   });
 });

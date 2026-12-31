@@ -67,6 +67,20 @@ export interface PayoutAccountReportStore {
 
   /** Notes that the pause ended with this report open, once; false when it was noted before. */
   notePauseEnded(market: MarketContext, reportId: string, at: Temporal.Instant): Promise<boolean>;
+
+  /**
+   * Open reports of accounts that are not closed and whose pause at Stripe ends after `now`, at the
+   * latest at `until`, and of which nobody was told yet. Oldest report first.
+   */
+  endingSoon(
+    market: MarketContext,
+    now: Temporal.Instant,
+    until: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly PayoutAccountReport[]>;
+
+  /** Notes that the admins were told the pause ends soon, once; false when it was noted before. */
+  notePauseEnding(market: MarketContext, reportId: string, at: Temporal.Instant): Promise<boolean>;
 }
 
 export const PAYOUT_ACCOUNT_REPORT_STORE = Symbol('PAYOUT_ACCOUNT_REPORT_STORE');

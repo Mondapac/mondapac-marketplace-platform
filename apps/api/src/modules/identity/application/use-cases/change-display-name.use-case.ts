@@ -4,10 +4,12 @@ import {
 } from '../../../../platform/content-filter/content-filter';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import { AccountRenamedAudit, auditedPopulation } from '../../domain/audit';
 import { parseDisplayName } from '../../domain/display-name';
 import type { AccountRepository } from '../ports/account.repository';
 import type { FieldProblem } from './register-customer.use-case';
@@ -37,6 +39,8 @@ export interface ChangeDisplayNameDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
   readonly outbox: OutboxWriter;
+  /** The row of a panel user's change (Audit log upgrade, PR 4.1). */
+  readonly audit: AuditWriter;
   readonly clock: Clock;
 }
 
@@ -50,7 +54,8 @@ const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
  * another account through this use case. One
  * read-write unit under the account's version; a concurrent change of the same account answers
  * `access.unavailable` and the holder repeats it. Records
- * `identity.account-display-name-changed.v1` (ids and codes only: the name is personal data).
+ * `identity.account-display-name-changed.v1` (ids and codes only: the name is personal data) and,
+ * for a panel user, an audit row without the name.
  * No code is asked for: a name change gives no access to anything.
  */
 export class ChangeDisplayName extends UseCase<
@@ -107,6 +112,13 @@ export class ChangeDisplayName extends UseCase<
           if (renamed.value) {
             await this.deps.accounts.save(market, account);
             await this.deps.outbox.append(context, account.pendingEvents);
+            const audited = auditedPopulation(actor.population);
+            if (audited !== null) {
+              await this.deps.audit.record(
+                context,
+                AccountRenamedAudit.entry(actor.accountId, { after: { population: audited } }),
+              );
+            }
           }
           return ok({ code: 'display-name-changed', changed: renamed.value });
         },

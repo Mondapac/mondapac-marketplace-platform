@@ -613,6 +613,23 @@ describe('the panel of a slide', () => {
     );
   });
 
+  it('sends a weekly end of 00:00 as the end of the day, and shows it as 00:00 again', async () => {
+    await openFirst();
+    fireEvent.click(dialog().getByRole('radio', { name: 'Every week' }));
+    fireEvent.click(dialog().getByRole('checkbox', { name: 'Fri' }));
+    type('From', '00:00');
+    type('To', '00:00');
+    expect(dialog().getByLabelText<HTMLInputElement>('To').value).toBe('00:00');
+    fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
+    press('Save draft');
+    await waitFor(() =>
+      expect(sent().slides[0]!.when).toMatchObject({ kind: 'weekly', from: '00:00', to: '24:00' }),
+    );
+    // The saved 24:00 comes back into the field as 00:00.
+    fireEvent.click(screen.getAllByRole('button', { name: HEADLINE })[0]!);
+    expect(dialog().getByLabelText<HTMLInputElement>('To').value).toBe('00:00');
+  });
+
   it('shows everything and changes nothing without the edit key', async () => {
     mount(viewOf(), { canEdit: false, canPublish: false });
     await ready();

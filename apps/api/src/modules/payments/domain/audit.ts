@@ -26,6 +26,42 @@ export const PayoutChangeRecorded = defineAuditAction({
   },
 });
 
+/**
+ * The Seller Owner proved who they are and asked for the payout page at Stripe, where the bank account
+ * is entered. `accountCreated`: this request also had the seller's account made at Stripe
+ * (two requests at the same time both say so: they made one account with one key). No Stripe id, no email.
+ */
+export const PayoutPageRequested = defineAuditAction({
+  action: 'payments.payout-page.requested',
+  targetType: CONNECTED_ACCOUNT_TARGET,
+  actors: ['authenticated'],
+  after: { accountCreated: auditField.boolean() },
+});
+
+/** An admin asked Stripe to close a seller's account, with a code: kept before Stripe is asked. */
+export const ConnectedAccountCloseRequested = defineAuditAction({
+  action: 'payments.connected-account.close-requested',
+  targetType: CONNECTED_ACCOUNT_TARGET,
+  actors: ['authenticated'],
+  after: { accountNumber: auditField.integer() },
+});
+
+/** An admin closed a seller's account at Stripe (condition HP-3). */
+export const ConnectedAccountClosed = defineAuditAction({
+  action: 'payments.connected-account.closed',
+  targetType: CONNECTED_ACCOUNT_TARGET,
+  actors: ['authenticated'],
+  after: { accountNumber: auditField.integer() },
+});
+
+/** The Seller Owner started a new account in place of a closed one; the number is the new one's. */
+export const ConnectedAccountReplaced = defineAuditAction({
+  action: 'payments.connected-account.replaced',
+  targetType: CONNECTED_ACCOUNT_TARGET,
+  actors: ['authenticated'],
+  after: { accountNumber: auditField.integer() },
+});
+
 /** What a "Check now" that reached for Stripe ended in. */
 export const ACCOUNT_CHECK_OUTCOMES = ['updated', 'superseded', 'unavailable'] as const;
 
@@ -178,6 +214,17 @@ export const StripeEventRerunRequested = defineAuditAction({
   },
 });
 
+/** The target id is the review's own id, whose row (`payments.stripe_event_reviews`) has the note. */
+export const STRIPE_EVENT_REVIEW_TARGET = 'payments.stripe-event-review';
+
+/** An admin marked a refused card payment event as reviewed. The note itself is not in the log. */
+export const StripeEventReviewed = defineAuditAction({
+  action: 'payments.stripe-event.review',
+  targetType: STRIPE_EVENT_REVIEW_TARGET,
+  actors: ['authenticated'],
+  after: { kind: auditField.enumOf(STRIPE_EVENT_KINDS) },
+});
+
 /** The audit target type of a customer's data an admin exported; the target id is the account id. */
 export const CUSTOMER_ACCOUNT_TARGET = 'payments.customer-account';
 
@@ -206,7 +253,11 @@ export const CustomerDisputesExported = defineAuditAction({
 
 export const PAYMENTS_AUDIT_ACTIONS = [
   PayoutChangeRecorded,
+  PayoutPageRequested,
   ConnectedAccountChecked,
+  ConnectedAccountCloseRequested,
+  ConnectedAccountClosed,
+  ConnectedAccountReplaced,
   PayoutAccountReminderRequested,
   PayoutChangeReported,
   PayoutChangeReportWithdrawn,
@@ -220,6 +271,7 @@ export const PAYMENTS_AUDIT_ACTIONS = [
   TransferAbandoned,
   TransferPermitGranted,
   StripeEventRerunRequested,
+  StripeEventReviewed,
   CustomerPaymentsExported,
   CustomerDisputesExported,
 ] as const;

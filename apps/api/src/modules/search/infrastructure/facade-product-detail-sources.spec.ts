@@ -129,30 +129,36 @@ describe.each([
     expect(sellers?.get(SELLER)).toEqual({ storeName: 'Corner Store', minimumOrder: price });
   });
 
-  it('adds the public page slug of a published store, and leaves it out when there is none', async () => {
-    const summary = () =>
-      Promise.resolve(ok([{ sellerId: SELLER, exists: true, storeName: 'Corner Store' }]));
-    const withSlug = await sources({
-      sellers: {
-        sellerSummaries: summary,
-        publishedStoreSlugs: () => Promise.resolve(ok(new Map([[SELLER, 'corner-store']]))),
-      },
-    }).sellers(context, [SELLER]);
-    expect(withSlug?.get(SELLER)).toEqual({ storeName: 'Corner Store', storeSlug: 'corner-store' });
-    const none = await sources({
-      sellers: {
-        sellerSummaries: summary,
-        publishedStoreSlugs: () => Promise.resolve(ok(new Map())),
-      },
-    }).sellers(context, [SELLER]);
-    expect(none?.get(SELLER)).toEqual({ storeName: 'Corner Store' });
-    const failing = await sources({
-      sellers: {
-        sellerSummaries: summary,
-        publishedStoreSlugs: () => Promise.reject(new Error('down')),
-      },
-    }).sellers(context, [SELLER]);
-    expect(failing?.get(SELLER)).toEqual({ storeName: 'Corner Store' });
+  it('adds the slug and logo of a published store; a failed read loses only what it reads', async () => {
+    const logo = { id: 'logo-1', width: 512, height: 512 };
+    const read = async (cards: () => Promise<unknown>, slugs?: () => Promise<unknown>) =>
+      (
+        await sources({
+          sellers: {
+            sellerSummaries: () =>
+              Promise.resolve(ok([{ sellerId: SELLER, exists: true, storeName: 'Corner Store' }])),
+            publishedStoreCards: cards,
+            publishedStoreSlugs: slugs,
+          } as never,
+        }).sellers(context, [SELLER])
+      )?.get(SELLER);
+    const card = (value: unknown) => () =>
+      Promise.resolve(ok(new Map([[SELLER, { slug: 'corner-store', name: 'x', logo: value }]])));
+    const down = () => Promise.reject(new Error('down'));
+    const named = { storeName: 'Corner Store' };
+
+    expect(await read(card({ ...logo, key: 'never-shown' }))).toEqual({
+      ...named,
+      storeSlug: 'corner-store',
+      logo,
+    });
+    expect(await read(card(null))).toEqual({ ...named, storeSlug: 'corner-store' });
+    expect(await read(() => Promise.resolve(ok(new Map())))).toEqual(named);
+    // The logos cannot be read: the link to the store stays.
+    expect(
+      await read(down, () => Promise.resolve(ok(new Map([[SELLER, 'corner-store']])))),
+    ).toEqual({ ...named, storeSlug: 'corner-store' });
+    expect(await read(down, down)).toEqual(named);
   });
 
   it('passes the seven badge fields only, in one catalog call with the context unchanged', async () => {

@@ -264,19 +264,21 @@ export class CustomerSocialSignInController {
     if (code === null || state === null) return finish('failed', 'flow.rejected');
     const input = { provider, code, state, flowSecret: flowMatch[2]! };
 
-    if (flowMatch[1] === INTENT_LETTER.link) {
-      const linked = await this.linkSignInProvider.execute(context, input);
-      if (linked.ok) return finish('linked', 'linked');
-      return finish(OUTCOME_OF[linked.error.code] ?? 'failed', linked.error.code);
-    }
-
     // The resolved client address (ADR-0037): forwarded headers are never trusted (Hassan I4).
     const origin = clientOriginOf(clientAddressFrom(request));
     const address = clientAddressOf(clientAddressFrom(request));
     if (origin === null || address === null) return finish('failed', 'access.unavailable');
+    const client = { origin, address, device: deviceOf(request.get('user-agent')) };
+
+    if (flowMatch[1] === INTENT_LETTER.link) {
+      const linked = await this.linkSignInProvider.execute(context, { ...input, client });
+      if (linked.ok) return finish('linked', 'linked');
+      return finish(OUTCOME_OF[linked.error.code] ?? 'failed', linked.error.code);
+    }
+
     const signedIn = await this.signInWithProvider.execute(context, {
       ...input,
-      client: { origin, address, device: deviceOf(request.get('user-agent')) },
+      client,
       signUpSource: refusesTracking(request) ? null : signUpSourceOfCookiePart(flowMatch[3]),
     });
     if (!signedIn.ok) {

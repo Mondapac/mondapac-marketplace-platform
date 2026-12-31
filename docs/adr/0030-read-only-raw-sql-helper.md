@@ -238,6 +238,9 @@ needs none (data catalog 6.3). Its cycle trigger is migration SQL, ruled outside
   The direction is part of the text, because an index gives an order only to a plain `ORDER BY`. They are
   the first statements the platform itself owns; their only caller is `platform/persistence/audit`, which
   the boundary check allows for statements of the owner `platform` and for no other.
+- Extended 2026-12-31 (the seller's Activity tab, audit log upgrade PR 4.2): two more statements in shapes the
+  list already holds, `platform.audit-subject-page` and `platform.audit-subject-count`, on
+  `platform.audit_log` alone, each arm of the `UNION` with `market_id = $1`. No new operator or function.
 
 ## Alternatives considered
 - **Prisma with `relationLoadStrategy: 'join'` (option B):** no raw SQL, but one statement is

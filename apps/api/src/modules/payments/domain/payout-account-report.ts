@@ -19,8 +19,11 @@ export const isReportResolution = (value: unknown): value is ReportResolution =>
   (REPORT_RESOLUTIONS as readonly unknown[]).includes(value);
 
 /** What the admins are told after a report was made. */
-export const REPORT_NEWS = ['withdrawn', 'pause-ended'] as const;
+export const REPORT_NEWS = ['withdrawn', 'pause-ended', 'pause-ending', 'no-pause'] as const;
 export type ReportNews = (typeof REPORT_NEWS)[number];
+
+/** The admins are told this long before the pause at Stripe ends: time to close the account. */
+export const PAUSE_ENDING_NOTICE_HOURS = 48;
 
 /**
  * Until when a report keeps Stripe's payouts paused: 14 days from the change, the longest waiting

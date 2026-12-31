@@ -510,6 +510,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Stripe's other fees: one row per Stripe balance transaction.
   'payments.account_fees_provider_balance_txn_ref_key':
     "CREATE UNIQUE INDEX account_fees_provider_balance_txn_ref_key ON payments.account_fees USING btree (provider_balance_txn_ref) WHERE (provider_balance_txn_ref <> ''::text)",
+  // The nightly money check reads the disputes whose money moved on a day.
+  'payments.disputes_market_id_funds_reinstated_at_id_idx':
+    'CREATE INDEX disputes_market_id_funds_reinstated_at_id_idx ON payments.disputes USING btree (market_id, funds_reinstated_at, id) WHERE funds_reinstated',
+  'payments.disputes_market_id_funds_withdrawn_at_id_idx':
+    'CREATE INDEX disputes_market_id_funds_withdrawn_at_id_idx ON payments.disputes USING btree (market_id, funds_withdrawn_at, id) WHERE funds_withdrawn',
   'payments.stripe_events_market_id_received_at_failed_idx':
     "CREATE INDEX stripe_events_market_id_received_at_failed_idx ON payments.stripe_events USING btree (market_id, received_at) WHERE (outcome = 'failed'::text)",
   // Accounting 1.5: the views Refused and Run again of the page Stripe events.
@@ -528,6 +533,13 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE UNIQUE INDEX ai_evaluation_runs_one_open_key ON platform.ai_evaluation_runs USING btree (market_id, provider, family) WHERE ((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))",
   'platform.ai_evaluation_runs_open_requested_at_idx':
     "CREATE INDEX ai_evaluation_runs_open_requested_at_idx ON platform.ai_evaluation_runs USING btree (market_id, requested_at, id) WHERE ((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))",
+  // Audit log 2.1: open findings by code, one open request and one running check per Market.
+  'platform.audit_check_findings_market_id_code_open_idx':
+    "CREATE INDEX audit_check_findings_market_id_code_open_idx ON platform.audit_check_findings USING btree (market_id, code) WHERE (state = 'open'::text)",
+  'platform.audit_check_requests_market_id_open_key':
+    'CREATE UNIQUE INDEX audit_check_requests_market_id_open_key ON platform.audit_check_requests USING btree (market_id) WHERE (closed_at IS NULL)',
+  'platform.audit_check_runs_market_id_running_key':
+    "CREATE UNIQUE INDEX audit_check_runs_market_id_running_key ON platform.audit_check_runs USING btree (market_id) WHERE (state = 'running'::text)",
   // Payments package 8a: the relay's claim index of payments' outbox.
   // Net revenue PR 1.3: the Stripe fees still to read.
   'payments.fee_reads_market_id_next_attempt_at_due_idx':

@@ -36,6 +36,7 @@ import {
   type PayoutAccountView,
 } from './connect-flow';
 import type { PaymentsDependencies } from './payments-dependencies';
+import { isOfReplacedAccount } from '../domain/connected-account';
 import type { ConnectedAccountRecord } from './ports/connected-account-store';
 import type { PayoutAccountReport } from './ports/payout-account-report-store';
 
@@ -61,8 +62,12 @@ export interface ResolveReportInput extends AdminReportInput {
 
 export type NotFound = { readonly code: 'payments.payout-account.change-not-found' };
 
+/** The change was said to be somebody else's before, and that report was withdrawn or settled. */
+export type AlreadyReported = { readonly code: 'payments.payout-account.already-reported' };
+
 export type SellerReportFailure =
   | PayoutAccountFailure
+  | AlreadyReported
   /** No such change of this seller, or nothing was reported about it. */
   | NotFound
   /** Support made the report, or an admin has settled it: the panel cannot take it back. */
@@ -70,6 +75,7 @@ export type SellerReportFailure =
 
 export type AdminReportFailure =
   | AdminAccountFailure
+  | AlreadyReported
   | AccessDenied
   | NotFound
   /** `owner-confirmed` before the owner withdrew, or for a report that support made. */
@@ -90,6 +96,8 @@ export interface AdminReportDependencies extends AdminAccountViewDependencies {
 }
 
 const NOT_FOUND: NotFound = { code: 'payments.payout-account.change-not-found' };
+
+const ALREADY_REPORTED: AlreadyReported = { code: 'payments.payout-account.already-reported' };
 
 const idOf = <K extends string>(value: unknown): Id<K> | null => {
   const parsed = typeof value === 'string' ? parseId<K>(value) : null;
@@ -133,6 +141,33 @@ const reportsOf = (
 ): Promise<readonly PayoutAccountReport[]> =>
   deps.reports.ofChanges(context.market, sellerId, [changeId]);
 
+/** Each piece of news has its own version, so each is told at most once per report. */
+const NEWS_VERSION: Readonly<Record<ReportNews, number>> = {
+  withdrawn: 2,
+  'pause-ended': 3,
+  'pause-ending': 4,
+  'no-pause': 5,
+};
+
+/**
+ * A second report over the same way counts for nothing once the first was withdrawn or settled, and
+ * saying "reported" would be untrue: the owner calls support, whose own report stands beside it. While
+ * the first is open the answer stays the same.
+ */
+async function reportedBefore(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  sellerId: string,
+  changeId: string,
+  channel: ReportChannel,
+): Promise<boolean> {
+  const reports = await reportsOf(deps, context, sellerId, changeId);
+  return reports.some(
+    (report) =>
+      report.channel === channel && (report.withdrawnAt !== null || report.resolvedAt !== null),
+  );
+}
+
 /** Tells the admins about an open report, through notifications. */
 export async function noteReport(
   deps: PaymentsDependencies,
@@ -145,7 +180,7 @@ export async function noteReport(
   await deps.outbox.append(context, [
     PayoutAccountReportNotedEvent.record({
       aggregateId: reportId,
-      aggregateVersion: news === 'withdrawn' ? 2 : 3,
+      aggregateVersion: NEWS_VERSION[news],
       occurredAt: at,
       payload: { reportId, sellerId: report.sellerId as Id<'Seller'>, news },
     }),
@@ -166,7 +201,7 @@ async function placeReport(
   changeId: Id<'PayoutChange'>,
   channel: ReportChannel,
   by: string,
-): Promise<Result<undefined, NotFound>> {
+): Promise<Result<undefined, NotFound | AlreadyReported>> {
   const { market } = context;
   const at = deps.clock.now();
   const account = await deps.accounts.lockForTransfer(market, sellerId, at);
@@ -181,7 +216,11 @@ async function placeReport(
     reportedBy: by,
     reportedAt: at,
   });
-  if (!stored) return ok(undefined);
+  if (!stored) {
+    return (await reportedBefore(deps, context, sellerId, changeId, channel))
+      ? err(ALREADY_REPORTED)
+      : ok(undefined);
+  }
   const from = account.payoutsPausedUntil;
   const until = reportPauseEnd(change.detectedAt);
   if (isCoolingOff(until, at) && !isCoolingOff(from, until)) {
@@ -202,6 +241,10 @@ async function placeReport(
       payload: { reportId, sellerId },
     }),
   ]);
+  if (account.status !== 'rejected' && !isCoolingOff(until, at) && !isCoolingOff(from, at)) {
+    // More than 14 days after the change: Stripe pays out on, so the admins must act at once.
+    await noteReport(deps, context, { id: reportId, sellerId }, 'no-pause', at);
+  }
   return ok(undefined);
 }
 
@@ -230,12 +273,19 @@ export async function reportOwnChange(
   const changeId = idOf<'PayoutChange'>(input?.changeId);
   if (changeId === null) return err(NOT_FOUND);
   const { market } = context;
-  const seen = await deps.unitOfWork.run<boolean, never>(
+  const seen = await deps.unitOfWork.run<undefined, SellerReportFailure>(
     market,
-    async () => ok((await deps.reports.changeOf(market, owner.sellerId, changeId)) !== null),
+    async () => {
+      if ((await deps.reports.changeOf(market, owner.sellerId, changeId)) === null) {
+        return err(NOT_FOUND);
+      }
+      return (await reportedBefore(deps, context, owner.sellerId, changeId, 'seller-panel'))
+        ? err(ALREADY_REPORTED)
+        : ok(undefined);
+    },
     { readOnly: true },
   );
-  if (!seen.ok || !seen.value) return err(NOT_FOUND);
+  if (!seen.ok) return seen;
   const confirmed = await confirmOwner(deps, context, input.code);
   if (!confirmed.ok) return confirmed;
   const placed = await deps.unitOfWork.run(market, () =>
@@ -330,6 +380,9 @@ export async function reportForSeller(
   const placed = await deps.unitOfWork.run<undefined, AdminReportFailure>(market, async () => {
     // Found first: the answer to a code asked for says nothing about another seller's change.
     if ((await deps.reports.changeOf(market, sellerId, changeId)) === null) return err(NOT_FOUND);
+    if (await reportedBefore(deps, context, sellerId, changeId, 'support')) {
+      return err(ALREADY_REPORTED);
+    }
     const proven = await spendProof(deps, context, reportSubject(changeId, 'report'));
     if (!proven.ok) return proven;
     return placeReport(deps, context, sellerId, changeId, 'support', accountId);
@@ -344,10 +397,14 @@ function resolutionProblem(
   report: PayoutAccountReport,
   account: ConnectedAccountRecord,
   resolution: ReportResolution,
+  detectedAt: Temporal.Instant,
 ): AdminReportFailure | null {
   if (report.resolvedAt !== null) return { code: 'payments.payout-account.report-settled' };
   if (resolution === 'account-closed') {
-    return account.status === 'rejected' ? null : { code: 'payments.payout-account.not-closed' };
+    // The account the change was made on: the one of now, or an earlier one that is closed for good.
+    return account.status === 'rejected' || isOfReplacedAccount(account, detectedAt)
+      ? null
+      : { code: 'payments.payout-account.not-closed' };
   }
   return report.channel === 'support' || report.withdrawnAt === null
     ? { code: 'payments.payout-account.report-not-withdrawn' }
@@ -378,8 +435,9 @@ export async function resolveReport(
     const account = await deps.accounts.lockForTransfer(market, sellerId, at);
     const reports = await reportsOf(deps, context, sellerId, changeId);
     const report = governingReport(reports);
-    if (account === null || report === null) return err(NOT_FOUND);
-    const problem = resolutionProblem(report, account, resolution);
+    const change = await deps.reports.changeOf(market, sellerId, changeId);
+    if (account === null || report === null || change === null) return err(NOT_FOUND);
+    const problem = resolutionProblem(report, account, resolution, change.detectedAt);
     if (problem !== null) return err(problem);
     const proven = await spendProof(deps, context, reportSubject(changeId, resolution));
     if (!proven.ok) return proven;

@@ -166,6 +166,7 @@ describe.each(['AU', 'ZZ'] as const)('payout account in market %s', (code) => {
           secondFactorActive: true,
           coolingOffUntil: null,
           payoutsPaused: false,
+          replacement: null,
           changes: [],
           url: 'https://connect.stripe.test/setup/s/abc',
         }),
@@ -280,6 +281,59 @@ describe.each(['AU', 'ZZ'] as const)('payout account in market %s', (code) => {
       );
     });
 
+    it('writes one audit row per request for the page, before Stripe is asked, without a Stripe id or email', async () => {
+      const rows = () => (deps.audit as RecordingPaymentsAudit).rows;
+      const row = (accountCreated: boolean) => ({
+        action: 'payments.payout-page.requested',
+        targetType: 'payments.connected-account',
+        targetId: SELLER,
+        after: { accountCreated },
+        actorKind: 'authenticated',
+      });
+      const connectCase = new ConnectPayoutAccount(gate, deps);
+      const open = new OpenPayoutAccountLink(gate, deps);
+
+      // Nothing was asked for: no account, a wrong code, or Stripe made no account.
+      await open.execute(seller(SELLER), { code: CODE });
+      await connectCase.execute(seller(SELLER), { code: '000000' });
+      connect.createAnswer = err({ code: 'payment.provider-unavailable' });
+      await connectCase.execute(seller(SELLER), { code: CODE });
+      expect(rows()).toEqual([]);
+
+      // The account is made, Stripe gives no page: the row stands.
+      connect.createAnswer = ok({ accountRef: ACCOUNT });
+      connect.linkAnswer = err({ code: 'payment.provider-rejected' });
+      expect((await connectCase.execute(seller(SELLER), { code: CODE })).ok).toBe(false);
+      expect(rows()).toMatchObject([row(true)]);
+
+      await connectCase.execute(seller(SELLER), { code: CODE });
+      await open.execute(seller(SELLER), { code: CODE });
+      expect(rows()).toMatchObject([row(true), row(false), row(false)]);
+      expect(rows().map(({ after }) => Object.keys(after as object))).toEqual([
+        ['accountCreated'],
+        ['accountCreated'],
+        ['accountCreated'],
+      ]);
+      expect(JSON.stringify(rows())).not.toMatch(/acct_|@/);
+    });
+
+    it('gives no page when the audit row cannot be written', async () => {
+      // A new account: the next request goes on with the same key at Stripe.
+      jest.spyOn(deps.audit, 'record').mockRejectedValueOnce(new Error('audit: down'));
+      await expect(
+        new ConnectPayoutAccount(gate, deps).execute(seller(SELLER), { code: CODE }),
+      ).rejects.toThrow('audit: down');
+      expect(connect.links).toEqual([]);
+
+      await new ConnectPayoutAccount(gate, deps).execute(seller(SELLER), { code: CODE });
+      const links = connect.links.length;
+      jest.spyOn(deps.audit, 'record').mockRejectedValueOnce(new Error('audit: down'));
+      await expect(
+        new OpenPayoutAccountLink(gate, deps).execute(seller(SELLER), { code: CODE }),
+      ).rejects.toThrow('audit: down');
+      expect(connect.links).toHaveLength(links);
+    });
+
     it('uses only the session seller and refuses every other actor', async () => {
       for (const context of [customer, anonymous]) {
         expect(
@@ -304,6 +358,7 @@ describe.each(['AU', 'ZZ'] as const)('payout account in market %s', (code) => {
           secondFactorActive: true,
           coolingOffUntil: null,
           payoutsPaused: false,
+          replacement: null,
           changes: [],
         }),
       );
@@ -324,6 +379,7 @@ describe.each(['AU', 'ZZ'] as const)('payout account in market %s', (code) => {
           secondFactorActive: true,
           coolingOffUntil: null,
           payoutsPaused: false,
+          replacement: null,
           changes: [],
         }),
       );
@@ -336,6 +392,7 @@ describe.each(['AU', 'ZZ'] as const)('payout account in market %s', (code) => {
           secondFactorActive: true,
           coolingOffUntil: null,
           payoutsPaused: false,
+          replacement: null,
           changes: [],
         }),
       );

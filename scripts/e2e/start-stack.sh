@@ -45,7 +45,7 @@ esac
 export NODE_ENV=test HOSTED_MARKETS=AU
 export DATABASE_URL="${DATABASE_URL:-postgresql://mondapac_api:mondapac_api@localhost:5432/mondapac}"
 WORKER_URL="${WORKER_DATABASE_URL:-postgresql://mondapac_worker_login:mondapac_worker_login@localhost:5432/mondapac}"
-unset WORKER_DATABASE_URL # the application refuses it; the worker below gets it as its DATABASE_URL
+unset WORKER_DATABASE_URL OPERATOR_DATABASE_URL # the application refuses them; the worker below gets its own as DATABASE_URL
 export REDIS_URL="${REDIS_URL:-redis://127.0.0.1:6379}"
 export MAIL_CATCHER_URL="${MAIL_CATCHER_URL:-http://localhost:8025}"
 export OBJECT_STORE_DRIVER=disk OBJECT_STORE_DIR=./.object-store

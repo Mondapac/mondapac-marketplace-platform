@@ -328,6 +328,24 @@ export class PrismaSecurityAlertRepository implements SecurityAlertRepository {
     return rows.map(toAlert);
   }
 
+  async idsByEvent(
+    market: MarketContext,
+    rules: readonly string[],
+    eventIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    if (eventIds.length === 0) return new Map();
+    const rows = await this.prisma.tx(market).securityAlert.findMany({
+      where: {
+        marketId: market.marketId,
+        rule: { in: [...rules] },
+        keyType: 'event',
+        keyValue: { in: [...eventIds] },
+      },
+      select: { id: true, keyValue: true },
+    });
+    return new Map(rows.map((row) => [row.keyValue, row.id]));
+  }
+
   async liveCounts(market: MarketContext): Promise<Readonly<Record<SecuritySeverity, number>>> {
     const rows = await this.prisma.tx(market).securityAlert.groupBy({
       by: ['severity'],

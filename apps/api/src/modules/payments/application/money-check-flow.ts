@@ -17,14 +17,21 @@ import {
   type MoneyCheckName,
   type MoneyDifference,
 } from '../domain/money-check';
-import { feeBook, paymentBook, refundBook, transferBook, type Book } from './money-books';
+import {
+  disputeBook,
+  feeBook,
+  paymentBook,
+  refundBook,
+  transferBook,
+  type Book,
+} from './money-books';
 import type { MoneyCheckDependencies } from './money-check-dependencies';
 import { CheckStopped, StripeSession } from './money-check-session';
 import { recordStripeTransfer } from './transfer-events';
 import type { StripeMovement } from './ports/stripe-money-reader';
 
 // The nightly comparison of our books with Stripe (accounting 1.3; docs/design/domain/payments.md
-// 4.11). A day is read once from Stripe, as the movements of the platform's balance: money that
+// 4.13). A day is read once from Stripe, as the movements of the platform's balance: money that
 // really moved, with the time it moved, and also what a person did by hand in Stripe's dashboard.
 // Each check then compares what moved with our rows, and our rows of the day with what moved.
 //
@@ -49,6 +56,7 @@ const booksOf = (deps: MoneyCheckDependencies, context: CallContext, stripe: Str
     'buyer-payments': paymentBook(deps, context, stripe),
     refunds: refundBook(deps, context, stripe),
     'stripe-fees': feeBook(deps, context, stripe),
+    disputes: disputeBook(deps, context, stripe),
   }) satisfies Record<MoneyCheckName, Book>;
 
 /** Every movement of the window, or a stop: a day that is not known in full is not compared. */

@@ -13,6 +13,15 @@
   object-fit: contain;
   background: var(--sf-white);
 }
+/* Beside a seller's name the picture has the edge the Sellers page gives it: many logos are on white. */
+.sw .lg-img,
+.sph .lg-img,
+.cgh .lg-img,
+.dcard > header .lg-img,
+.dgh .lg-img,
+.sgh .lg-img {
+  border: 1px solid var(--sf-line);
+}
 .shop-banner.has-image::after {
   display: none;
 }

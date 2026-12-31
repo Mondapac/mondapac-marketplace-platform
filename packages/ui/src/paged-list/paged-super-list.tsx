@@ -638,8 +638,14 @@ export function PagedSuperList<Row>({
             onSelect: () =>
               action.runSelection(
                 selection.allMatching
-                  ? { kind: 'all', query, total }
-                  : { kind: 'ids', ids: [...selection.selected] },
+                  ? { kind: 'all', query, total: capped ? null : total }
+                  : {
+                      kind: 'ids',
+                      ids: [...selection.selected],
+                      // Previous and next has no sort menu: the route's own order applies.
+                      ...(paging === 'pages' ? { direction: query.direction } : {}),
+                    },
+                here(columns),
               ),
           },
     );
@@ -797,7 +803,7 @@ export function PagedSuperList<Row>({
               <ActionMenu
                 label={t('bulk.button')}
                 title={
-                  selection.allMatching && total === null
+                  selection.allMatching && (total === null || capped)
                     ? t('bulk.all-open')
                     : t('bulk.selected', { count: selectedCount })
                 }

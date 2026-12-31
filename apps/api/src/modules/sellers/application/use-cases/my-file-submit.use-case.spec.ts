@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -208,7 +208,14 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
   const counterKeys = new HmacRateCounterKeys(new Uint8Array(32).fill(7));
   const documents = new FakeSellerDocuments();
   const reviewAnswer = configReviewAnswer(markets);
-  const common = { unitOfWork, counters, counterKeys, clock, revisions, outbox };
+  const audits: AuditEntry[] = [];
+  const audit = {
+    record: (_c: CallContext, entry: AuditEntry) => {
+      audits.push(entry);
+      return Promise.resolve();
+    },
+  };
+  const common = { unitOfWork, counters, counterKeys, clock, revisions, outbox, audit };
   const shared = { ...common, files, policy, cipher };
   const saveIdentifier = new MyFileSaveIdentifier(gate, {
     nameHasher: new FakeRegisterNameHasher(),
@@ -233,6 +240,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
     files,
     revisions,
     outbox,
+    audits,
     slugs,
     counters,
     registerChecks,
@@ -997,6 +1005,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       expect(await t.revisions.findLatest(market(code), second.sellerId)).toBeNull();
       expect(stored(t, code, second.sellerId)).toEqual(before);
       expect(t.outbox.events).toHaveLength(eventsBefore);
+      expect(t.audits).toHaveLength(1);
       expect(t.slugs.rows.get(`${market(code).marketId}|same-shop`)!.sellerId).toBe(first.sellerId);
     });
 
@@ -1034,6 +1043,23 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         e.type.endsWith('business-file-submitted.v1'),
       );
       expect(submitted.map((e) => e.payload.resubmission)).toEqual([false, true]);
+      const [first, second] = submitted.map((e) => e.payload.revisionId);
+      expect(t.audits).toMatchObject([
+        {
+          action: 'sellers.seller-file.submitted',
+          targetId: s.sellerId,
+          after: { revisionId: first, resubmission: false },
+        },
+        {
+          action: 'sellers.seller-file.withdrawn',
+          targetId: s.sellerId,
+          after: { revisionId: first },
+        },
+        {
+          action: 'sellers.seller-file.submitted',
+          after: { revisionId: second, resubmission: true },
+        },
+      ]);
       // The same slug is held by this seller already: not a conflict.
       expect(t.slugs.rows.size).toBe(1);
       // Every event of the file is at a version of its own (the outbox unique key).

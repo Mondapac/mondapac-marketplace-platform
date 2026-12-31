@@ -12,7 +12,7 @@ type Request = Parameters<PaymentsMoneyCheckFacade['lookAgain']>[1];
 
 /**
  * `payments.look-at-money-again`: earlier differences again, both sides read by id
- * (accounting 1.3). Rule `system`. Test mode only; nothing is corrected.
+ * (accounting 1.3). Rule `system`. Nothing is corrected.
  */
 export class LookAtMoneyAgain extends UseCase<
   Request,

@@ -10,7 +10,7 @@ import {
   type OrderOutcome,
   type OrderReferences,
 } from '../account/customer-api.ts';
-import { SummaryTotals } from '../cart/cart-parts.tsx';
+import { ItemThumb, SummaryTotals } from '../cart/cart-parts.tsx';
 import { isCouponReference } from '../cart/discount-code.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
@@ -364,9 +364,12 @@ function PlacedConfirmation({
                 method: g.delivery?.method ?? 'scheduled',
               })}
             </small>
-            <ul>
+            <ul role="list">
               {g.lines.map((l) => (
-                <li key={l.id}>{t('line', { quantity: l.quantity, name: l.item.name })}</li>
+                <li key={l.id}>
+                  <ItemThumb item={l.item} />
+                  <span>{t('line', { quantity: l.quantity, name: l.item.name })}</span>
+                </li>
               ))}
             </ul>
             {order.notes[g.seller.id] ? (

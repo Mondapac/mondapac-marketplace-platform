@@ -17,6 +17,7 @@ import {
 } from './activity-columns.ts';
 import {
   AREAS,
+  AUDIT_LOG_AREAS,
   SORTS,
   defaultDirection,
   filtersOf,
@@ -30,10 +31,13 @@ const NS = 'sellers.activity';
 /** The filter builder: Area and When (a date preset on the clock of the list's zone). */
 export function ActivityFilterPanel({
   filters,
+  auditLog,
   onApply,
   close,
 }: {
   readonly filters: Filters;
+  /** The admin may see the Audit log: its areas are offered too. */
+  readonly auditLog: boolean;
   readonly onApply: (filters: Filters) => void;
   readonly close: () => void;
 }) {
@@ -43,7 +47,9 @@ export function ActivityFilterPanel({
     {
       id: 'area',
       label: t('filter.name.area'),
-      options: AREAS.map((value) => ({ value, label: t(`area.${value}`) })),
+      options: AREAS.filter(
+        (value) => auditLog || value === filters.area || !AUDIT_LOG_AREAS.includes(value),
+      ).map((value) => ({ value, label: t(`area.${value}`) })),
     },
     {
       id: 'when',

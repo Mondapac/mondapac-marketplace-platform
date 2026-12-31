@@ -91,6 +91,9 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Seller accounts list in mark
     const row: ConnectedAccountRecord = {
       sellerId: id(0x1000 + n),
       accountRef: `acct_${n}`,
+      accountSeq: 1,
+      closedAt: null,
+      firstBankPending: false,
       status: 'enabled',
       detailsSubmitted: true,
       transfersActive: true,

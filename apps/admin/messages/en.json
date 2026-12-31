@@ -240,6 +240,7 @@
     "system-requests": "System requests",
     "security": "Security",
     "activity": "Activity",
+    "integrity": "Integrity",
     "backups": "Backups",
     "customer-groups": "Customer groups",
     "deletion-requests": "Deletion requests",
@@ -3840,6 +3841,7 @@
     "activity": {
       "title": "Activity",
       "note": "Who changed what on this seller, and when, from every part of the platform. Field names only: values, amounts and reasons are not shown here.",
+      "note-own": "Who changed what on this seller, and when. Field names only: values, amounts and reasons are not shown here. Records that only mention this seller, such as a payout hold, need access to the Audit log.",
       "no-access": "You do not have access to this seller's activity.",
       "views": "Activity views",
       "view": {
@@ -3864,7 +3866,9 @@
         "delivery": "Delivery",
         "plan": "Plan",
         "offer-review": "Offer review",
-        "goals": "Goals"
+        "goals": "Goals",
+        "catalogue": "Catalogue and certificates",
+        "marketing": "Marketing"
       },
       "col": {
         "when": "When",
@@ -15280,7 +15284,8 @@
       },
       "cancelled-banner": "This order was cancelled: {reason}.",
       "customer-unavailable": "Customer details couldn't be loaded. Reload the page to try again.",
-      "back-customer": "Back to customer"
+      "back-customer": "Back to customer",
+      "audit-refund": "the refund for {seller}, {when}"
     },
     "delivery": {
       "title": "Delivery",
@@ -15906,6 +15911,7 @@
         "enabled": "Enabled",
         "restricted": "Restricted",
         "rejected": "Rejected",
+        "closed": "Closed",
         "unknown": "Unknown"
       },
       "col": {
@@ -15927,7 +15933,8 @@
       },
       "field": {
         "past-due": "Past due",
-        "created": "Created"
+        "created": "Created",
+        "number": "Account number of this seller"
       },
       "change": {
         "initial": "First bank account added",
@@ -15935,6 +15942,7 @@
         "updated": "Bank account updated",
         "removed": "Bank account removed",
         "closed": "Payout account closed",
+        "replaced": "New payout account connected",
         "unknown": "Change"
       },
       "detail": {
@@ -16077,6 +16085,8 @@
           "title": "Report this change for the seller?",
           "body": "Use this when the store owner tells you that the change was not theirs and cannot use the seller panel, or somebody else may be using it. Mondapac stops sending this seller money right away, and payouts at Stripe are paused for up to 14 days from the change.",
           "last": "The seller panel cannot take this report back. It can only be settled when the payout account is closed at Stripe.",
+          "closed-body": "Use this when the store owner tells you that this change was not theirs. Mondapac stops sending this seller money right away. The account this change was made on is already closed.",
+          "closed-last": "The seller panel cannot take this report back. You can settle it right away, because that account is closed.",
           "confirm": "Report and hold payouts",
           "done": "Reported. The payouts of {store} are on hold."
         },
@@ -16110,11 +16120,39 @@
           "not-found": "This change can't be found any more. Refresh the page.",
           "not-withdrawn": "The store owner has not taken the report back in the seller panel, so it cannot be settled this way.",
           "settled": "Another admin has settled this already. Refresh the page.",
-          "not-closed": "The payout account is not closed at Stripe yet. After you close it, wait a few minutes and refresh the page.",
+          "not-closed": "The payout account is not closed at Stripe yet. Close it on this page first. If you closed it in Stripe, use Check now.",
+          "already-reported": "This change was already reported for the seller, and that report is settled. Refresh the page.",
           "denied": "You don't have permission to do this.",
           "throttled": "Too many tries. Wait a while and try again.",
           "session": "Refresh the page and try again.",
           "unknown": "Something went wrong. Refresh the page to see if it was saved, then try again."
+        }
+      },
+      "close": {
+        "title": "Close this account at Stripe",
+        "about": "Use this when somebody else may control the account, or when the seller needs a new one. Stripe closes only an account with no money in it.",
+        "button": "Close account",
+        "ask": "Close this payout account for good?",
+        "final": "Stripe closes the account and it can't be opened again. Mondapac sends no more money to it.",
+        "next": "The store owner gets an email. After you settle any open report, they can connect a new payout account in the seller panel. A waiting period starts again for its bank account.",
+        "cancel": "Cancel",
+        "confirm": "Close account",
+        "done": "The payout account of {store} is closed.",
+        "closed": {
+          "title": "Closed at Stripe on {date}",
+          "reported": "Reported and closed at Stripe on {date}",
+          "body": "The store owner can now connect a new payout account in the seller panel.",
+          "body-settled": "The store owner can now connect a new payout account in the seller panel. If this seller's payouts are still on hold, release the hold in Payouts when you are sure.",
+          "settle-first": "Mondapac sends this seller no money until the report is settled. Settle it in the change history below. The store owner can then connect a new payout account."
+        },
+        "error": {
+          "balance": "There is still money in this account, or a payment on its way. Nothing was closed. Look at the account in Stripe and try again when it is empty.",
+          "closed": "There is no open account to close any more. Refresh the page.",
+          "provider": "Stripe gave no clear answer. Use Check now to see if the account is closed, then try again.",
+          "denied": "You don't have permission to do this.",
+          "throttled": "Too many tries. Wait a while and try again.",
+          "session": "Refresh the page and try again.",
+          "unknown": "Something went wrong. Refresh the page to see if the account is closed, then try again."
         }
       }
     },
@@ -16123,6 +16161,7 @@
         "running": "Checking the account of {store} at Stripe…",
         "done": "Account of {store} checked. You see what Stripe says now.",
         "recent": "The account of {store} was checked a moment ago. Showing that result.",
+        "closed": "The account of {store} is closed at Stripe.",
         "bank-not-compared": "Account of {store} checked, but its bank account could not be compared with the last one. Look at the account in Stripe.",
         "failed": "The account of {store} could not be checked. Try again."
       },
@@ -16135,7 +16174,7 @@
         "reminded-today": "This seller was already reminded today. You can remind them again tomorrow.",
         "ready": "This account is ready. The seller has nothing to do.",
         "in-review": "Stripe is checking this account. The seller has nothing to do now.",
-        "rejected": "Stripe rejected this account. A reminder cannot fix that.",
+        "rejected": "This account was rejected or closed. A reminder cannot fix that. Open the account to see what to do.",
         "cooling-off": "The bank account changed. Payouts start again by themselves when the waiting period ends.",
         "seller-inactive": "This seller is not active, so no reminder goes out.",
         "seller-not-found": "This seller no longer exists.",
@@ -16765,6 +16804,8 @@
             "warning_closed": "Inquiry: closed",
             "needs_response": "Needs response",
             "under_review": "Under review",
+            "appeal_needs_response": "Appeal: needs response",
+            "appeal_under_review": "Appeal: under review",
             "won": "Won",
             "lost": "Lost",
             "prevented": "Prevented"
@@ -18672,7 +18713,7 @@
       "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
-      "payout-account-reported": "{news, select, withdrawn {A store owner took back <strong>\"this wasn't me\"</strong> about their payout account. Payouts stay on hold until you settle it} pause_ended {The payout pause at Stripe ended, but a <strong>\"this wasn't me\"</strong> about a payout account is still open. Money in the Stripe account can be paid out now} other {<strong>\"This wasn't me\"</strong>: a change of a seller's payout account was reported. Payouts are on hold. Look into it now}}",
+      "payout-account-reported": "{news, select, withdrawn {A store owner took back <strong>\"this wasn't me\"</strong> about their payout account. Payouts stay on hold until you settle it} pause_ended {The payout pause at Stripe ended, but a <strong>\"this wasn't me\"</strong> about a payout account is still open. Money in the Stripe account can be paid out now} pause_ending {The payout pause at Stripe ends within 2 days, and a <strong>\"this wasn't me\"</strong> about a payout account is still open. Settle it or close the account before then} no_pause {<strong>\"This wasn't me\"</strong> came more than 14 days after the change, so payouts at Stripe are not paused. Money in the Stripe account can be paid out now} other {<strong>\"This wasn't me\"</strong>: a change of a seller's payout account was reported. Payouts are on hold. Look into it now}}",
       "order-credit-stuck": "{step, select, payment {<strong>The payment of an order</strong> is not settled yet: it could not be taken or confirmed. We keep trying. Open the order, and check the payment in Stripe} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
@@ -18956,6 +18997,14 @@
           "cancel": "cancel a change of a delivery limit"
         }
       },
+      "security": {
+        "audit-log": {
+          "export": "export records from the audit log"
+        },
+        "audit-integrity": {
+          "export": "export checks of the audit log"
+        }
+      },
       "memberships": {
         "member": {
           "export": "export the club members",
@@ -19072,6 +19121,9 @@
       "payments": {
         "stripe-event": {
           "rerun": "run a failed Stripe event again"
+        },
+        "connected-account": {
+          "close": "close a seller's payout account for good"
         },
         "payout-account-report": {
           "manage": "report or settle a change of a seller's payout account"
@@ -20154,6 +20206,8 @@
           "warning_closed": "Inquiry: closed",
           "needs_response": "Needs response",
           "under_review": "Under review",
+          "appeal_needs_response": "Appeal: needs response",
+          "appeal_under_review": "Appeal: under review",
           "won": "Won",
           "lost": "Lost",
           "prevented": "Prevented before a dispute"
@@ -20585,6 +20639,10 @@
         "name": "Stripe fees",
         "compares": "Stored fees with Stripe fees"
       },
+      "disputes": {
+        "name": "Disputes",
+        "compares": "Dispute money the bank took or gave back, with our records"
+      },
       "seller-ledger": {
         "name": "Seller ledger",
         "compares": "Seller balances and payouts with our main books"
@@ -20645,6 +20703,10 @@
       "paid": "Paid",
       "not-sent": "Not sent",
       "settled-by-netting": "Settled without a transfer",
+      "not-taken": "Not taken",
+      "taken": "Taken by the bank",
+      "part-returned": "Partly given back",
+      "returned": "Given back",
       "unknown": "Unknown"
     },
     "status": {
@@ -20684,6 +20746,7 @@
       "refund": "Refund {id}",
       "payout": "Payout {id}",
       "fee": "Fee {id}",
+      "dispute": "Dispute {id}",
       "stripe-object": "Stripe {id}",
       "seller-order": "Seller order {id}",
       "wallet-account": "Wallet {id}",
@@ -20939,7 +21002,9 @@
       "finished": "Ended",
       "outcome": "Result",
       "run-again": "Run again",
-      "reruns": "Who ran it again"
+      "reruns": "Who ran it again",
+      "mark-reviewed": "Mark as reviewed",
+      "review": "Reviewed"
     },
     "rerun": {
       "title": "Run this event again?",
@@ -20960,6 +21025,31 @@
         "stripe": "Stripe did not answer, so nothing was changed. Try again.",
         "denied": "You do not have access to run an event again.",
         "unknown": "The event could not be run again. Try again."
+      }
+    },
+    "review": {
+      "title": "Mark this payment as reviewed?",
+      "check-first": "Look at this payment and its order first. If the card was charged or the money is held, and the order is not confirmed, give the money back in the Stripe Dashboard. This button moves no money and changes no order.",
+      "note": "What did you find and do?",
+      "note-help": "Write no card number and no details of the buyer. The note can't be changed later.",
+      "note-counter": "{count} of {max} characters",
+      "note-error": {
+        "required": "Write a short note.",
+        "too-long": "Use {max} characters or fewer.",
+        "format": "This note has characters that can't be saved. Type it again without copying.",
+        "card-number": "This looks like a card number. Remove it, because the note is kept for good."
+      },
+      "cancel": "Cancel",
+      "done-button": "Done",
+      "submit": "Mark as reviewed",
+      "done": "Marked as reviewed",
+      "done-stale": "The event is marked as reviewed, but this page could not refresh. Reload it to see the latest.",
+      "error": {
+        "already-reviewed": "Another admin already reviewed this event. The page shows the latest.",
+        "not-reviewable": "Only a refused card payment can be marked as reviewed.",
+        "not-found": "This event no longer exists.",
+        "denied": "You do not have access to mark an event as reviewed.",
+        "unknown": "The event could not be marked as reviewed. Try again."
       }
     },
     "list": {
@@ -21022,7 +21112,7 @@
         "waiting": "No waiting events",
         "refused": "No refused events",
         "rerun": "No event has been run again yet",
-        "attention-help": "Events that failed in the last 7 days, or that wait for more than an hour, show here.",
+        "attention-help": "Events that failed in the last 7 days, that wait for more than an hour, and refused card payments that nobody has reviewed show here.",
         "no-match": "No events match",
         "no-match-id-help": "Only this tab was searched. Look in the other tabs too. An event that is done has no tab: search for its event ID (evt_…) to open it.",
         "no-match-help": "Try other filters or clear them.",
@@ -21049,7 +21139,8 @@
       "actions": {
         "for": "Actions for {name}",
         "open": "Open event",
-        "rerun": "Run again…"
+        "rerun": "Run again…",
+        "review": "Mark as reviewed…"
       }
     }
   },
@@ -22181,6 +22272,7 @@
       "zone-missing": "Store time zone missing",
       "below-minimum": "Below the minimum",
       "payouts-paused": "Payouts paused",
+      "account-under-review": "Payout account change under review",
       "second-factor-required": "Two-step sign-in needed",
       "business-id-recheck": "Business number being checked",
       "cooling-off": "Bank change waiting period",
@@ -22197,6 +22289,7 @@
       "reminded-today": "Reminded today",
       "in-review": "Stripe is checking. Nothing to do now.",
       "rejected": "Rejected by Stripe.",
+      "under-review": "A change was reported as not theirs.",
       "ready-now": "Ready now. Waits for the next payout run.",
       "open-account": "Open seller account",
       "open-seller": "Open seller",
@@ -33594,6 +33687,7 @@
       "page-title": "Security alert",
       "back": "Alerts",
       "details": "Details",
+      "integrity": "Open Integrity",
       "events": "Events",
       "first-event": "First event",
       "last-event": "Last event",
@@ -33761,6 +33855,7 @@
       },
       "rule": {
         "admin-sign-in-after-failures": "Admin signed in after repeated failed attempts",
+        "audit-chain-tampering": "The audit log may have been changed",
         "payout-account-changes-burst": "Bank details changed on several seller accounts within an hour",
         "sign-in-failures-account": "Many failed sign-ins on one account",
         "sign-in-failures-ip": "Many failed sign-ins from one address",
@@ -33769,8 +33864,10 @@
         "admin-role-changes-burst": "Many admin role assignments within an hour",
         "money-movement-alert": "A payment, payout or dispute needs a person",
         "stripe-event-not-applied": "A Stripe event was not applied",
+        "audit-sealing-stopped": "Sealing or checking the audit log needs a person",
         "retired-category-relaxing-policy": "A relaxing certification policy was found on a retired category",
         "admin-bulk-pii-reveal": "An admin revealed a lot of customer personal data within an hour",
+        "audit-record-unusual": "An audit record arrived late or has an unusual form",
         "webhook-signature-failures": "Webhooks with bad signatures from one address",
         "sign-in-throttled-burst": "Many sign-in attempts hit the rate limit",
         "payout-live-check-failures": "The live check before payouts keeps failing",
@@ -34013,6 +34110,19 @@
       },
       "no-access": "You don’t have access to Activity."
     },
+    "export": {
+      "title": "Export {count, plural, one {# record} other {# records}}",
+      "title-all": "Export all matching records",
+      "body": "The file has the columns shown, plus IDs, whether a two-step code was given, and the values before and after that your role may see. One file holds up to 10,000 records. The export asks for your two-step code and is recorded.",
+      "done": "{count, plural, one {Exported # record.} other {Exported # records.}}",
+      "error": {
+        "too-large": "Too many records to export: one file holds up to {max, number}. Choose a shorter time, add a filter or select fewer records.",
+        "enrol": "Set up two-step verification on your profile to export records.",
+        "denied": "You don’t have access to export records.",
+        "cancelled": "Export cancelled.",
+        "unavailable": "The file could not be made. Try again."
+      }
+    },
     "entry": {
       "title": "Record",
       "close": "Close",
@@ -34054,6 +34164,307 @@
       "record-id": "ID in the log",
       "target-id": "Record ID",
       "request-id": "Request ID"
+    },
+    "link": {
+      "open": "Audit log",
+      "of": "Audit log of {name}",
+      "account": "Audit log of this account"
+    }
+  },
+  "audit-integrity": {
+    "title": "Integrity",
+    "no-access": "You don’t have access to Integrity. It needs the permission to see the checks of the audit log (security.audit-integrity.view). Ask an admin who manages roles to add it to your role.",
+    "kind": {
+      "full": "Full check",
+      "incremental": "Quick check"
+    },
+    "result": {
+      "nothing-found": "Nothing found",
+      "problem-found": "Problem found",
+      "not-finished": "Not finished",
+      "running": "Running"
+    },
+    "by": {
+      "schedule": "Schedule",
+      "person": "Staff",
+      "unnamed": "A staff member"
+    },
+    "copy": {
+      "read": "All of it compared",
+      "recent": "Last days compared",
+      "unreadable": "Could not be read",
+      "not-set-up": "Not set up"
+    },
+    "ask": {
+      "button": "Check now",
+      "done": "Check asked for. It starts within a minute.",
+      "open": "A check has already been asked for.",
+      "running": "A check is running now.",
+      "wait": "Only one check an hour. You can ask again at {time}.",
+      "stale": "The state can’t be read right now.",
+      "denied": "You don’t have access to start a check.",
+      "failed": "The check could not be asked for. Try again."
+    },
+    "status": {
+      "region": "State of the audit log",
+      "announce": "Last check: {check}. Sealing: {sealing}. Copy outside the server: {copy}.",
+      "unknown": "Not known",
+      "never": "Not yet",
+      "refresh-failed": "Couldn’t refresh. Showing the state as of {time}.",
+      "unavailable": "The state of the audit log can’t be loaded right now.",
+      "asked": "A check will start within a minute. Asked for: {time}.",
+      "asked-late": "A check was asked for and has not started. Asked for: {time}. Ask your technical team to look at the worker on the server.",
+      "running": "A check is running. Started: {time}.",
+      "s1-title": "The audit log may have been changed",
+      "s1": "{count, plural, one {# critical finding is open.} other {# critical findings are open.}} Tell your technical team now, and don’t change anything on the server before they have looked.",
+      "s2-title": "Sealing or checking the audit log has a problem",
+      "s2": "{count, plural, one {# finding is open.} other {# findings are open.}} Tell your technical team today.",
+      "show": "Show the checks with problems",
+      "alerts": "Open the alerts",
+      "open-full": "Open the full check",
+      "open-quick": "Open the quick check",
+      "open-newest": "Open the newest check",
+      "records": "{count, plural, one {# record checked} other {# records checked}}",
+      "check": {
+        "title": "Last check",
+        "full": "Last full check",
+        "quick": "Last quick check",
+        "newest": "Newest check",
+        "state": {
+          "findings": "Problem found",
+          "never": "No full check yet",
+          "overdue": "Check overdue",
+          "unfinished": "Not finished",
+          "cleared": "Problem no longer found",
+          "nothing-found": "Last check found nothing"
+        },
+        "help": {
+          "findings": "{count, plural, one {# finding is open.} other {# findings are open.}}",
+          "never": "No full check has finished yet, or none since the copy outside the server was set up. One runs every day. If this stays for more than a day, tell your technical team.",
+          "overdue": "A quick check runs every hour and a full check every day. The last one is too old, so nobody knows how the log is now. Ask your technical team to look at the worker on the server.",
+          "unfinished": "The newest check ended before it was through. It says nothing about the records it did not reach. The next one runs within the hour.",
+          "cleared": "The last check found a problem, but it is no longer open. The next check runs within the hour and looks again.",
+          "nothing-found": "This is what the last check saw. It is no promise about what came after it."
+        }
+      },
+      "sealing": {
+        "title": "Sealing",
+        "last": "Last sealed",
+        "waiting": "Waiting for a seal",
+        "count": "{count, plural, =0 {None} one {# record} other {# records}}",
+        "count-many": "{count, number} records or more",
+        "state": {
+          "stopped": "Stopped",
+          "behind": "Behind",
+          "never": "Nothing sealed yet",
+          "up-to-date": "Up to date"
+        },
+        "help": {
+          "stopped": "Sealing stopped at a record it can’t seal. New records get no seal. Tell your technical team today.",
+          "behind": "A record has waited longer than 15 minutes. Ask your technical team to look at the worker on the server.",
+          "never": "A record is sealed about 5 minutes after it is written.",
+          "up-to-date": "A record is sealed about 5 minutes after it is written, so a few that wait are normal."
+        }
+      },
+      "copy": {
+        "title": "Copy outside the server",
+        "last": "Last compared",
+        "state": {
+          "mismatch": "Does not match",
+          "unreadable": "Can’t be read",
+          "not-sent": "Not being sent",
+          "overdue": "Comparison overdue",
+          "matches": "Matched when last compared",
+          "not-set-up": "Not set up",
+          "unknown": "Not known yet"
+        },
+        "help": {
+          "mismatch": "The log differs from its copy. Tell your technical team now.",
+          "unreadable": "The last check could not read the copy, so nothing was compared. Tell your technical team today.",
+          "not-sent": "New seals are not reaching the copy. Tell your technical team today.",
+          "overdue": "The last comparison is more than 3 hours old. Ask your technical team to look at the worker on the server.",
+          "matches": "Every check compares the log with a copy that this server can’t change.",
+          "not-set-up": "There is no copy outside this server yet. Somebody with full access to the database could then change records and seals together, and no check would see it.",
+          "unknown": "No check has said anything about the copy yet."
+        }
+      }
+    },
+    "list": {
+      "title": "Checks",
+      "tabs": "Views of the checks",
+      "tab": {
+        "all": "All checks",
+        "problems": "Problems",
+        "unfinished": "Not finished",
+        "by-staff": "Started by staff"
+      },
+      "search": {
+        "label": "Search checks",
+        "placeholder": "Search an ID or a record number",
+        "invalid": "Enter a whole ID, or a number of a record in the chain."
+      },
+      "chip-search": "Search: {text}",
+      "filter": {
+        "title": "Filter checks"
+      },
+      "field": {
+        "when": "When",
+        "kind": "Type",
+        "startedBy": "Started by",
+        "result": "Result",
+        "copy": "Copy outside",
+        "finding": "Finding",
+        "severity": "Severity"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "started": "When",
+          "records": "Records",
+          "findings": "Findings"
+        },
+        "started": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "records": {
+          "first": "Most first",
+          "second": "Fewest first"
+        },
+        "findings": {
+          "first": "Most first",
+          "second": "Fewest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "started": "When",
+        "kind": "Type",
+        "result": "Result",
+        "started-by": "Started by",
+        "records": "Records",
+        "findings": "Findings",
+        "copy": "Copy outside",
+        "finished": "Finished"
+      },
+      "row": "{kind}, {when}",
+      "loading": "Loading checks",
+      "match": "{count, plural, one {# check matches} other {# checks match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} checks match. Add a filter to see the rest.",
+      "error": {
+        "unavailable": "The checks can’t be loaded right now. Try again in a minute.",
+        "refused": "A filter or the search can’t be used. Change it, or choose a shorter time, and try again."
+      },
+      "empty": {
+        "title": "No checks yet",
+        "body": "A quick check runs every hour and a full check every day. Each one is listed here.",
+        "no-match": "No checks match",
+        "no-match-help": "Choose a longer time or change the filters. If no check has run yet, the first one is listed here when it starts.",
+        "view-problems": "No check in this time found a problem.",
+        "view-unfinished": "Every check in this time finished.",
+        "view-by-staff": "Nobody asked for a check in this time."
+      },
+      "select": {
+        "page": "Select all checks on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# check selected} other {# checks selected}}",
+        "all": "{count, plural, one {The # matching check is selected} other {All # matching checks are selected}}",
+        "all-open": "All matching checks are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# check selected} other {# checks selected}}",
+        "all-open": "All matching checks selected"
+      },
+      "no-access": "You don’t have access to Integrity."
+    },
+    "export": {
+      "title": "Export {count, plural, one {# check} other {# checks}}",
+      "title-all": "Export all matching checks",
+      "body": "The file has the columns shown, plus the ID of each check. The findings themselves are not in it, only how many there were. One file holds up to 10,000 checks. The export asks for your two-step code and is recorded.",
+      "done": "{count, plural, one {Exported # check.} other {Exported # checks.}}",
+      "error": {
+        "too-large": "Too many checks to export: one file holds up to {max, number}. Choose a shorter time, add a filter or select fewer checks.",
+        "enrol": "Set up two-step verification on your profile to export checks.",
+        "denied": "You don’t have access to export checks.",
+        "cancelled": "Export cancelled.",
+        "unavailable": "The file could not be made. Try again."
+      }
+    },
+    "check": {
+      "title": "Check",
+      "close": "Close",
+      "loading": "Loading the check",
+      "retry": "Try again",
+      "failed": "This check can’t be loaded right now.",
+      "gone": "This check was not found. The link may be wrong, or the check belongs to another market.",
+      "denied": "You don’t have access to this check.",
+      "result": "Result",
+      "started": "Started",
+      "finished": "Finished",
+      "took": "It took {time}",
+      "by": "Started by",
+      "records": "Records checked",
+      "range": "No. {from} to {to} in the chain",
+      "copy": "Copy outside the server",
+      "id": "Check ID",
+      "not-finished": "This check ended before it was through. It says nothing about the records it did not reach.",
+      "running": "This check is still running. Close it and open it again to see how it ended.",
+      "findings": "Findings open during this check",
+      "others-open": "This check found nothing itself. The findings below were open while it ran.",
+      "none": "This check found nothing.",
+      "none-listed": "No finding of this check is kept.",
+      "capped": "{shown, number} of {total, number} findings are shown, the most serious first.",
+      "open": "Still open",
+      "cleared": "No longer found",
+      "number": "Record no. {number} in the chain",
+      "first-here": "First seen by this check, {when}",
+      "first-before": "First seen {when}",
+      "last": "Last seen {when}",
+      "to-record": "Show the record in Activity",
+      "to-alert": "Open the alert"
+    },
+    "finding": {
+      "chain-broken": "The chain of seals is broken",
+      "chain-gap": "A seal is missing from the chain",
+      "row-mismatch": "A record no longer matches its seal",
+      "row-missing": "A sealed record is gone",
+      "row-unsealed": "An old record has no seal",
+      "row-future": "A record is dated in the future",
+      "row-out-of-range": "A record has an impossible date",
+      "seal-unknown-epoch": "A seal belongs to an unknown chain",
+      "seal-time-mismatch": "A seal and its record have different times",
+      "seal-out-of-order": "Records were sealed in the wrong order",
+      "seal-hash-version": "A seal was made in an unknown way",
+      "seal-out-of-range": "A seal has an impossible date",
+      "seal-watermark-future": "The last sealed record is dated in the future",
+      "checkpoint-mismatch": "A saved point does not match the chain",
+      "checkpoint-out-of-range": "A saved point has an impossible date",
+      "checkpoint-conflict": "A saved point exists already with other content",
+      "anchor-mismatch": "The log does not match its copy outside the server",
+      "epoch-mismatch": "A new chain does not start where it should",
+      "seal-lagging": "Records wait too long for a seal",
+      "seal-stalled": "Sealing has stopped",
+      "seal-failed": "Sealing failed",
+      "seal-duplicate-row": "A record was to be sealed twice",
+      "anchor-failed": "The copy outside the server can’t be sent",
+      "anchor-unreadable": "The copy outside the server can’t be read",
+      "verify-incomplete": "The check did not finish",
+      "seal-late-row": "A record arrived late",
+      "row-noncanonical": "A record has an unusual form",
+      "unknown": "A finding this page does not know yet"
     }
   },
   "backups": {
@@ -36983,8 +37394,8 @@
           "We try each event up to 12 times, over about three and a half hours. After the last try it is Failed. An alert is sent for a failed event and for a refused card payment.",
           "Find the cause first, then choose Run again. We read the current state from Stripe and do only what is still to be done.",
           "If a buyer paid and the order cannot be confirmed, give all of the money back in the Stripe Dashboard, then run the event again. The order is cancelled.",
-          "Refused means that what Stripe answered does not fit this market or our records. We changed nothing, and it cannot be run again. For a card payment, check it in the Stripe Dashboard: the buyer's money may be held or taken.",
-          "Needs attention shows events that failed in the last 7 days and events that we received more than an hour ago and still wait. Older ones are under Failed.",
+          "Refused means that what Stripe answered does not fit this market or our records. We changed nothing, and it cannot be run again. For a card payment, check it in the Stripe Dashboard: the buyer's money may be held or taken. Then choose Mark as reviewed and write what you did.",
+          "Needs attention shows events that failed in the last 7 days, events that we received more than an hour ago and still wait, and refused card payments until an admin has reviewed them. Older failed ones are under Failed.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],
         "related": [
@@ -37004,10 +37415,11 @@
       },
       "stripe-events-eventId": {
         "title": "Stripe event",
-        "about": "What one event is about, how far it got, and who ran it again.",
+        "about": "What one event is about, how far it got, and who ran it again or reviewed it.",
         "good": [
           "Only a failed event can be run again.",
-          "You need your two-step code. It counts for this event only.",
+          "You need your two-step code to run an event again. It counts for that event only.",
+          "A refused card payment can be marked as reviewed once. The note can't be changed.",
           "The event goes back in the queue and usually runs within a minute. Reload the page to see the result."
         ],
         "related": [
@@ -38101,6 +38513,27 @@
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],
         "related": [
+          {
+            "label": "Security",
+            "href": "/security/alerts"
+          }
+        ]
+      },
+      "security-integrity": {
+        "title": "Integrity",
+        "about": "Every record of the audit log gets a seal, and checks look for records that were changed or taken away. This page says what the last checks found, and when.",
+        "good": [
+          "A quick check runs every hour and a full check every day. Check now asks for one more full check, at most one an hour.",
+          "“Last check found nothing” is about the moment of that check. It is no promise about what came after it.",
+          "Click a check to see what it found. Each finding links to its record in Activity and to its alert.",
+          "A finding that is no longer there stays in the list of its check.",
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
+        "related": [
+          {
+            "label": "Activity",
+            "href": "/security/activity"
+          },
           {
             "label": "Security",
             "href": "/security/alerts"
@@ -49326,6 +49759,7 @@
   "code-words": {
     "field": {
       "abn": "ABN",
+      "account-number": "Account number of this seller",
       "action-key": "Action key",
       "active": "Active",
       "active-model": "Active model",
@@ -49540,7 +49974,10 @@
       "acting-session-id": "Visit ID",
       "owner-account-id": "Owner account ID",
       "page-record-id": "Record on the page",
-      "view": "Page seen"
+      "view": "Page seen",
+      "culture-id": "Culture ID",
+      "resubmission": "Sent again",
+      "account-created": "New account at Stripe"
     },
     "action": {
       "agents": {
@@ -49689,6 +50126,7 @@
           "withdrawn": "Withdrew an offer change"
         },
         "offer": {
+          "attestation-recorded": "Recorded a seller's sealed original statement",
           "post-review-approved": "Approved an offer in the check after publishing",
           "review-referred": "Checked an offer against the review rules",
           "taken-down": "Took down an offer"
@@ -49728,13 +50166,17 @@
         },
         "product": {
           "category-overridden": "Moved a product to another category",
+          "changes-requested": "Asked for changes to a seller's product",
           "diet-review-approved": "Approved the diet facts of a product",
           "diet-review-rejected": "Rejected the diet facts of a product",
+          "draft-created": "Started a platform product",
+          "draft-discarded": "Discarded a draft platform product",
           "image-deleted": "Deleted a product photo",
           "image-looks-fine-changed": "Changed whether a product photo is marked as fine",
           "image-original-forced-changed": "Changed whether a product photo must stay original",
           "image-studio-choice-changed": "Chose which version of a product photo to show",
           "image-studio-reprocess-requested": "Asked to process a product photo again",
+          "image-taken-down": "Took down a product photo",
           "links-changed": "Changed the related products of a product",
           "paused": "Paused a product",
           "resumed": "Resumed a product",
@@ -49743,6 +50185,7 @@
           "tax-difference-accepted": "Accepted a product's tax that differs from its category",
           "tax-difference-reopened": "Reopened a product's tax difference",
           "type-changed": "Changed the type of a product",
+          "version-approved": "Approved a version of a seller's product",
           "withdrawn": "Withdrew a seller's product"
         },
         "saved-filter": {
@@ -49998,7 +50441,9 @@
           "enabled": "Enabled an account",
           "erased": "Erased an account",
           "other-sessions-signed-out": "Signed out of all other devices",
+          "password-changed": "Changed the password of an account",
           "password-reset-sent-by-admin": "Sent a customer a password reset email",
+          "renamed": "Changed the name of an account",
           "renamed-by-admin": "Changed a customer's name",
           "sessions-ended-by-admin": "Signed a customer out of every device",
           "sessions-ended-for-erasure": "Signed a customer out before the account deletion",
@@ -50077,6 +50522,15 @@
         },
         "team-access": {
           "confirmed": "Confirmed the updated access of a seller's team"
+        }
+      },
+      "inventory": {
+        "source": {
+          "created": "Added a stock location",
+          "edited": "Edited a stock location"
+        },
+        "sources": {
+          "reordered": "Changed the order of the stock locations"
         }
       },
       "languages": {
@@ -50291,11 +50745,11 @@
         "customer-refunds": {
           "exported": "Exported a customer's refunds"
         },
-        "delivery-flag": {
-          "checked": "Checked a delivery problem of an order"
-        },
         "delivery": {
           "rebooked": "Booked another courier for an order"
+        },
+        "delivery-flag": {
+          "checked": "Checked a delivery problem of an order"
         },
         "order": {
           "cancel-requested": "Cancelled an order",
@@ -50307,13 +50761,16 @@
         "pickup-code": {
           "reissued": "Created a new pickup code"
         },
+        "refund": {
+          "requested": "Requested a refund",
+          "settled": "Recorded the result of a refund"
+        },
         "refund-limit": {
           "removed": "Removed a seller's refund limit",
           "set": "Changed a seller's refund limit"
         },
-        "refund": {
-          "requested": "Requested a refund",
-          "settled": "Recorded the result of a refund"
+        "sales-list": {
+          "exported": "Exported a list of orders, invoices, refunds or deliveries"
         },
         "saved-filter": {
           "changed": "Changed a shared filter of an orders list",
@@ -50323,16 +50780,19 @@
         "seller-order": {
           "note-added": "Added a note to a seller's part of an order"
         },
-        "ship-to-retention": {
-          "changed": "Changed how long delivery addresses are kept"
-        },
         "ship-to": {
           "purged": "Deleted the delivery addresses of old orders"
+        },
+        "ship-to-retention": {
+          "changed": "Changed how long delivery addresses are kept"
         }
       },
       "payments": {
         "connected-account": {
-          "checked": "Checked a seller's payout account with Stripe"
+          "checked": "Checked a seller's payout account with Stripe",
+          "close-requested": "Asked Stripe to close a seller's payout account",
+          "closed": "Closed a seller's payout account at Stripe",
+          "replaced": "Connected a new payout account in place of a closed one"
         },
         "customer-disputes": {
           "exported": "Exported a customer's disputes"
@@ -50351,6 +50811,9 @@
           "resolved": "Settled the report of a payout account change",
           "withdrawn": "Took back the report of a payout account change"
         },
+        "payout-page": {
+          "requested": "Asked to open the payout page at Stripe"
+        },
         "payout-pause": {
           "failed": "Could not pause a seller's payouts"
         },
@@ -50359,16 +50822,22 @@
           "resumed": "Resumed a seller's payouts"
         },
         "stripe-event": {
-          "rerun": "Ran a failed Stripe event again"
-        },
-        "transfer-permit": {
-          "granted": "Allowed a transfer above the limit"
+          "rerun": "Ran a failed Stripe event again",
+          "review": "Marked a refused card payment as reviewed"
         },
         "transfer": {
           "abandoned": "Closed a transfer that was not sent",
           "executed": "Sent a transfer to a seller",
           "fence-breached": "Found a transfer that was thought not sent",
           "reversal-recorded": "Recorded the reversal of a transfer"
+        },
+        "transfer-permit": {
+          "granted": "Allowed a transfer above the limit"
+        }
+      },
+      "platform": {
+        "audit": {
+          "epoch-opened": "Opened a new chain of the audit log"
         }
       },
       "pricing": {
@@ -50514,8 +50983,13 @@
           "acknowledged": "Acknowledged a security alert",
           "resolved": "Resolved a security alert"
         },
+        "audit-integrity": {
+          "check-requested": "Asked for a check of the audit log",
+          "exported": "Exported checks of the audit log"
+        },
         "audit-log": {
           "entry-viewed": "Viewed a record of the audit log",
+          "exported": "Exported records of the audit log",
           "viewed": "Viewed the audit log"
         },
         "backup": {
@@ -50593,9 +51067,15 @@
         "seller-activity": {
           "exported": "Exported a seller's activity"
         },
+        "seller-culture": {
+          "approval-taken-back": "Took back a seller's approval in a culture",
+          "decided": "Decided a seller's request to join a culture"
+        },
         "seller-file": {
           "changes-requested": "Asked a seller to change the application",
-          "purged": "Deleted an abandoned seller application"
+          "purged": "Deleted an abandoned seller application",
+          "submitted": "Sent a seller application for review",
+          "withdrawn": "Withdrew a seller application"
         },
         "seller-map": {
           "postcode-opened": "Viewed the sellers of a postcode on the map"
@@ -51215,7 +51695,9 @@
       "security": {
         "alerts-saved-filter": "Alerts saved filter",
         "audit-log-saved-filter": "Audit log saved filter",
+        "audit-integrity-saved-filter": "Audit log checks saved filter",
         "alerts": "Alerts",
+        "audit-integrity": "Audit log checks",
         "audit-log": "Audit log",
         "backups-saved-filter": "Backups saved filter",
         "backups": "Backups",
@@ -51448,6 +51930,10 @@
         "second-factor": "Two-step sign-in",
         "seller-access": "Seller access"
       },
+      "inventory": {
+        "seller-inventory": "Seller's stock",
+        "source": "Stock location"
+      },
       "languages": {
         "market-language": "Site language",
         "panel-language": "Panel language",
@@ -51500,6 +51986,7 @@
         "order": "Order",
         "payment-window": "Payment time",
         "refund": "Refund",
+        "sales-list-export": "Sales list",
         "saved-filter": "Orders list filter",
         "seller-order": "Seller order",
         "seller-refund-limit": "Seller refund limit",
@@ -51509,8 +51996,14 @@
         "connected-account": "Payout account",
         "customer-account": "Customer payments",
         "stripe-event-rerun": "Stripe event",
+        "stripe-event-review": "Stripe event review",
         "transfer-execution": "Transfer",
         "transfer-permit": "Transfer permission"
+      },
+      "platform": {
+        "audit": {
+          "chain": "Chain of the audit log"
+        }
       },
       "pricing": {
         "cost-series": "Offer cost",
@@ -51545,6 +52038,7 @@
       },
       "security": {
         "alert": "Security alert",
+        "audit-check": "Audit log check",
         "audit-log": "Audit log",
         "audit-log-entry": "Audit log record",
         "backup-run": "Backup run"
@@ -51627,6 +52121,7 @@
       "above-limit-reason": "Reason above the limit",
       "acceptance-id": "Acceptance ID",
       "account-id": "Account ID",
+      "account-number": "Account number of this seller",
       "accreditation-number-given": "Accreditation number given",
       "action": "Action",
       "activities-budget": "Points budget for activities",
@@ -51637,6 +52132,7 @@
       "added": "Added",
       "added-keys": "Permissions added",
       "added-tag-ids": "Added tag IDs",
+      "address-given": "Address given",
       "address-id": "Address ID",
       "affected-certificates": "Certificates affected",
       "after-payout-id": "Previous payout ID",
@@ -51659,6 +52155,7 @@
       "asked-at": "Asked",
       "attempts-before": "Attempts before",
       "attention": "Problem",
+      "attested": "Sealed original stated",
       "attribute-count": "Number of attributes",
       "audience": "Audience",
       "author": "Written by",
@@ -51698,6 +52195,7 @@
       "certification-mark": "Certificate mark",
       "change": "Change",
       "change-id": "Change ID",
+      "changed-parts": "Changed parts",
       "channel": "Channel",
       "check": "Check",
       "check-id": "Check ID",
@@ -51707,6 +52205,7 @@
       "chosen-count": "Items chosen",
       "claim-terms-changed": "Claim words changed",
       "cleared": "Cleared",
+      "closed-head": "Last position before it",
       "code-id": "Code ID",
       "combinable": "Can be combined",
       "comment-count": "Number of comments",
@@ -51732,6 +52231,7 @@
       "credit": "Store credit",
       "credit-note-id": "Credit note ID",
       "credit-request-id": "Store credit request ID",
+      "culture-id": "Culture ID",
       "customer-account-id": "Customer account ID",
       "customers": "Customers included",
       "cutoff": "Older than",
@@ -51758,9 +52258,11 @@
       "difference-accepted": "Difference accepted",
       "difference-bps": "Difference from the standard rate",
       "difference-days": "Time to fix a difference",
+      "discarded": "Discarded",
       "display-style": "Display style",
       "dispute-id": "Dispute ID",
       "disputed-count": "Lines disputed",
+      "disputed-from": "Disputed from position",
       "document-id": "Document ID",
       "documents": "Number of documents",
       "doubtful": "Doubtful texts",
@@ -51793,6 +52295,7 @@
       "filter-count": "Number of filters",
       "findings": "Findings",
       "first-save": "First save",
+      "first-source-id": "First stock location ID",
       "fleet": "Courier",
       "fleet-count": "Number of couriers",
       "fleets": "Couriers changed",
@@ -51808,6 +52311,8 @@
       "from-revision": "From revision",
       "from-version-no": "From version",
       "funding": "Paid by",
+      "genesis-epoch": "Goes on from epoch",
+      "genesis-position": "Goes on from position",
       "gift-min-spend": "Minimum spend for the gift",
       "gift-product-id": "Gift product ID",
       "gift-units": "Gift quantity",
@@ -51843,6 +52348,7 @@
       "hours-until-minute": "Until time",
       "hours-weekdays": "Weekdays",
       "human-review": "Only texts that need a human review",
+      "image-id": "Photo ID",
       "images-changed": "Pictures changed",
       "in-force-answer-id": "Answer in force ID",
       "in-force-period-id": "Period in force ID",
@@ -51889,6 +52395,7 @@
       "live-segment-use": "Used by a live promotion",
       "local-minute": "Time of day",
       "locale-count": "Number of languages",
+      "locations": "Stock locations",
       "looks-fine": "Marked as fine",
       "loss-bearer": "Loss paid by",
       "loss-reason-code": "Reason for the loss",
@@ -52097,12 +52604,14 @@
       "restored": "Restored",
       "restored-from": "Restored from version",
       "restored-revision-id": "Restored revision ID",
+      "resubmission": "Sent again",
       "result": "Result",
       "retention-days": "Kept for",
       "retouch-strength": "Retouch strength",
       "reversal": "Changes an earlier decision",
       "review-due-at": "Review due",
       "review-due-days": "Time to review",
+      "revision-id": "Version ID",
       "revision-ids": "Revision IDs",
       "reward-amount": "Discount amount",
       "reward-bps": "Discount rate",
@@ -52218,6 +52727,7 @@
       "target-category-id": "New category ID",
       "tax": "Tax",
       "tax-categories-changed": "Tax categories changed",
+      "tax-category-differs": "Tax category differs from its category",
       "tax-draft-id": "Tax draft ID",
       "template": "Template",
       "terms-updated-at": "Terms updated",
@@ -52246,6 +52756,7 @@
       "updated": "Updated",
       "uses": "Uses",
       "values": "Values",
+      "variant-count": "Variants",
       "variant-id": "Variant ID",
       "verdict": "Verdict",
       "version-changed": "Version changed",
@@ -52284,7 +52795,9 @@
       "worth-together": "Value for all buyers",
       "year": "Year",
       "yearly-limit": "Yearly limit",
-      "zone-count": "Number of areas"
+      "zone-count": "Number of areas",
+      "account-created": "New account at Stripe",
+      "with-customers": "Customer column in the file"
     },
     "audit-area": {
       "access": "Access and security",

@@ -1216,7 +1216,11 @@ export async function sendTransfer(
     if (!followed.ok) return followed;
     await reopenSlot(deps, market, next, now);
     // A balance that is too low has an alert of its own, with the check of the run.
-    if (reason === 'payouts-paused' || answer.code === 'payments.transfer.amount-out-of-range') {
+    if (
+      reason === 'payouts-paused' ||
+      reason === 'account-under-review' ||
+      answer.code === 'payments.transfer.amount-out-of-range'
+    ) {
       await deps.securityEvents.record(
         context,
         PayoutAlert.event({ payload: { sellerId: payout.sellerId, reason: 'transfer-refused' } }),

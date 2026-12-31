@@ -381,23 +381,24 @@ export async function checkMoney(
     },
   };
   const read = await deps.unitOfWork.run<
-    { coverage: Coverage; firstDay: Temporal.PlainDate | null },
+    { coverage: Coverage; firstDays: ReadonlyMap<MoneyCheckName, Temporal.PlainDate> },
     never
   >(
     market,
     async () =>
       ok({
         coverage: await deps.moneyChecks.coverage(market),
-        firstDay: await deps.moneyChecks.firstDay(market),
+        firstDays: await deps.moneyChecks.firstDays(market),
       }),
     { readOnly: true },
   );
   if (!read.ok) return err({ code: 'commission-payouts.money-check-failed' });
-  const { coverage, firstDay } = read.value;
+  const { coverage, firstDays } = read.value;
   const lostDays = new Set(
-    firstDay === null
-      ? []
-      : STRIPE_CHECKS.filter((check) => countLostDays(check, night, firstDay, coverage) > 0),
+    STRIPE_CHECKS.filter((check) => {
+      const firstDay = firstDays.get(check);
+      return firstDay !== undefined && countLostDays(check, night, firstDay, coverage) > 0;
+    }),
   );
 
   const lastStart = startedAt.add(START_DAYS_FOR);

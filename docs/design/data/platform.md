@@ -312,8 +312,8 @@ Security M1 in `docs/reviews/phase-1.md`. No Accepted ADR changes. Scope: the `p
 | Role | Kind | Attributes | Purpose |
 |---|---|---|---|
 | `mondapac_app` | Group; the same name in every environment | `NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`; member of no role; owns nothing | The role a migration names in a `GRANT`; the one exception is the next row |
-| `mondapac_worker` (31 Dec 2026, 11.6) | Group, as above | The same attributes; member of `mondapac_app` only | What only the worker may do: `INSERT` on the two seal tables |
-| `mondapac_operator` (31 Dec 2026) | Group, as above | The same attributes; member of `mondapac_app` only | Made for the operator commands (audit log PR 3.3); no right of its own yet |
+| `mondapac_worker` (31 Dec 2026, 11.6) | Group, as above | The same attributes; member of `mondapac_app` only | What only the worker may do: `INSERT` on the seals. `INSERT` on the checkpoints it shares with `mondapac_operator` (11.13) |
+| `mondapac_operator` (31 Dec 2026) | Group, as above | The same attributes; member of `mondapac_app` only | The operator commands. It alone holds `INSERT` on `platform.audit_chain_epochs`, and `INSERT` on `platform.audit_chain_checkpoint` for the genesis (11.13) |
 | Application login role(s) | Login; per environment; named by Kazem (10.7) | `LOGIN INHERIT` and the same five `NO…` attributes; member of one group only: `mondapac_api` of `mondapac_app`, `mondapac_worker_login` of `mondapac_worker`, `mondapac_operator_login` of `mondapac_operator` | The connection of the running application, one login per kind of process |
 | Migration role | Login; one per environment; named by Kazem | `NOSUPERUSER NOCREATEROLE NOREPLICATION NOBYPASSRLS`; owns the database. Development and CI only: `CREATEDB` and membership of `pg_signal_backend` | `prisma migrate`, `scripts/*.mjs`, test setup and teardown, the tests' owner connection |
 
@@ -592,13 +592,15 @@ stricter list: Hassan's five checks plus Ali's ownership of the database.
 |---|---|---|
 | `session_role` | differs from `session_user` (added in item 7 from Hassan's review: a privileged login connecting with `options=-c role=…` or `ALTER ROLE … SET role` could `SET ROLE` back) | `session_user <> current_user` |
 | `role_attribute` | or `session_user` has `rolsuper`, `rolcreaterole`, `rolcreatedb`, `rolreplication` or `rolbypassrls` (subject `role.attribute`) | `pg_roles` |
-| `role_membership` | is a member of any role but itself and `mondapac_app`, in the worker also `mondapac_worker` (so also when `mondapac_app` is a member of a role) | `pg_has_role(current_user, oid, 'MEMBER')` over `pg_roles`; it follows membership chains |
+| `role_membership` | is a member of any role but itself and `mondapac_app`, in the worker also `mondapac_worker`, for the operator commands also `mondapac_operator` (so also when `mondapac_app` is a member of a role) | `pg_has_role(current_user, oid, 'MEMBER')` over `pg_roles`; it follows membership chains |
 | `owner_membership` | is, or is a member of, the owner of the database or of any schema, relation or function outside PostgreSQL's own schemas (this also covers connecting as the owner itself, which `role_membership` passes as "itself"; widened in item 7 from Hassan's review, was the database and `platform.audit_log` only) | `pg_has_role` on `pg_database.datdba`, `pg_namespace.nspowner`, `pg_class.relowner` and `pg_proc.proowner` |
 | `create_on_database`, `create_on_schema` | has `CREATE` on the database or on any schema | `has_database_privilege`; `has_schema_privilege` over `pg_namespace` |
 | `temporary_on_database` | has `TEMPORARY` on the database (added in item 7, Mojtaba and Hassan: closes 10.5 gap 5 in deployed environments too) | `has_database_privilege(…, 'TEMPORARY')` |
-| `audit_log_privilege` | holds `UPDATE`, `DELETE`, `TRUNCATE` or `TRIGGER` on `platform.audit_log`, a column-level `UPDATE` included, or `MAINTAIN` on PostgreSQL 17 and later (it allows `LOCK TABLE`; added in item 7 from Hassan's review) | `has_table_privilege(…, 'UPDATE, DELETE, TRUNCATE, TRIGGER')` or `has_any_column_privilege(…, 'UPDATE')`; `has_table_privilege` alone misses a column-level `UPDATE` (measured). Section 11.6 widens it to `platform.audit_log_seal` and `platform.audit_chain_checkpoint` |
-| `audit_seal_insert` | in any process but the worker, may `INSERT` into `platform.audit_log_seal` or `platform.audit_chain_checkpoint` (11.6) | `has_any_column_privilege(…, 'INSERT')`, which a table-level grant satisfies too |
+| `audit_log_privilege` | holds `UPDATE`, `DELETE`, `TRUNCATE` or `TRIGGER` on `platform.audit_log`, a column-level `UPDATE` included, or `MAINTAIN` on PostgreSQL 17 and later (it allows `LOCK TABLE`; added in item 7 from Hassan's review) | `has_table_privilege(…, 'UPDATE, DELETE, TRUNCATE, TRIGGER')` or `has_any_column_privilege(…, 'UPDATE')`; `has_table_privilege` alone misses a column-level `UPDATE` (measured). Section 11.6 widens it to `platform.audit_log_seal` and `platform.audit_chain_checkpoint`, 11.13 to `platform.audit_chain_epochs` |
+| `audit_seal_insert` | in any process but the worker, may `INSERT` into `platform.audit_log_seal` or `platform.audit_chain_checkpoint` (11.6); the operator commands hold the second one for the genesis (11.13) | `has_any_column_privilege(…, 'INSERT')`, which a table-level grant satisfies too |
 | `worker_group_missing` | in the worker, has not the rights of `mondapac_worker` (the sealer would fail at its first run) | `pg_has_role(current_user, oid, 'USAGE')` |
+| `audit_epoch_insert` | in any process but the operator commands, may `INSERT` into `platform.audit_chain_epochs` (11.13) | As `audit_seal_insert` |
+| `operator_group_missing` | in the operator commands as `APP_ROLE=operator`, has not the rights of `mondapac_operator` | As `worker_group_missing` |
 | `role_timeouts` | has, in its own `pg_roles.rolconfig`, no `statement_timeout`, `lock_timeout`, `idle_in_transaction_session_timeout` or, from PostgreSQL 17, `transaction_timeout`, or one that is zero or above its ceiling (30 s, 3 s, 60 s, 40 s; spike 6, K1a; 11.14). Presence and ceiling only: the value is not compared for equality. A database-level setting (`ALTER DATABASE ... SET`) does not satisfy it, by design: the role model of 10.7 stays the single place for these settings | `SELECT rolconfig FROM pg_roles WHERE rolname = current_user`; parse the `name=value` entries (units `ms`, `s`, `min`) |
 
 ### 10.9 Prepared statements and partial indexes (spike 6, 2026-10-07)
@@ -769,8 +771,8 @@ Versioning pattern: V4 append-only. Market-scoped. A few rows a day per Market.
 | `created_at` | `timestamptz(6)` | no | From the sealer's `Clock` |
 
 Keys and CHECKs: `audit_chain_checkpoint_pkey` `PRIMARY KEY (market_id, epoch, chain_seq)`;
-`_market_id_check`, `_tenant_id_check`, `_epoch_check` (`>= 1`), `_chain_seq_check` (`>= 1`),
-`_chain_hash_check` (`octet_length = 32`) and `_hash_version_check` (`IN (1)`), each prefixed
+`_market_id_check`, `_tenant_id_check`, `_epoch_check` (`>= 1`), `_chain_seq_check` (`>= 1`, or 0 above
+epoch 1), `_chain_hash_check` (`octet_length = 32`) and `_hash_version_check` (`IN (1)`), each prefixed
 `audit_chain_checkpoint`, with the same expressions as 11.3.
 
 - **One checkpoint per chain position, only when the head moved** (F2, PA 7.1 steps 5 and 6). The daily
@@ -778,8 +780,8 @@ Keys and CHECKs: `audit_chain_checkpoint_pkey` `PRIMARY KEY (market_id, epoch, c
 - **No foreign key to the seal**, deliberately. Checkpoints are never dropped, while old seals are (PA
   11). A foreign key would block that drop. The verifier's check (e) compares each checkpoint with the
   chain.
-- **An epoch's genesis is not a checkpoint row** (`chain_seq >= 1`). It is recorded by the epoch table
-  of 11.13, together with the recovery command.
+- **The genesis of a later epoch is a checkpoint at position 0** (since 31 Dec 2026, 11.13), inserted by the
+  operator command with the epoch's row. Epoch 1 has none, and the CHECK refuses one.
 
 ### 11.5 Append-only enforcement
 
@@ -851,7 +853,7 @@ at 10⁴ a day, and 10⁵ ZZ), all but the last 10 minutes sealed in epoch 1. Po
 | Watermark (7.1 step 2; 11.8): `WHERE market_id = $1 AND epoch = $e ORDER BY audit_occurred_at DESC, audit_log_id DESC LIMIT 1` | the seal's unique key, backward, index only | 4 buffers, 0.04 ms |
 | Settled batch (7.1 step 3), 500 rows, shape of 11.8 | `audit_log_market_id_occurred_at_id_key`, forward range | 30 buffers, 0.44 ms |
 | Insert of 500 seals (`createMany`) | the PK, the unique key, and the foreign-key probe | 12.8 ms; 5.0 ms without the foreign key (F7). Measured before `epoch` was added; the index sizes are unchanged with it (alignment), so the figure stands |
-| Late-row scan (7.1 step 4) over 24 hours, Prisma's form (`seals: { none: { epoch: $e } }` becomes a correlated `NOT EXISTS`, planned as an anti-join) | the time index of `audit_log`, then one index-only probe per row into the seal's unique key | 21 to 27 ms and about 30 000 buffers for 9 919 rows: linear in the window, so about 0.2 s at 10⁵ rows a day; hence its cadence (11.8) |
+| Late-row scan (7.1 step 4) over 24 hours, Prisma's form (`seals: { none: { epoch: $e } }` becomes a correlated `NOT EXISTS`, planned as an anti-join; since PR 3.3 one for each epoch, with the position it counts up to and the slice's time range on the seal, 5 to 6 ms for 8 641 rows of 1M with two epochs) | the time index of `audit_log`, then one index-only probe per row into the seal's unique key | 21 to 27 ms and about 30 000 buffers for 9 919 rows: linear in the window, so about 0.2 s at 10⁵ rows a day; hence its cadence (11.8) |
 | Verifier batch (8): 1 000 seals by `chain_seq` range with their audit rows | `audit_log_seal_pkey` range, then `audit_log_pkey` per row | 2.4 ms, 4 000 buffers |
 | Verifier check (d), whole Market, one statement | hash anti-join, 100 MB spilled to disk at the default `work_mem` | 0.42 s. Run it in time slices of one day (PA 8), not as one statement |
 | Latest checkpoint; earliest retained checkpoint | `audit_chain_checkpoint_pkey`, backward or forward | not measured; one probe on a table of a few rows a day |
@@ -906,6 +908,23 @@ warm, execution time. The target was a first page under 500 ms.
 | Offset 890 000, no filter | 124 ms |
 | Insert, 10⁵ rows in one statement | 93 µs a row with the four indexes, 62 µs without: about 31 µs a row more |
 
+**The Activity tab of a seller** (PA 10; audit log upgrade PR 4.2, 2026-12-31). Raw statements
+`platform.audit-subject-page` and `platform.audit-subject-count`: a `UNION` of four index ranges (the target
+index, the two `sellerId` indexes, and the few actions that declare `ownerSellerId` or `referringSellerId`),
+no new index. Every row of the subject is read, because the tab sorts by action too and counts each view.
+Measured on 4 x 10⁵ synthetic rows and 300 sellers, warm, custom and generic plan; no sequential scan:
+
+| Seller | Page | Count |
+|---|---|---|
+| 710 rows, all time | 10 to 17 ms | 13 to 19 ms |
+| 11,370 rows, all time | 38 to 41 ms | 40 to 104 ms |
+| Either, one month | 1 to 3 ms | 1 to 3 ms |
+
+Three arms grow with the rows of one seller. The fourth reads every row of the few actions that declare
+`ownerSellerId` or `referringSellerId` in the Market: 8,000 such rows here, and 95 to 168 ms a statement with
+108,000 (Mojtaba). Above about 10⁵ of them, give the two fields partial indexes of their own; if one seller
+passes about 10⁵ rows, cap the count as the Activity list does.
+
 Not added: a GIN index on the sides (large, and it gives no time order), and indexes for `ownerSellerId` and
 `referringSellerId` (read through the few actions that declare them).
 
@@ -917,11 +936,11 @@ and runs through the guarded `tx(market)`.
 | Topic | Decision |
 |---|---|
 | Isolation | READ COMMITTED (ADR-0025), one read-write unit per batch. The head is read again at the start of every batch, never carried over from the previous unit |
-| Current epoch | **Never read from the seals** (F12): the application can insert a seal with any `epoch`, so `max(epoch)` would let one forged row move the sealer to an epoch of the attacker's choice. Until the recovery command exists it is the constant 1 in code; afterwards it is the latest row of the epoch table (11.13), which only the operator command writes. A seal in an epoch that the epoch table does not know is ignored by the sealer and reported by the verifier as a foreign seal |
+| Current epoch | **Never read from the seals** (F12): the application can insert a seal with any `epoch`, so `max(epoch)` would let one forged row move the sealer to an epoch of the attacker's choice. It is the latest row of the epoch table (11.13), which only the operator command writes, or 1 without a row. A seal in an epoch above it is ignored by the sealer and reported by the verifier as a foreign seal |
 | Watermark | **The greatest `(audit_occurred_at, audit_log_id)` sealed in the current epoch of the Market**, read from the unique key (11.7), never derived from the head (F1, Hassan M1; PA 7.1 step 2). Non-late seals ascend in `(occurred_at, id)` and late seals are always below them, so this maximum is the key of the last non-late seal. While a new epoch has no seal yet, the watermark is the epoch's starting key from the epoch table (11.13) |
 | Settled batch | Prisma has no row comparison, so the keyset is written as `marketId = $m AND occurredAt >= $wT AND (occurredAt > $wT OR id > $wId) AND occurredAt <= $settledUntil`, ordered by `occurredAt, id`, `take: 500`. The plain `OR` form (`occurredAt > $wT OR (occurredAt = $wT AND id > $wId)`) was measured at a `BitmapOr` plus a sort; this form is one index range. `$settledUntil` is `Clock.now() - S`, a parameter, never SQL `now()` |
 | Chain position | `epoch` = the current epoch; `chain_seq` of the batch's rows = head + 1, head + 2, ... in `(occurred_at, id)` order, late rows included, all from the head read in this unit |
-| Late-row scan | The relation filter `seals: { none: { epoch: $current } }` (no raw SQL), window `[max(watermark - 24 h, epoch start key), watermark]`: below an epoch's start, rows were sealed in the previous epoch and are not late. **At most once every 5 minutes per Market, plus once on the first run after the worker starts** (F3, accepted by Ali). Older backdated rows are found by the daily full verification, check (d) |
+| Late-row scan | The relation filter `seals: { none: ... }` (no raw SQL), one for each epoch: a row is unsealed when no seal **that counts** covers it, one of a closed epoch up to its successor's genesis seal or one of the current epoch. Window `[watermark - 24 h, watermark]`. A process that enters a later epoch first scans the 24 h below the epoch's starting watermark, where a row can lie whose late seal was rejected; without this scan it would stay unsealed for good. **At most once every 5 minutes per Market, plus once on the first run after the worker starts** (F3, accepted by Ali). Older backdated rows are found by the daily full verification, check (d) |
 | Two sealers | No row lock is possible or needed: the application role cannot `SELECT ... FOR UPDATE` or `FOR SHARE` on these tables (`42501`, measured). Serialisation comes from the PK `(market_id, epoch, chain_seq)`: any commit by another sealer between this unit's head read and its insert occupies `head + 1`, so the insert fails. Measured with two sessions: the second waited for the first's commit (1.3 s) and then failed with `23505`. If the first unit runs longer than `lock_timeout` (3 s) the second gets `55P03`. Both insert in ascending `chain_seq`, and the PK is checked before the other unique index (it is created first), so a deadlock is not expected; `40P01` is handled the same way. These mean "another sealer won": roll back, end this Market's run, log at info, never `audit.chain.broken` (F5) |
 | Which duplicate | PA 7.1 tells a lost race from a re-selected row by the constraint: `audit_log_seal_pkey` is a lost race; `audit_log_seal_market_id_epoch_occurred_at_id_key` is a sealed row selected again (`audit.seal.duplicate-row`). The SQLSTATE is `23505` for both, so the code must read the constraint name. Hossein checks that the conflict classifier gets it from the Prisma adapter's error (`P2002` with the constraint or its fields) and adds a database test for each of the two |
 | Job lock | The scheduler's `pg_try_advisory_xact_lock` per job (P 7) avoids wasted work across processes. It is not a correctness control, and no per-Market advisory lock is added |
@@ -1157,7 +1176,7 @@ was about 2.4 s at 2.4 ms per 1 000 seals).
 | F7 | Info | PA 13, 12 | Key shape through `audit_occurred_at`; no fourth writer index | Applied in PA 7.2 and 13; Hassan confirms at the 6a review |
 | F8 | Info | PA 13 | Hash column type | `bytea`, applied in PA 6.3 |
 | F9 | Medium | PA 13 (open note), Hassan L3 | `pg_column_size(...) <= 8192` can refuse writer-valid entries (24 562 bytes of jsonb for 4 KB canonical JSON) | Decided here: `octet_length(...::text) <= 8192` (11.2). PA 13 should cite this form |
-| F10 | Low | PA 9.1, 8 (d) | After a new epoch, rows sealed in the previous epoch below the start look unsealed to the new epoch's late scan and to check (d) | The late-scan window starts at the epoch's start key (11.8); check (d) must judge each row against the epoch that covers its key. For Mohammad, with the command's design |
+| F10 | Low | PA 9.1, 8 (d) | After a new epoch, rows sealed in the previous epoch below the start look unsealed to the new epoch's late scan and to check (d) | The late-scan window starts at the epoch's start key (11.8); check (d) must judge each row against the epoch that covers its key. For Mohammad, with the command's design. **Superseded 31 Dec 2026 (11.8, 11.13):** both ask for a seal that counts, in any epoch, and the scan does look below the start |
 | F11 | Low | PA 7.2 (L4) | `transaction_timeout` would end the scheduler's 60-second job-lock transaction | `SET LOCAL transaction_timeout = 0` in that transaction, which writes nothing; to be measured on PostgreSQL 17 (11.14) |
 | F12 | Medium | PA 7.1 step 1 ("the highest `chain_seq` of the current epoch") | If the current epoch were taken from the seals, one seal forged with a high `epoch` would move the sealer to that epoch | The current epoch is 1 in code until the epoch table exists, then that table's latest row; seals of unknown epochs are a verifier finding (11.8). PA 7.1 step 1 and 9.1 should say so |
 | F13 | Medium | PA 9.1 ("the seal's unique key covers the whole Market, so such a row cannot be sealed again"), PA 7.1 duplicates and 13 (unique key without `epoch`) | A Market-wide unique key would make the recovered epoch stall on the first row that holds a rejected seal | Decided here: the unique key is per epoch (11.3); rows holding a rejected seal are sealed again in the new epoch and the rejected seal stays as evidence (`audit.seal.rejected-row` still lists it). The api role cannot change an audit row, so re-sealing it covers the original content. PA 7.1, 7.2, 9.1 and 13 should cite `(market_id, epoch, audit_occurred_at, audit_log_id)` |
@@ -1178,20 +1197,31 @@ Reasons for putting it in now: the tables are empty, so it costs one column and 
 absorbed by alignment: the measured sizes did not change); a primary-key change on a live chain later
 would be a table rewrite under a lock, and the sealer's queries would change after the fact.
 
-**Before the hardening trigger, with the recovery command of PA 9.1** (Mohammad designs the command,
-Hossein builds it, I design and review the migration). Proposed shape, decided with the command's
-design:
-- a table `platform.audit_chain_epochs`, append-only like the seal: `market_id`, `tenant_id`, `epoch`
-  (PK `(market_id, epoch)`), `reason_code` (CHECK on the codes of PA 9.1), `opened_at`, the genesis
-  input (`genesis_prev_hash bytea` = the anchored `chain_hash` it continues from, and the epoch and
-  `chain_seq` of that seal), and the starting watermark (`start_occurred_at`, `start_audit_log_id`);
-- epoch 1 has an implicit genesis (32 zero bytes, no watermark), so the table can stay empty until the
-  first break, and no migration has to know the hosted Markets;
-- a foreign key from the seal's `(market_id, epoch)` to this table for `epoch > 1` cannot be partial in
-  PostgreSQL, so either epoch 1 gets a row too (written by the sealer on the first seal of a Market) or
-  the link is checked by the verifier only. Decided with the command, by measurement, not now;
-- grants: `SELECT, INSERT` for the group that runs the command (an api-image operator command, so not
-  the worker group of 11.6): decided with that group.
+**Built 31 Dec 2026 with the recovery command of PA 9.1** (audit log PR 3.3, migration
+`20261225197820_platform_audit_chain_epochs`):
+
+| Column of `platform.audit_chain_epochs` | Type | Notes |
+|---|---|---|
+| `market_id`, `epoch` | `varchar(8)`, `integer` | Primary key. `epoch >= 2`: epoch 1 has an implicit genesis (32 zero bytes, no watermark) and no row, so no migration has to know the hosted Markets |
+| `tenant_id` | `text` | As the seal |
+| `reason_code` | `text` | CHECK on the six codes of PA 9.1 |
+| `genesis_epoch`, `genesis_chain_seq` | `integer`, `bigint` | The seal it continues from; `genesis_epoch < epoch`. Position 0 only for `genesis_epoch > 1`: that epoch sealed nothing that counts |
+| `genesis_prev_hash`, `genesis_hash_version` | `bytea`, `smallint` | The `chain_hash` of that seal (32 bytes) and its version, below which the new epoch may not go |
+| `start_occurred_at`, `start_audit_log_id` | `timestamptz(6)`, `uuid` | The starting watermark, in whole milliseconds, not later than `opened_at` |
+| `closed_chain_seq`, `disputed_chain_seq` | `bigint`, `bigint` NULL | The last position the closed epoch held as it was closed (`>= genesis_chain_seq`), and the lowest one up to there at which the outside copy disagreed. They keep a rewritten chain on record after the new epoch is clean |
+| `opened_at`, `correlation_id` | `timestamptz(6)`, `text` | The correlation id links the row to the operator log (PA 9.2) and the audit row |
+
+- **Append-only** as 11.5, with the same trigger function; a few rows in the life of a Market.
+- **Grants.** `SELECT` for `mondapac_app`, so for every login. `INSERT` on this table and on the checkpoint for
+  `mondapac_operator` only. The worker cannot open an epoch and the operator cannot write a seal: the
+  self-check of 10.8 refuses a process with the wrong one (`audit_epoch_insert`, `operator_group_missing`).
+- **No foreign key** from a seal to its epoch: it cannot be partial for `epoch > 1`, and a row for epoch 1 would
+  need a writer on every new Market. None to the genesis seal either: old seals may be dropped one day. The
+  verifier checks both (`audit.seal.unknown-epoch`, `audit.epoch.mismatch`).
+- **Reads.** All rows of the Market by the primary key at the start of each run; the seals of a closed epoch by the
+  seal's primary key. The late scan and check (d) take one seal that counts, so one `NOT EXISTS` for each epoch on the
+  seal's unique key: linear in the number of epochs, which stays small.
+- **`down.sql`** refuses while an epoch row exists: the older version cannot read such a chain. Then restore a backup or go forward.
 
 ### 11.14 `transaction_timeout` on the login roles (Hassan L4; built 31 Dec 2026)
 
@@ -1203,6 +1233,24 @@ design:
 | Version | The parameter exists only from PostgreSQL 17. Compose and CI run 17; a native PostgreSQL 16 cluster refuses `ALTER ROLE ... SET` of an unknown parameter, so the bootstrap guards that statement on `server_version_num >= 170000` |
 | Checked | The role-settings test (10.4) and the self-check `role_timeouts` (10.8) gain `transaction_timeout`: present, non-zero, at most the ceiling, on PostgreSQL 17 and later |
 | Owners | Kazem (bootstrap and Phase 7 logins), Mojtaba (10.4, 10.8 and this section), Hossein (the job lock) |
+
+### 11.16 Results of the audit check (Audit log upgrade 2.1; migration `20261225197300_platform_audit_checks`)
+
+Logical design: PA 8.1. Three market-scoped tables; no personal data beyond the id of an admin who asked for a check, no row content.
+
+| Table | Holds | Written by |
+|---|---|---|
+| `platform.audit_check_runs` | One row per check: kind, trigger, who asked, start, end, state, first and last position, seals checked, findings, state of the copy outside | The worker inserts a `running` row and closes it once |
+| `platform.audit_check_findings` | One row per problem and place, `open` or `cleared`, first and last sight, first and last run (null: the sealer, which has no run), its newest security event | The worker |
+| `platform.audit_check_requests` | An admin's "Check now", its run, when it was closed | The API inserts; the worker names the run and closes |
+
+- **Keys.** `UNIQUE NULLS NOT DISTINCT (market_id, code, epoch, chain_seq, audit_log_id, observed_hash)`: most codes leave a part of the place empty, and two empty parts are the same place. One running run and one open request per Market are partial unique indexes; a second insert meets them with `ON CONFLICT DO NOTHING`, so it is an answer and not an error. The foreign keys to a run carry the Market.
+- **Grants.** `mondapac_app`: `SELECT` on all three, `INSERT` on five columns of the requests (not `run_id` and `closed_at`: `columnInsert` in `test/db/expected-privileges.ts`). `mondapac_worker`: `INSERT` on runs and findings, and `UPDATE` of the columns that change only (`workerColumnUpdate` in `test/db/expected-privileges.ts`). Nobody deletes. So the API's login cannot write or hide a result.
+- **CHECKs.** The closed lists of kind, trigger, state and anchors; `finished_at` exactly on a run that is not running; the numbers of a report exactly on `complete` and `incomplete`; a 32-byte hash; `cleared_at` exactly on a cleared finding; the event and its instant together; `requested_at` from 2000 to 9999, because the API's login writes it and a time no `Date` holds would stop every read.
+- **Concurrency.** Each statement that opens a finding again answers its own rows (`UPDATE ... RETURNING`), so of two processes exactly one alerts. A running row is taken over only 15 minutes behind or ahead of the new run, never for a small difference between two clocks.
+- **Not append-only.** They are a report (PA 8.1); the seals and checkpoints of 11.5 are the evidence.
+- **Volume.** About 25 runs a day and Market, 9 000 a year. Findings: none in a healthy Market; at most 1 000 new ones of a code per check. No retention yet (`FE-20261231-audit-check-results-retention`).
+- **Access paths.** The newest run and the newest completed one: `(market_id, started_at, id)`, read backwards. Clearing and counting open findings: the partial index `(market_id, code) WHERE state = 'open'`. Seeing findings again: the unique key by Market, code and position. The list of checks (PR 2.2): `(market_id, started_at, id)` within its time filter, and `(market_id, first_seen_at)` for the findings of that time; sorting by records or findings sorts the runs of the Market in memory (9 000 a year). `(market_id, last_run_id)` carries the foreign key for the retention to come.
 
 ## 12. Table `platform.rate_limit_counters` (buyer assistant package 1, 2026-10-19)
 
@@ -1261,7 +1309,8 @@ change in the diff).
 - **Recorded types**, written by their owner module through `SecurityEvents.record`: identity
   sign-in succeeded, failed, throttled; second factor failed, locked; password confirm failed,
   changed, reset; payments and shipping webhook signature failed (Stripe; Mondapac Drive, and
-  Uber Direct and Zoom2u once their adapters exist).
+  Uber Direct and Zoom2u once their adapters exist); and one type of the platform itself,
+  `platform.audit.finding` (since 2026-12-31, PA 8.1), through its own narrow recorder.
 - **Projected audit actions**: role and permission changes, account disable and enable,
   invitations, second-factor changes and resets, the wallet switch, scheduling and cancelling a tax rate version,
   the assistant settings, payout account changes and payout pauses, commission rates, refund

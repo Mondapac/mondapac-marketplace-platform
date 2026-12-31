@@ -65,12 +65,18 @@ function* chunksOf<T>(items: readonly T[]): Generator<readonly T[]> {
 export class PrismaMoneyCheckRepository implements MoneyCheckRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async firstDay(market: MarketContext) {
-    const first = await this.prisma.tx(market).commissionPayoutsMoneyCheckRun.aggregate({
+  async firstDays(market: MarketContext) {
+    const rows = await this.prisma.tx(market).commissionPayoutsMoneyCheckRun.groupBy({
+      by: ['checkName'],
       where: { marketId: market.marketId },
       _min: { day: true },
     });
-    return first._min.day === null ? null : toDay(first._min.day);
+    return new Map(
+      rows.map((row): [MoneyCheckName, Temporal.PlainDate] => [
+        row.checkName as MoneyCheckName,
+        toDay(row._min.day!),
+      ]),
+    );
   }
 
   async coverage(market: MarketContext) {

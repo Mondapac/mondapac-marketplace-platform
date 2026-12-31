@@ -3,6 +3,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_PRODUCT_APPROVE } from '../../contracts/permissions';
@@ -44,6 +45,7 @@ import {
 } from '../revisions/pending-revision-review';
 import { differenceAccepted } from '../revisions/accepted-tax';
 import { REVIEW_CHECK_CODES } from '../revisions/review-checks';
+import { ProductVersionApprovedAudit } from '../../domain/audit';
 import { refusalOf, type RefusedField } from '../working-copy/save-draft.service';
 
 export interface ProductRevisionApproveInput {
@@ -90,6 +92,7 @@ export interface ProductRevisionApproveDependencies {
   readonly check: CheckClaimText;
   readonly policy: CatalogMarketPolicy;
   readonly outbox: OutboxWriter;
+  readonly audit: AuditWriter;
   readonly clock: Clock;
   /** The owner's Offer of the product, read with its open tags (design 5.1a). */
   readonly offerFinder: OwnOfferFinder;
@@ -130,7 +133,7 @@ export interface ProductRevisionApproveDependencies {
  * only together with the settle of those decisions: an allowed tag is `active`, a refused one
  * `suspended` (the Offer goes off sale). An unanswered ask refuses the approval
  * (`claim.check-unavailable`, nothing moves); a lost race asks again, at most three times, then
- * `conflict.retry`. Audit and mail join with the notification module.
+ * `conflict.retry`. The audit row is in the closing unit; mail joins with the notification module.
  */
 export class ProductRevisionApprove extends UseCase<
   ProductRevisionApproveInput,
@@ -466,6 +469,12 @@ export class ProductRevisionApprove extends UseCase<
             now,
           );
         }
+        await deps.audit.record(
+          context,
+          ProductVersionApprovedAudit.entry(productId, {
+            after: { revisionId, taxCategoryDiffers: differs },
+          }),
+        );
         await deps.outbox.append(context, product.pendingEvents);
         if (offer !== null && offer.hasChanges) {
           await deps.offers.save(market, offer, { kind: 'admin', accountId: actor.accountId });

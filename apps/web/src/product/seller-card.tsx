@@ -151,7 +151,7 @@ export function SellerBlock({
       }}
     >
       <div className="sline" onClick={show}>
-        <SellerLogo logo={offer.seller.logo} />
+        <SellerLogo logo={offer.seller.logo} image={offer.seller.logoImage} />
         <div className="sname">
           {label ? <small>{label}</small> : null}
           {href === undefined ? (
@@ -259,7 +259,7 @@ function CardBody({
   return (
     <>
       <div className="sph">
-        {logo ? <SellerLogo logo={seller.logo} /> : null}
+        {logo ? <SellerLogo logo={seller.logo} image={seller.logoImage} /> : null}
         <div>
           <b id={titleId}>{seller.name}</b>
           {seller.city === undefined || seller.sellingSince === undefined ? null : (

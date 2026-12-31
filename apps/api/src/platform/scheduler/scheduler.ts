@@ -25,6 +25,12 @@ export class UnknownJobError extends Error {
 export type JobRunResult =
   { readonly outcome: 'skipped' } | { readonly outcome: 'ran'; readonly failedMarkets: string[] };
 
+/** How far a run came: whether it got its lock, and the Markets that failed so far. */
+interface RunProgress {
+  began: boolean;
+  readonly failedMarkets: string[];
+}
+
 /** Where the first tick of a job falls inside its interval: a fraction from 0 to 1. */
 export type Jitter = () => number;
 
@@ -82,7 +88,10 @@ export function jobRunBoundsOf(poolMax: number): JobRunBounds {
  * job declared `runAtStart`. A `runAtStart` run that fails for a Market is run again after
  * {@link FIRST_RETRY_MS}, then after twice that and so on while that stays below the interval: at
  * the first start on an empty database the seeds run together, and one that needs what another
- * creates (the catalogue needs the certification types) would otherwise wait a day. A run takes the
+ * creates (the catalogue needs the certification types) would otherwise wait a day. The same holds for
+ * a run that never got its lock because the lock's transaction did not start in time (P2028: a busy
+ * pool or a cold database at start-up), and for one that failed for a Market and lost its lock too. A
+ * run whose lock ended after every Market succeeded is not repeated. A run takes the
  * job's lock (one runner across processes, skipped when taken) and then, for each hosted
  * Market in turn: the Market's context from the factory, a newly generated correlation id, and
  * `run(context)`. One Market's failure is logged with job, Market and correlation id, and the
@@ -130,13 +139,19 @@ export class Scheduler {
   ) {}
 
   async runJobOnce(name: string): Promise<JobRunResult> {
+    return this.runOnce(name, { began: false, failedMarkets: [] });
+  }
+
+  /** Keeps `progress` up to date, so it is known also when the lock's transaction throws. */
+  private async runOnce(name: string, progress: RunProgress): Promise<JobRunResult> {
     const job = this.registry.get(name);
     if (job === undefined) throw new UnknownJobError();
-    const failedMarkets: string[] = [];
+    const { failedMarkets } = progress;
     const outcome: JobLockOutcome = await this.lock.runExclusive(
       jobLockKey(job.name),
       job.maxRunMs ?? DEFAULT_MAX_RUN_MS,
       async () => {
+        progress.began = true;
         for (const marketId of this.markets.hostedMarketIds()) {
           if (!(await this.runForMarket(job, marketId))) failedMarkets.push(marketId);
         }
@@ -207,7 +222,8 @@ export class Scheduler {
     }
     this.running.add(name);
     this.runningIn[lane] += 1;
-    const run = this.runJobOnce(name)
+    const progress: RunProgress = { began: false, failedMarkets: [] };
+    const run = this.runOnce(name, progress)
       .then((result) => {
         if (result.outcome === 'skipped') {
           this.logger.debug({ msg: 'job.skipped', job: name });
@@ -219,8 +235,12 @@ export class Scheduler {
         else this.retryLater(name);
       })
       .catch((error: unknown) => {
-        // The lock transaction failed or ended at maxRunMs; the next tick picks the work up.
+        // The lock transaction did not start, or it failed or ended at maxRunMs. The lock waits for
+        // the work, so nothing of this run is still going here: what did not run or failed is retried
+        // soon, and work that succeeded waits for the next tick.
         this.logger.error({ msg: 'job.run-failed', job: name, err: error });
+        if (progress.began) this.skips.delete(name);
+        if (!progress.began || progress.failedMarkets.length > 0) this.retryLater(name);
       })
       .finally(() => {
         this.inFlight.delete(run);
@@ -242,7 +262,10 @@ export class Scheduler {
     }
   }
 
-  /** Ticks a failed `runAtStart` job again before its interval, each time after a longer wait. */
+  /**
+   * Ticks a `runAtStart` job that failed or never got its lock again before its interval, each time
+   * after a longer wait.
+   */
   private retryLater(name: string): void {
     const job = this.registry.get(name)!;
     const wait = this.retryIn.get(name) ?? FIRST_RETRY_MS;

@@ -249,6 +249,7 @@ describe.each(TEST_MARKETS)(
         requests: new PrismaTagReevaluationRequests(persistence.service),
       });
       requestChanges = new ProductRevisionRequestChanges(gate, {
+        audit: { record: () => Promise.resolve() },
         unitOfWork: persistence.unitOfWork,
         products,
         revisions,

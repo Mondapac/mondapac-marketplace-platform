@@ -6,7 +6,10 @@ import {
   COMMISSION_PAYOUTS_DISPUTE_ATTRIBUTE,
   COMMISSION_PAYOUTS_EARNINGS_VIEW,
 } from '../contracts/permissions';
-import { DisputeOrderMismatch } from '../../../platform/security-events/security-event-catalogue';
+import {
+  DisputeMoneyWithoutOrder,
+  DisputeOrderMismatch,
+} from '../../../platform/security-events/security-event-catalogue';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { DisputeDecided, PayoutHoldPlaced, PayoutHoldReleased } from '../domain/audit';
 import {
@@ -176,6 +179,14 @@ export async function syncDispute(
         if (!(await deps.disputes.insert(market, next))) await deps.disputes.refresh(market, next);
       } else {
         await deps.disputes.refresh(market, next);
+      }
+      // An order that was never confirmed has no seller order and no refund of ours: once, when the
+      // money comes back, an admin is told to give it to the buyer.
+      if (!own.confirmed && next.fundsReinstated && stored?.fundsReinstated !== true) {
+        await deps.securityEvents.record(
+          context,
+          DisputeMoneyWithoutOrder.event({ payload: { disputeId, orderId } }),
+        );
       }
 
       // Open, or lost with a seller order still undecided: the money stays held (also for a case

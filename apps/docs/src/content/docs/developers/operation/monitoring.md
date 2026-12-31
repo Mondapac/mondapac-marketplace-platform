@@ -55,8 +55,10 @@ Example: a seller reports an error at 10:42.
 | `rate-limit.store-degraded` | Redis is away. The API goes on with its own counting |
 | `connections.not-opened` | A saved key cannot be read |
 | `audit.…` with `"alert": true` | The check of the audit log found something, such as a changed or missing row. Treat it as an incident |
+| `audit.seal.catching-up` | A warning: records of the audit log waited while no worker ran, and are being sealed. Once after a start is normal. When it comes back at every start, the worker dies in its first run: treat it as an incident |
+| `audit.finding.not-recorded` | The check of the audit log found something and could not write it into the database. The line `audit.…` before it says what |
 
-`audit.anchor.failed` is the one of these that is no finding: the copy outside the server could not be written or read. It does not come each minute: once per outage for writing, once an hour for the check.
+`audit.anchor.failed` and `audit.anchor.unreadable` say nothing about the log itself: the copy outside the server could not be written, or not read to the end. They do not come each minute: once per outage for writing, once an hour for the check.
 
 ## The alerts in the panel
 
@@ -66,7 +68,9 @@ Some alerts also go by email. That works only when emails are sent.
 
 ## Check the audit log
 
-Every important change leaves a row with a seal over the rows before it, so the check finds a row that was changed later. To check all rows of a Market, from the repository on your computer:
+Every important change leaves a row with a seal over the rows before it, so the check finds a row that was changed later. The worker makes this check by itself: every hour for the new rows, and once a day for all of them. What it finds opens an alert in the panel, and its error lines stay in the logs. The result in the database is only a report, because somebody who can change the log can change the report too.
+
+To check all rows of a Market yourself, from the repository on your computer:
 
 ```bash
 APP_ROLE=api node apps/api/dist/audit-verify.js --market AU --full
@@ -79,9 +83,13 @@ docker compose --env-file .env.production -f docker-compose.prod.yml \
   exec api node dist/audit-verify.js --market AU --full
 ```
 
-When the [outside copy](/developers/operation/audit-copy/) is switched on, write `exec worker` in place of `exec api`. Only the worker can compare the rows with that copy. `outsideCopy` in the answer says whether it did: `read` is good (`recent` without `--full`), `incomplete` means that a part could not be read, `not-set-up` that there is no copy or that you asked the wrong container.
+When the [outside copy](/developers/operation/audit-copy/) is switched on, write `exec worker` in place of `exec api`, or `run --rm operator` while the worker is stopped. Only these two can compare the rows with that copy. `outsideCopy` in the answer says whether it did: `read` is good (`recent` without `--full`), `incomplete` means that a part could not be read, `not-set-up` that there is no copy or that you asked the wrong container.
 
 `0` means that everything is in order, `2` that something was found, `3` that the check did not finish (it ran out of time, or a part of it could not be read). `1` means that the command itself was wrong. It only reads.
+
+### When the chain is broken
+
+Then the worker stops sealing on purpose, and nobody repairs anything. An operator opens a new part of the chain, an **epoch**. It goes on from the last good seal that the outside copy also knows, and the broken part stays as evidence. The command needs the outside copy. The steps are in `docs/security/runbooks/audit-recovery.md`. In the answer of the check, `epoch` is the part in use, and `closedEpochs` lists the older ones, each with the number of seals that no longer count.
 
 ## If something goes wrong
 

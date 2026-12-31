@@ -1,7 +1,7 @@
 ---
 title: Cart
 description: What the cart does with several stores, prices that change, and guests, and which messages a buyer can see.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sidebar:
   order: 1
 covers:
@@ -22,7 +22,7 @@ The cart collects products of several stores and gets them ready for checkout. I
 
 ## What it works out
 
-- <i class="i-store"></i> **A group for each store,** with its products and its smallest order. Checkout stays closed while one store is below it.
+- <i class="i-store"></i> **A group for each store,** with its logo, its products and its smallest order. A store without a logo has a shop icon there, also at checkout. Checkout stays closed while one store is below it.
 - <i class="i-tag"></i> **The price of now.** The server works out every amount again. If a price changed, the line says the old and the new one.
 - <i class="i-ban"></i> **Not available right now:** products that are sold out, hidden or from a closed store. They are not in the total.
 - <i class="i-zap"></i> **Discounts:** the best one for the buyer comes off each product by itself. One code or coupon can be added.

@@ -7,6 +7,7 @@ import {
   shipToLine,
   withPickupAddresses,
 } from '../src/account/live-orders.ts';
+import { photoUrlBuilder } from '../src/storefront/photos.ts';
 import { orderTotals } from '../src/account/account-state.tsx';
 
 // The buyer's real orders as the account pages show them, for two Markets (AUD and a synthetic
@@ -64,6 +65,43 @@ function orderBody(currency: string, extra: object = {}) {
     ...extra,
   };
 }
+
+describe.each([
+  ['AU', 'AUD'],
+  ['ZZ', 'JPY'],
+])('the photos of an order in %s', (market, currency) => {
+  const PRODUCT = '0190a000-0000-7000-8000-0000000000e1';
+  const IMAGE = '0190a000-0000-7000-8000-0000000000f1';
+  const photo = photoUrlBuilder('https://img.example.com', market);
+  const withPhoto = (extra: object) => {
+    const body = orderBody(currency);
+    const [first, ...rest] = body.sellerOrders;
+    const lines = first!.lines.map((line) => ({ ...line, ...extra }));
+    return { ...body, sellerOrders: [{ ...first!, lines }, ...rest] };
+  };
+  const urls = (body: unknown, build = photo) =>
+    accountOrderOf(body, LABELS, '', {}, build)?.parts.map((part) => part.lines[0]?.imageUrl);
+  const real = { productId: PRODUCT, primaryImageId: IMAGE };
+  const url = `https://img.example.com/catalog/public-images/${market}/${PRODUCT}/${IMAGE}/thumb`;
+
+  it("shows each line's product photo, in the order and in the list", () => {
+    expect(urls(withPhoto(real))).toEqual([url, undefined]);
+    const listed = accountOrdersOf({ orders: [withPhoto(real)] }, LABELS, {}, photo);
+    expect(listed?.[0]?.parts[0].lines[0]?.imageUrl).toBe(url);
+  });
+
+  it('keeps the order, without a photo, when there is none or it cannot be read', () => {
+    expect(urls(withPhoto({ productId: PRODUCT, primaryImageId: null }))).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(urls(withPhoto({ productId: PRODUCT, primaryImageId: '../x' }))).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(urls(withPhoto(real), null)).toEqual([undefined, undefined]);
+  });
+});
 
 describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
   it('says what store credit and the card paid, and nothing for a card alone', () => {

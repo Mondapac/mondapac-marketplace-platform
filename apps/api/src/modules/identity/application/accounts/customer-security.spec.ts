@@ -172,6 +172,7 @@ describe.each(TEST_MARKETS)('the customer security section in market %s', (code)
       await record(CUSTOMER_ID, 'signed-in', NOW.subtract({ hours: 1 }));
       await record(CUSTOMER_ID, 'password.incorrect', NOW.subtract({ hours: 2 }), 'customer', null);
       await record(CUSTOMER_ID, 'password-reset', NOW.subtract({ hours: 3 }));
+      await record(CUSTOMER_ID, 'provider.linked', NOW.subtract({ hours: 4 }));
       await record(CUSTOMER_ID, 'signed-in', NOW.subtract({ hours: 24 * 91 }));
       await record(OTHER_CUSTOMER_ID, 'signed-in', NOW.subtract({ hours: 1 }));
       await record(CUSTOMER_ID, 'signed-in', NOW.subtract({ hours: 1 }), 'seller');
@@ -180,12 +181,13 @@ describe.each(TEST_MARKETS)('the customer security section in market %s', (code)
 
       expect(result.ok).toBe(true);
       if (!result.ok) return;
-      expect(result.value.total).toBe(3);
+      expect(result.value.total).toBe(4);
       expect(result.value.since).toBe(NOW.subtract({ hours: 24 * 90 }).toString());
       expect(result.value.rows.map((row) => [row.outcome, row.result, row.device])).toEqual([
         ['signed-in', 'success', 'chrome.windows'],
         ['password.incorrect', 'failure', null],
         ['password-reset', 'credential-change', 'chrome.windows'],
+        ['provider.linked', 'credential-change', 'chrome.windows'],
       ]);
       expect(result.value.rows.every((row) => row.city === null)).toBe(true);
       expect(JSON.stringify(result.value)).not.toContain('198.51.100');

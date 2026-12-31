@@ -124,6 +124,9 @@ const mountDetail = (
     ),
   );
 
+/** A window names its year only when that is not the year of today: these tests set the day. */
+const IN_OCTOBER = new Date('2026-10-15T00:00:00.000Z');
+
 beforeEach(() => {
   // jsdom has no modal dialogs: open and close the element as the browser would.
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
@@ -136,7 +139,10 @@ beforeEach(() => {
   // Saved filters that cannot be read: the list works without them.
   savedCall.mockResolvedValue({ ok: false, status: 500, body: null });
 });
-afterEach(cleanup);
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
 
 const shippedOrder = (over: Partial<SellerOrderView> = {}) =>
   order({
@@ -507,6 +513,7 @@ describe('OrderDetail', () => {
   });
 
   it('spells a window out in full when it crosses midnight', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: IN_OCTOBER });
     expect(
       windowRange(
         '2026-10-16T13:00:00.000Z',
@@ -523,6 +530,16 @@ describe('OrderDetail', () => {
         'Australia/Sydney',
       ),
     ).toMatch(/^16 Oct, 11:00\s+pm\D+17 Oct, 2:00\s+am AEDT$/);
+    // The year shows once it is not the one of today in the seller's zone.
+    vi.setSystemTime(new Date('2026-12-31T13:00:00.000Z'));
+    expect(
+      windowRange(
+        '2026-10-16T13:00:00.000Z',
+        '2026-10-16T15:00:00.000Z',
+        'en-AU',
+        'Australia/Sydney',
+      ),
+    ).toMatch(/^17 Oct 2026, 12:00\D+2:00\s+am AEDT$/);
   });
 
   it('tells a seller of a pickup order that the customer collects it', () => {
@@ -533,6 +550,7 @@ describe('OrderDetail', () => {
   });
 
   it('shows a scheduled window in the seller zone and never asks the seller to deliver when no carrier is found', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: IN_OCTOBER });
     render(
       <NextIntlClientProvider locale="en-AU" timeZone="Australia/Brisbane" messages={messages}>
         <OrderDetail

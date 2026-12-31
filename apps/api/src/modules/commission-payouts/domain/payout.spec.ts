@@ -345,6 +345,7 @@ describe('what a seller is told', () => {
       'account-not-ready',
       'cooling-off',
       'payouts-paused',
+      'account-under-review',
       'zone-missing',
       'second-factor-required',
       'business-id-recheck',
@@ -352,14 +353,16 @@ describe('what a seller is told', () => {
     ]);
   });
 
-  it('shows the two refusals a seller can act on, our check above the limit, and else a pause', () => {
+  it('names a refusal about the payout account, our check above the limit, and else a pause', () => {
     expect(blockReasonOfRefusal('payments.transfer.account-not-ready')).toBe('account-not-ready');
     expect(blockReasonOfRefusal('payments.transfer.cooling-off')).toBe('cooling-off');
     expect(blockReasonOfRefusal('payments.transfer.amount-out-of-range')).toBe('awaiting-approval');
+    expect(blockReasonOfRefusal('payments.transfer.account-under-review')).toBe(
+      'account-under-review',
+    );
     for (const code of [
       'payments.transfer.insufficient-platform-balance',
       'payments.transfer.provider-refused',
-      'payments.transfer.account-under-review',
     ]) {
       expect(blockReasonOfRefusal(code)).toBe('payouts-paused');
     }

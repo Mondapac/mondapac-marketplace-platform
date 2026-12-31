@@ -3,6 +3,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_PRODUCT_APPROVE } from '../../contracts/permissions';
@@ -11,6 +12,7 @@ import type { AttributeRepository } from '../ports/attribute.repository';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { ProductRepository } from '../ports/product.repository';
 import type { ProductRevisionRepository } from '../ports/product-revision.repository';
+import { ProductChangesRequestedAudit } from '../../domain/audit';
 import {
   loadPendingForReview,
   parseProductDecision,
@@ -43,6 +45,7 @@ export interface ProductRevisionRequestChangesDependencies {
   readonly attributes: AttributeRepository;
   readonly policy: CatalogMarketPolicy;
   readonly outbox: OutboxWriter;
+  readonly audit: AuditWriter;
   readonly clock: Clock;
 }
 
@@ -154,6 +157,12 @@ export class ProductRevisionRequestChanges extends UseCase<
             productVersion: version,
             decidedAt: now,
           });
+          await deps.audit.record(
+            context,
+            ProductChangesRequestedAudit.entry(productId, {
+              after: { revisionId, reasonCode: reason as ProductChangeReason },
+            }),
+          );
           await deps.outbox.append(context, product.pendingEvents);
           return ok({});
         },

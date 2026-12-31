@@ -48,6 +48,14 @@ export function asWorkerLogin(url: string): string {
   return result.toString();
 }
 
+/** The login of the operator commands, as `scripts/db/bootstrap-dev.sql` makes it. */
+export function asOperatorLogin(url: string): string {
+  const result = new URL(url);
+  result.username = 'mondapac_operator_login';
+  result.password = 'mondapac_operator_login';
+  return result.toString();
+}
+
 function exported(
   name:
     | 'TEST_DATABASE_URL'

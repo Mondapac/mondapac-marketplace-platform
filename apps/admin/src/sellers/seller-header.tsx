@@ -2,8 +2,10 @@
 
 import { Badge, LinkButton, Menu, toast, type BadgeTone } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { PageHeader } from '@mondapac/ui';
+import { auditOfSeller } from '../activity-log/audit-link.tsx';
 import { callApi } from '../api/client.ts';
 import { sellerOrdersHref } from './header-links.ts';
 import { recalculatePath } from './health-types.ts';
@@ -15,8 +17,8 @@ import { SellerAccessAction } from './seller-access-card.tsx';
 /**
  * The title row of the admin seller page (seller page v2, phase 1): the store name with the access
  * badge, and the buttons at the end of the same row: View store, Orders, Open seller panel, Suspend or Lift
- * suspension, Allow one more application, and the "⋯" menu (reset the owner's two-step sign-in, recalculate health, copy the
- * seller id). No subtitle. Each button shows only to a role that may use it; the API checks again.
+ * suspension, Allow one more application, and the "⋯" menu (reset the owner's two-step sign-in, recalculate health, the
+ * Audit log of the seller, copy the seller id). No subtitle. Each button shows only to a role that may use it; the API checks again.
  */
 export function SellerHeader({
   sellerId,
@@ -31,6 +33,7 @@ export function SellerHeader({
   canAllowReapply,
   canResetOwner,
   canRecalculate,
+  auditLog = false,
   csrfToken,
 }: {
   readonly sellerId: string;
@@ -48,10 +51,14 @@ export function SellerHeader({
   readonly canAllowReapply: boolean;
   readonly canResetOwner: boolean;
   readonly canRecalculate: boolean;
+  /** security.audit-log.view: the link to the seller's records in the Audit log. */
+  readonly auditLog?: boolean;
   readonly csrfToken: string;
 }) {
   const t = useTranslations('sellers.header');
   const health = useTranslations('sellers.health');
+  const audit = useTranslations('activity-log.link');
+  const router = useRouter();
   const [resetting, setResetting] = useState(false);
   const busy = useRef(false);
 
@@ -91,6 +98,15 @@ export function SellerHeader({
       : []),
     ...(canRecalculate
       ? [{ id: 'recalculate', label: t('recalculate'), onSelect: () => void recalculate() }]
+      : []),
+    ...(auditLog
+      ? [
+          {
+            id: 'audit-log',
+            label: audit('open'),
+            onSelect: () => router.push(auditOfSeller(sellerId)),
+          },
+        ]
       : []),
     { id: 'copy-id', label: t('copy-id'), onSelect: () => void copyId() },
   ];

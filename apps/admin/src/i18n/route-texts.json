@@ -45,6 +45,7 @@
     "work-queue"
   ],
   "(shell)/orders": [
+    "activity-log.link",
     "code-words.allergen",
     "code-words.certificate-type",
     "code-words.courier-status",
@@ -498,8 +499,9 @@
   ],
   "(shell)/payout-accounts": ["orders.reference", "payments"],
   "(shell)/review/products": ["catalog.productForm.tax-field", "catalog.tax", "catalog.version"],
-  "(shell)/security/alerts": ["orders.reference", "security-centre"],
+  "(shell)/security/alerts": ["activity-log.link", "orders.reference", "security-centre"],
   "(shell)/settings/admins": [
+    "activity-log.link",
     "identity.common",
     "identity.error",
     "identity.members",
@@ -594,6 +596,16 @@
     "showcase"
   ],
   "(shell)/settings/delivery": ["deliverySettings", "limits"],
+  "(shell)/security/integrity": [
+    "activity-log.export",
+    "activity-log.list",
+    "activity-log.when",
+    "attributes.select",
+    "audit-integrity",
+    "confirm-remove",
+    "identity.role",
+    "picker"
+  ],
   "(shell)/catalog/attributes": ["attributes", "confirm-remove", "settings.bar", "settings.leave"],
   "(shell)/catalog/categories": [
     "bulk-decide",
@@ -624,18 +636,32 @@
     "picker"
   ],
   "(shell)/sellers/[sellerId]": [
+    "activity-log.link",
     "business-activities.ticks",
     "catalog.products.saved",
     "categories.close-guard",
+    "code-words.action.catalog.attribute-value-suggestion",
+    "code-words.action.catalog.category-proposal",
+    "code-words.action.catalog.seller-category",
+    "code-words.action.catalog.seller-category-exception",
     "code-words.action.catalog.seller-review",
+    "code-words.action.catalog.topic-suggestion",
+    "code-words.action.catalog.variant-request",
+    "code-words.action.certification",
     "code-words.action.commission-payouts",
+    "code-words.action.customers",
     "code-words.action.identity",
+    "code-words.action.inventory",
+    "code-words.action.marketing",
     "code-words.action.memberships",
+    "code-words.action.ordering",
     "code-words.action.payments",
+    "code-words.action.promotions",
     "code-words.action.reporting",
     "code-words.action.sellers",
     "code-words.action.shipping",
     "code-words.allergen",
+    "code-words.audit-field",
     "code-words.certificate-type",
     "code-words.courier-status",
     "code-words.field",
