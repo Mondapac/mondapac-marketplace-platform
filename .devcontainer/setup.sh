@@ -17,6 +17,8 @@ copy_if_missing() {
   fi
 }
 copy_if_missing .env.example .env
+grep -q '^WORKER_DATABASE_URL=' .env ||
+  printf '\nWORKER_DATABASE_URL=%s\n' postgresql://mondapac_worker_login:mondapac_worker_login@localhost:5432/mondapac >>.env
 copy_if_missing apps/seller/.env.example apps/seller/.env.local
 copy_if_missing apps/admin/.env.example apps/admin/.env.local
 copy_if_missing apps/agent/.env.example apps/agent/.env.local
@@ -38,6 +40,9 @@ set -a
 # shellcheck disable=SC1091
 . ./.env
 set +a
+# The roles first, as the superuser of the local database (no docker CLI in here); no app gets this URL.
+OPS_SUPERUSER_DATABASE_URL="${OPS_SUPERUSER_DATABASE_URL:-postgresql://postgres:postgres@localhost:5432/mondapac}" \
+  pnpm db:bootstrap
 pnpm db:migrate
 
 echo "[3/3] Writing the local Market configuration for ${MARKET}"

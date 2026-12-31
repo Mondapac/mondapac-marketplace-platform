@@ -40,7 +40,7 @@ export async function startPhotoWorker(
 
   if (
     !placeholdersAccepted(boundPlaceholders(context.get(ModulesContainer)), config, logger) ||
-    !(await databaseAccepted(context.get(DatabaseProbe), logger)) ||
+    !(await databaseAccepted(context.get(DatabaseProbe), logger, 'application')) ||
     !(await stripeModeAccepted(context.get(DatabaseProbe), config, logger))
   ) {
     await context.close();

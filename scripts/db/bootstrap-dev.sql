@@ -1,6 +1,6 @@
 -- Cluster bootstrap for development and CI only (docs/design/data/platform.md 10.7).
 --
--- Creates the three database roles of 10.1 and hands the current database to the migration
+-- Creates the database roles of 10.1 and hands the current database to the migration
 -- role. Run it as the cluster superuser, over the Unix socket, while connected to the
 -- application database:
 --   docker compose: runs once on a fresh volume (/docker-entrypoint-initdb.d), and again with
@@ -34,6 +34,18 @@ BEGIN
   IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'mondapac_api') THEN
     CREATE ROLE mondapac_api LOGIN;
   END IF;
+  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'mondapac_worker') THEN
+    CREATE ROLE mondapac_worker NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'mondapac_worker_login') THEN
+    CREATE ROLE mondapac_worker_login LOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'mondapac_operator') THEN
+    CREATE ROLE mondapac_operator NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'mondapac_operator_login') THEN
+    CREATE ROLE mondapac_operator_login LOGIN;
+  END IF;
   IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'mondapac_migrator') THEN
     CREATE ROLE mondapac_migrator LOGIN;
   END IF;
@@ -48,15 +60,47 @@ ALTER ROLE mondapac_api LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPL
   NOBYPASSRLS PASSWORD 'mondapac_api';
 GRANT mondapac_app TO mondapac_api;
 
+-- What only the worker may do, and what only the operator commands may do: a group each, member of
+-- mondapac_app. A migration grants the extra rights (the worker alone inserts audit seals). The
+-- operator login has nothing extra yet and no process uses it yet (audit log PR 3.3).
+ALTER ROLE mondapac_worker NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+GRANT mondapac_app TO mondapac_worker;
+ALTER ROLE mondapac_operator NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+GRANT mondapac_app TO mondapac_operator;
+
+-- Their logins: each a member of its own group only.
+ALTER ROLE mondapac_worker_login LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION
+  NOBYPASSRLS PASSWORD 'mondapac_worker_login';
+GRANT mondapac_worker TO mondapac_worker_login;
+ALTER ROLE mondapac_operator_login LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION
+  NOBYPASSRLS PASSWORD 'mondapac_operator_login';
+GRANT mondapac_operator TO mondapac_operator_login;
+
 -- Role settings of every application login (10.7, K1a): they bound what a stuck statement, a
 -- lock wait or an idle transaction can hold. ALTER ROLE ... SET without IN DATABASE; never on
 -- the group (its settings do not reach members) and never on the migration role (long DDL).
 -- No login sets default_transaction_isolation or default_transaction_read_only. Order: pool
 -- wait 2 s < lock_timeout 3 s < UnitOfWork 5 s < statement_timeout 30 s. ALTER ROLE SET
 -- overwrites, so a re-run converges.
-ALTER ROLE mondapac_api SET statement_timeout = '30s';
-ALTER ROLE mondapac_api SET lock_timeout = '3s';
-ALTER ROLE mondapac_api SET idle_in_transaction_session_timeout = '60s';
+-- transaction_timeout (PostgreSQL 17) ends a transaction of any shape after 40 s, so no row that
+-- our own code writes to the audit log appears later than the settle window of the sealer. A job's
+-- lock transaction switches it off for itself (advisory-job-lock.ts). It does not bind an
+-- attacker: any session may change it.
+DO $settings$
+DECLARE
+  login text;
+BEGIN
+  FOREACH login IN ARRAY ARRAY['mondapac_api', 'mondapac_worker_login', 'mondapac_operator_login']
+  LOOP
+    EXECUTE format('ALTER ROLE %I SET statement_timeout = %L', login, '30s');
+    EXECUTE format('ALTER ROLE %I SET lock_timeout = %L', login, '3s');
+    EXECUTE format('ALTER ROLE %I SET idle_in_transaction_session_timeout = %L', login, '60s');
+    IF current_setting('server_version_num')::int >= 170000 THEN
+      EXECUTE format('ALTER ROLE %I SET transaction_timeout = %L', login, '40s');
+    END IF;
+  END LOOP;
+END
+$settings$;
 
 -- The migration role owns the database and everything in it. CREATEDB and pg_signal_backend
 -- serve the throwaway databases of the tests and scripts (development and CI only).
@@ -103,7 +147,7 @@ END
 $ownership$;
 
 -- Memberships are only added above, so a leftover one would survive a re-run (10.1: the group
--- belongs to nothing, the login belongs to the group only, the migration role to neither).
+-- belongs to nothing, each login to its own group only, the migration role to neither).
 DO $$
 DECLARE
   stray text;
@@ -113,7 +157,10 @@ BEGIN
     JOIN pg_catalog.pg_roles member ON member.oid = m.member
     JOIN pg_catalog.pg_roles grp ON grp.oid = m.roleid
    WHERE member.rolname = 'mondapac_app'
-      OR (member.rolname = 'mondapac_api' AND grp.rolname <> 'mondapac_app')
+      OR (member.rolname IN ('mondapac_api', 'mondapac_worker', 'mondapac_operator')
+          AND grp.rolname <> 'mondapac_app')
+      OR (member.rolname = 'mondapac_worker_login' AND grp.rolname <> 'mondapac_worker')
+      OR (member.rolname = 'mondapac_operator_login' AND grp.rolname <> 'mondapac_operator')
       OR (member.rolname = 'mondapac_migrator' AND grp.rolname <> 'pg_signal_backend');
   IF stray IS NOT NULL THEN
     RAISE EXCEPTION 'unexpected role memberships: %', stray

@@ -53,7 +53,8 @@ services() {
   export MARKET_CONFIG_DIR=.local/markets SERVICE_AREA_CONFIG_DIR=.local/service-areas
   export CATALOG_SEED_JOBS_OFF=catalog.seed-category-tree,catalog.seed-attributes,catalog.seed-cultures
   start api env APP_ROLE=api PORT=3000 NODE_OPTIONS="$STAND_IN" node apps/api/dist/main
-  start worker env APP_ROLE=worker PORT=3100 NODE_OPTIONS="$STAND_IN" node apps/api/dist/main
+  start worker env APP_ROLE=worker PORT=3100 DATABASE_URL="${DATABASE_URL//mondapac_api/mondapac_worker_login}" \
+    NODE_OPTIONS="$STAND_IN" node apps/api/dist/main
   wait_ready http://localhost:3000/health/ready api
 }
 

@@ -9,6 +9,8 @@ Nothing here is for the online demo: it stays in test mode.
    and were restored once.
 2. **A new database.** Never one that has seen a test order or a seller account of test mode, nor one that a server in test
    mode was started on: the first start marks a database for good, and a live server refuses one marked `test`.
+   The pilot, the copy on the owner's computer and the online demo hold test orders, so their databases are marked `test`
+   for good and stay that way: that is right, and nothing is moved out of them. The real start gets a new, empty database.
 3. **The Stripe Dashboard (HP-10):** only named people, two-step sign-in enforced, the lowest role that is enough, refunds
    only for the finance admin. Look at Stripe's team list and security history every three months, and write it down.
 4. **Rehearse** steps 1 to 5 below with test keys on another server, with a restricted test key. That a restricted key is enough for

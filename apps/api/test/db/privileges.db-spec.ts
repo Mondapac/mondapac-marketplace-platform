@@ -8,6 +8,7 @@ import { testDatabaseUrl } from './test-database';
 // `information_schema`, which hides what the connected role holds no privilege on.
 
 const APPLICATION_GROUP_ROLE = 'mondapac_app';
+const WORKER_GROUP_ROLE = 'mondapac_worker';
 
 /** Schemas that are not PostgreSQL's own; `n` is `pg_namespace`. */
 const USER_SCHEMA = `n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'`;
@@ -91,16 +92,29 @@ describe('privileges of the migrated database (docs/design/data/platform.md 10.5
     return result;
   }
 
-  it('grants nothing to a role other than the application group, and no grant option', async () => {
+  it("grants nothing to a role other than the application group, but for the worker's tables, and no grant option", async () => {
+    const relations = await grants(RELATION_GRANTS);
     const rows = [
       ...(await grants(SCHEMA_GRANTS)),
-      ...(await grants(RELATION_GRANTS)),
+      ...relations.filter((row) => row.grantee !== WORKER_GROUP_ROLE),
       ...(await grants(COLUMN_GRANTS)),
     ];
 
-    expect(rows.filter((row) => row.grantee !== APPLICATION_GROUP_ROLE || row.grantable)).toEqual(
-      [],
+    expect(rows.filter((row) => row.grantee !== APPLICATION_GROUP_ROLE)).toEqual([]);
+    expect([...rows, ...relations].filter((row) => row.grantable)).toEqual([]);
+  });
+
+  it("grants the worker's group the extra table privileges of the map, and no other", async () => {
+    const extra = (await grants(RELATION_GRANTS)).filter(
+      (row) => row.grantee === WORKER_GROUP_ROLE,
     );
+
+    expect(byObject(extra)).toEqual(EXPECTED_PRIVILEGES.workerTables);
+    // A right both groups have would hide a grant that was not taken from the application.
+    for (const [table, privileges] of Object.entries(EXPECTED_PRIVILEGES.workerTables)) {
+      const shared = EXPECTED_PRIVILEGES.tables[table]!.table;
+      expect(privileges.filter((privilege) => shared.includes(privilege))).toEqual([]);
+    }
   });
 
   it('grants the schema privileges of the map, and no other', async () => {
@@ -126,7 +140,11 @@ describe('privileges of the migrated database (docs/design/data/platform.md 10.5
         .map(([table, entry]) => [table, [...entry.table].sort()]),
     );
 
-    expect(byObject(await grants(RELATION_GRANTS))).toEqual(expected);
+    const granted = (await grants(RELATION_GRANTS)).filter(
+      (row) => row.grantee !== WORKER_GROUP_ROLE,
+    );
+
+    expect(byObject(granted)).toEqual(expected);
   });
 
   it('grants column-level UPDATE only, as the map lists it, and never beside table-level UPDATE', async () => {

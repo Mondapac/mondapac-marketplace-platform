@@ -39,7 +39,7 @@ async function main(): Promise<number> {
   try {
     const logger = context.get(Logger);
     context.useLogger(logger);
-    if (!(await databaseAccepted(context.get(DatabaseProbe), logger))) {
+    if (!(await databaseAccepted(context.get(DatabaseProbe), logger, 'application'))) {
       return OPERATOR_COMMAND_EXIT.refused;
     }
     return await runOperatorCommand(

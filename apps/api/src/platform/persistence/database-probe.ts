@@ -1,4 +1,4 @@
-import { findRoleProblems, type RoleProblem } from './database-role-check';
+import { findRoleProblems, type LoginKind, type RoleProblem } from './database-role-check';
 import type { PrismaRoot } from './prisma-root';
 
 /** Which mode of Stripe a database belongs to, and in live mode the platform's own account there. */
@@ -23,10 +23,10 @@ export class DatabaseProbe {
 
   /**
    * What is wrong with the role the application is connected as (docs/design/data/platform.md
-   * 10.8); empty when nothing is. `main.ts` runs it once before the server listens.
+   * 10.8), judged as the login `login` names; empty when nothing is. `main.ts` runs it once before the server listens.
    */
-  async roleProblems(): Promise<RoleProblem[]> {
-    return findRoleProblems((sql) => this.root.$queryRawUnsafe(sql));
+  async roleProblems(login: LoginKind): Promise<RoleProblem[]> {
+    return findRoleProblems(login, (sql) => this.root.$queryRawUnsafe(sql));
   }
 
   /**

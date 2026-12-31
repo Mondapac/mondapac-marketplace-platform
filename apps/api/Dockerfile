@@ -44,7 +44,8 @@ RUN cp scripts/deploy/keep-runtime-files.mjs /tmp/ && node /tmp/keep-runtime-fil
 FROM base AS migrate
 COPY --from=migrate-files --chown=node:node /repo /repo
 USER node
-CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
+# The roles first: without them nothing is migrated and nothing is left half-done (scripts/db/require-roles.sql).
+CMD ["sh", "-c", "node_modules/.bin/prisma db execute --file scripts/db/require-roles.sql && exec node_modules/.bin/prisma migrate deploy"]
 
 FROM build AS prune
 # Installs again, offline from the store `fetch` filled: only the packages this app needs to run, so

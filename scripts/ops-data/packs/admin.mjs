@@ -22,9 +22,10 @@ async function runOperator(command, market, email) {
       'apps/api/dist/identity-admin.js is missing: build the API first (pnpm --filter @mondapac/api build)',
     );
   }
-  // The API refuses to start with the migration role's URL in its environment.
+  // The API refuses to start with the migration role's or the worker's URL in its environment.
   const env = { ...process.env };
   delete env.MIGRATION_DATABASE_URL;
+  delete env.WORKER_DATABASE_URL;
   const child = spawn(process.execPath, [entry, command, '--market', market, '--email', email], {
     env: {
       MARKET_CONFIG_DIR: resolve(LOCAL, 'markets'),

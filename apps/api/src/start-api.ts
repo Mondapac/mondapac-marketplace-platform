@@ -40,7 +40,7 @@ export async function startApi(
   // ADR-0031 decision 4: a production start with a placeholder binding bound is refused.
   if (
     !placeholdersAccepted(boundPlaceholders(app.get(ModulesContainer)), config, logger) ||
-    !(await databaseAccepted(app.get(DatabaseProbe), logger)) ||
+    !(await databaseAccepted(app.get(DatabaseProbe), logger, 'application')) ||
     !(await stripeModeAccepted(app.get(DatabaseProbe), config, logger))
   ) {
     await app.close();

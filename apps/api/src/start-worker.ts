@@ -44,7 +44,7 @@ export async function startWorker(
   // ADR-0031 decision 4: a production start with a placeholder binding bound is refused.
   if (
     !placeholdersAccepted(boundPlaceholders(context.get(ModulesContainer)), config, logger) ||
-    !(await databaseAccepted(context.get(DatabaseProbe), logger)) ||
+    !(await databaseAccepted(context.get(DatabaseProbe), logger, 'worker')) ||
     !(await stripeModeAccepted(context.get(DatabaseProbe), config, logger))
   ) {
     await context.close();
