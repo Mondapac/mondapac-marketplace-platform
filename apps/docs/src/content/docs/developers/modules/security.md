@@ -34,6 +34,8 @@ Every module writes an **audit record** when somebody changes something. `securi
 
 A new audit action with an amount, a rate, points or a postcode needs a line in `AUDIT_VALUE_KEYS`. Any other new whole number goes on the list `audit-plain-numbers.json`. A test fails when one is missing.
 
+A new audit action also needs words, or a test fails. Write them in `apps/admin/messages/en.json` under `code-words`: the action, such as "Changed a seller's commission", and a name for a new target type or a new field. The search and the filters of the list read the same words. The file `audit-areas.ts` gives each action its area, and says which actions are a view, an export or a refusal.
+
 ## What talks to it
 
 - The [admin panel](/api/reference/security/admin/): **Security › Alerts**. Seeing and answering are two permissions.

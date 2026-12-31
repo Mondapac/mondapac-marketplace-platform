@@ -545,6 +545,7 @@
     "settings.bar",
     "settings.leave"
   ],
+  "(shell)/security/backups": ["backups"],
   "(shell)/automatic-emails": [
     "automatic-emails",
     "campaigns.emails.result",
@@ -616,7 +617,14 @@
     "business-activities.ticks",
     "catalog.products.saved",
     "categories.close-guard",
-    "code-words.action",
+    "code-words.action.catalog.seller-review",
+    "code-words.action.commission-payouts",
+    "code-words.action.identity",
+    "code-words.action.memberships",
+    "code-words.action.payments",
+    "code-words.action.reporting",
+    "code-words.action.sellers",
+    "code-words.action.shipping",
     "code-words.allergen",
     "code-words.certificate-type",
     "code-words.courier-status",

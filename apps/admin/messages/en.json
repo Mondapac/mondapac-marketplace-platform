@@ -239,6 +239,7 @@
     "tags": "Tags",
     "system-requests": "System requests",
     "security": "Security",
+    "backups": "Backups",
     "customer-groups": "Customer groups",
     "deletion-requests": "Deletion requests",
     "customer-attributions": "Suspicious attributions",
@@ -22755,7 +22756,7 @@
       "count-at-least-to": "At least {n, plural, one {# published product} other {# published products}} will move from {name} to {target}.",
       "count-none": "No published product is directly in {name}, so there is nothing to move.",
       "reason": "Reason",
-      "reason-help": "10 to 500 characters. It is kept in the audit log. Sellers never see it.",
+      "reason-help": "10 to 500 characters. It is kept with the move. Sellers never see it.",
       "reason-counter": "{n} / 500",
       "reason-short": "Add a reason of 10 to 500 characters.",
       "reason-long": "The reason is longer than 500 characters.",
@@ -28325,7 +28326,7 @@
       "dailySpendCapUsd-help": "The most the assistant may spend on AI for this seller in a day, 0.00 to {max}.",
       "features": "Features",
       "reason": "Reason",
-      "reason-help": "Kept with the change and shown in the audit log. Up to {max} characters.",
+      "reason-help": "Kept with the change. Up to {max} characters.",
       "ends-on": "Ends on",
       "ends-on-help": "The override ends at 23:59 on this day, on your clock. At least 1 hour and at most 366 days ahead."
     },
@@ -33817,6 +33818,185 @@
     "col": {},
     "empty": {}
   },
+  "backups": {
+    "title": "Backups",
+    "no-access": "You don’t have access to Backups. It needs the permission security.backups.view.",
+    "status": {
+      "label": "Automatic backups",
+      "state": {
+        "silent": "No report",
+        "problem": "Needs attention",
+        "well": "All is well"
+      },
+      "fact": {
+        "backup": "Last successful backup",
+        "drill": "Last successful restore test",
+        "running": "Running now",
+        "reported": "Last report"
+      },
+      "kind": {
+        "backup": "Full backup",
+        "drill": "Restore test",
+        "restore": "Restore"
+      },
+      "never": "Not yet",
+      "nothing": "Nothing",
+      "unknown": "Not known",
+      "off-title": "Automatic backups are off",
+      "off": "This server does not make backups by itself. Is this the live shop? Then tell your technical team now: lost data could not be brought back. How to switch them on: Documentation, Developers, Operation, Backup and recovery.",
+      "silent-title": "The backups have stopped reporting",
+      "silent": "The last report is more than 16 minutes old, so nobody knows if backups are made. Ask your technical team now to check the backup service on the server.",
+      "problem-title": "The backups need attention",
+      "problem": {
+        "no-backup-yet": "There is no backup yet. The first one starts by itself.",
+        "backup-too-old": "The last successful backup is more than 30 hours old.",
+        "backup-not-in-storage": "The storage does not show the last backup, or did not answer.",
+        "changes-missing": "Some changes are in no backup. A full backup starts by itself and closes the gap.",
+        "changes-not-sent": "New changes are waiting for more than 15 minutes: the storage cannot be reached.",
+        "database-not-reached": "The backup service cannot reach the database.",
+        "archiving-off": "New changes in the database are not being backed up: it was started without the backups.",
+        "archiving-stuck": "New changes in the database are not being backed up. The disk of the server may be full.",
+        "restore-drill-failed": "The last restore test failed. It is tried again each hour. Until it passes, do not rely on the backups.",
+        "no-restore-drill-yet": "No restore test has passed yet.",
+        "restore-drill-too-old": "The last restore test is more than 35 days old.",
+        "other": "Another problem: {code}."
+      },
+      "unavailable": "The state of the backups can’t be loaded right now.",
+      "problem-help": "Tell your technical team today.",
+      "refresh-failed": "Couldn't refresh. Showing the state as of {time}.",
+      "announce": "Automatic backups: {state}"
+    },
+    "runs": {
+      "title": "Runs of the backups",
+      "tabs": "Kinds of runs",
+      "tab": {
+        "all": "All",
+        "backup": "Backups",
+        "drill": "Restore tests",
+        "restore": "Restores",
+        "failed": "Failed"
+      },
+      "filter": {
+        "title": "Filter runs"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "started": "Started",
+          "size": "Size"
+        },
+        "started": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "size": {
+          "first": "Largest first",
+          "second": "Smallest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "kind": "Run",
+        "started": "Started",
+        "finished": "Finished",
+        "result": "Result",
+        "size": "Size",
+        "last-change": "Data up to",
+        "started-by": "Started by",
+        "backup": "Backup",
+        "database": "Database"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading runs",
+      "match": "{count, plural, one {# run matches} other {# runs match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} runs match. Add a filter to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "The runs can't be loaded right now. Try again in a minute.",
+        "refused": "A filter cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No runs yet",
+        "body": "Each finished backup, restore test and restore is listed here.",
+        "no-match": "No runs match",
+        "no-match-help": "Change the filters, or clear them.",
+        "view-backup": "No full backup is finished yet.",
+        "view-drill": "No restore test is finished yet.",
+        "view-restore": "No restores in this list.",
+        "view-failed": "No failed runs in this list."
+      },
+      "select": {
+        "page": "Select all runs on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# run selected} other {# runs selected}}",
+        "all": "{count, plural, one {The # matching run is selected} other {All # matching runs are selected}}",
+        "all-open": "All matching runs are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# run selected} other {# runs selected}}",
+        "all-open": "All matching runs selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export runs",
+        "body": "The file holds every run the current view and filters match, with the columns on show.",
+        "body-selected": "{count, plural, one {The file holds the # run you ticked} other {The file holds the # runs you ticked}}, with the columns on show.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} runs match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "retry": "Try again",
+      "no-access": "You don’t have access to the backups.",
+      "kind": {
+        "backup": "Full backup",
+        "drill": "Restore test",
+        "restore": "Restore"
+      },
+      "result": {
+        "done": "Done",
+        "failed": "Failed"
+      },
+      "by": {
+        "schedule": "Schedule",
+        "person": "A person"
+      },
+      "step": {
+        "copy": "While copying the database",
+        "confirm": "While checking that the copy is stored",
+        "space": "Before the start: not enough free disk space",
+        "send": "While sending the newest changes",
+        "fetch": "While fetching the backup from the storage",
+        "replay": "While reading the changes since the backup",
+        "check": "While checking the restored database"
+      },
+      "row": "{kind}, {when}",
+      "search": {
+        "label": "Search runs",
+        "placeholder": "Search runs"
+      }
+    }
+  },
   "sales-lists": {
     "chip": "{field} is {value}",
     "chip-remove": "Remove filter {filter}",
@@ -37691,6 +37871,21 @@
           }
         ]
       },
+      "security-backups": {
+        "title": "Backups",
+        "about": "The automatic backups of the database on the server: how they stand, and every run that finished. Backups start on the server, not on this page.",
+        "good": [
+          "Dates and times are in your time zone ({zone}). Change it in My profile.",
+          "A restore test proves that the newest backup can be read back. It never touches the live database.",
+          "The list starts when the backups are switched on, and it is part of the database: after a restore it ends where the backup ended."
+        ],
+        "related": [
+          {
+            "label": "Security",
+            "href": "/security/alerts"
+          }
+        ]
+      },
       "settings": {
         "title": "Settings",
         "about": "Every setting of this Market, grouped by area. Search to find one quickly.",
@@ -40242,7 +40437,7 @@
       "last-by-at": "Last switched by {name}, {when}.",
       "last-at": "Last switched {when}.",
       "reason-label": "Reason",
-      "reason-help": "Required to switch it either way. Kept in the history and the audit log.",
+      "reason-help": "Required to switch it either way. Kept in the history.",
       "reason-required": "Enter a reason of up to 500 characters.",
       "turn-on": "Turn on emergency stop",
       "turn-off": "Turn off emergency stop",
@@ -41371,7 +41566,7 @@
       "on-body": "Every review and rating disappears from the site and the seller panel at once, and no one can write new ones until you turn it off. Nothing is deleted. Next you enter a fresh two-step code.",
       "off-body": "Reviews show again as the Status says. Next you enter a fresh two-step code.",
       "reason-label": "Reason",
-      "reason-help": "Kept in the History tab and the audit log. Up to 500 characters.",
+      "reason-help": "Kept in the History tab. Up to 500 characters.",
       "reason-required": "Enter a reason of up to 500 characters.",
       "cancel": "Cancel",
       "saved-on": "Emergency stop is on.",
@@ -49089,177 +49284,1401 @@
       "weights": "Weights"
     },
     "action": {
+      "agents": {
+        "agent": {
+          "joined": "Joined as an agent"
+        },
+        "join-code": {
+          "closed": "Closed an agent join code",
+          "dead": "Refused an agent join code after too many wrong tries",
+          "issued": "Created an agent join code",
+          "revoked": "Revoked an agent join code"
+        }
+      },
+      "assistant": {
+        "change-set": {
+          "created": "Prepared a set of changes in the seller assistant"
+        },
+        "preview-token": {
+          "issued": "Opened a preview of the buyer assistant"
+        },
+        "seller-settings": {
+          "changed": "Changed the seller assistant settings"
+        },
+        "settings": {
+          "changed": "Changed the buyer assistant settings"
+        }
+      },
+      "blog": {
+        "category": {
+          "archive": "Archived or restored a blog category",
+          "delete": "Deleted a blog category",
+          "merge": "Merged a blog category into another",
+          "move": "Moved a blog category",
+          "save": "Saved a blog category",
+          "show": "Changed whether a blog category is shown",
+          "unmerge": "Undid a merge of blog categories"
+        },
+        "media": {
+          "upload": "Uploaded a blog picture"
+        },
+        "post": {
+          "approve": "Approved a blog post",
+          "archive": "Archived a blog post",
+          "change-event-status": "Changed the event status of a blog post",
+          "create": "Created a blog post",
+          "duplicate": "Duplicated a blog post",
+          "feature": "Changed whether a blog post is featured",
+          "pause": "Paused a blog post",
+          "preview": "Created a preview link for a blog post",
+          "publish": "Published a blog post",
+          "rename-slug": "Changed the web address of a blog post",
+          "request-changes": "Asked for changes to a blog post",
+          "resume": "Resumed a blog post",
+          "save-draft": "Saved a draft of a blog post",
+          "schedule": "Changed the schedule of a blog post",
+          "submit": "Sent a blog post for review"
+        },
+        "tag": {
+          "delete": "Deleted a blog tag",
+          "hide": "Changed whether a blog tag is hidden",
+          "merge": "Merged a blog tag into another",
+          "save": "Saved a blog tag",
+          "unmerge": "Undid a merge of blog tags"
+        }
+      },
       "catalog": {
+        "attribute-definition": {
+          "archived": "Archived an attribute",
+          "converted": "Changed the type of an attribute",
+          "created": "Created an attribute",
+          "discarded": "Discarded a draft attribute",
+          "merged": "Merged an attribute into another",
+          "published": "Published an attribute",
+          "reverted": "Returned an attribute to an earlier version",
+          "revised": "Edited an attribute",
+          "starting-names-added": "Added the starting translations of an attribute",
+          "values-merged": "Merged the values of an attribute"
+        },
+        "attribute-family": {
+          "created": "Created an attribute set",
+          "revised": "Edited an attribute set"
+        },
+        "attribute-import": {
+          "ran": "Imported attributes from a file"
+        },
+        "attribute-relaxation": {
+          "cancelled": "Cancelled a request to loosen an attribute rule",
+          "expired": "Closed an expired request to loosen an attribute rule",
+          "requested": "Asked to loosen an attribute rule"
+        },
+        "attribute-value-suggestion": {
+          "decided": "Decided a suggested attribute value",
+          "suggested": "Suggested an attribute value"
+        },
+        "brand-image": {
+          "uploaded": "Uploaded a brand picture"
+        },
+        "brand-name": {
+          "ignored": "Ignored an unlinked brand name",
+          "unignored": "Stopped ignoring an unlinked brand name"
+        },
+        "brand": {
+          "aliases-changed": "Changed the other spellings of a brand",
+          "approved": "Approved a brand",
+          "archived": "Archived a brand",
+          "created": "Created a brand",
+          "edited": "Edited a brand",
+          "merge-dismissed": "Marked a brand as not a duplicate",
+          "merge-undone": "Undid a merge of brands",
+          "merged": "Merged other brands into a brand",
+          "merged-into": "Merged a brand into another",
+          "proposed": "Proposed a brand",
+          "restored": "Restored a brand"
+        },
+        "category-attributes": {
+          "changed": "Changed the attributes of a category",
+          "reverted": "Returned the attributes of a category to an earlier version"
+        },
+        "category-proposal": {
+          "approved": "Approved a proposed category",
+          "cancelled": "Cancelled a proposed category",
+          "proposed": "Proposed a category",
+          "rejected": "Rejected a proposed category"
+        },
+        "category-tree": {
+          "imported": "Imported the category tree from a file"
+        },
+        "category": {
+          "offer-review-changed": "Changed whether a category's offers are always reviewed",
+          "review-stop-changed": "Turned the emergency stop of a category's offers on or off"
+        },
+        "culture": {
+          "category-mark-changed": "Changed how a culture marks a category",
+          "created": "Created a culture",
+          "edited": "Edited a culture"
+        },
+        "missing-details-email": {
+          "requested": "Emailed a seller about missing product details"
+        },
+        "offer-change": {
+          "approved": "Approved an offer change",
+          "changes-requested": "Asked for changes to an offer change",
+          "held": "Held an offer change for review",
+          "rejected": "Rejected an offer change",
+          "superseded": "Set aside an offer change that was no longer needed",
+          "withdrawn": "Withdrew an offer change"
+        },
+        "offer": {
+          "post-review-approved": "Approved an offer in the check after publishing",
+          "review-referred": "Checked an offer against the review rules",
+          "taken-down": "Took down an offer"
+        },
+        "own-import": {
+          "started": "Started an import of a seller's products"
+        },
+        "photo-studio": {
+          "cutout-changed": "Changed the photo cutout settings",
+          "reprocess-started": "Started processing the product photos again",
+          "settings-changed": "Changed the photo studio settings"
+        },
+        "platform-category": {
+          "age-rule-changed": "Changed the minimum buyer age of a category",
+          "allergen-preset-changed": "Changed the usual allergens of a category",
+          "archived": "Archived a category",
+          "created": "Created a category",
+          "details-changed": "Edited a category",
+          "details-reverted": "Returned a category to an earlier version",
+          "discarded": "Discarded a draft category",
+          "hidden": "Hid a category",
+          "image-changed": "Changed the picture of a category",
+          "merged": "Merged a category into another",
+          "moved": "Moved a category to another place",
+          "products-move-started": "Started moving the products of a category",
+          "reordered": "Changed the order of a category",
+          "shown": "Showed a hidden category",
+          "slug-changed": "Changed the web address of a category",
+          "starting-names-added": "Added the starting translations of a category",
+          "tax-rule-changed": "Changed the tax rule of a category"
+        },
+        "platform-import": {
+          "started": "Started an import of platform products"
+        },
+        "product-tax-correction": {
+          "confirmed": "Confirmed a tax correction of products"
+        },
+        "product": {
+          "category-overridden": "Moved a product to another category",
+          "diet-review-approved": "Approved the diet facts of a product",
+          "diet-review-rejected": "Rejected the diet facts of a product",
+          "image-deleted": "Deleted a product photo",
+          "image-looks-fine-changed": "Changed whether a product photo is marked as fine",
+          "image-original-forced-changed": "Changed whether a product photo must stay original",
+          "image-studio-choice-changed": "Chose which version of a product photo to show",
+          "image-studio-reprocess-requested": "Asked to process a product photo again",
+          "links-changed": "Changed the related products of a product",
+          "paused": "Paused a product",
+          "resumed": "Resumed a product",
+          "retired": "Retired a platform product",
+          "tax-category-overridden": "Corrected the tax category of a product",
+          "tax-difference-accepted": "Accepted a product's tax that differs from its category",
+          "tax-difference-reopened": "Reopened a product's tax difference",
+          "type-changed": "Changed the type of a product",
+          "withdrawn": "Withdrew a seller's product"
+        },
+        "saved-filter": {
+          "changed": "Changed a shared filter of a catalogue list",
+          "removed": "Removed a shared filter of a catalogue list",
+          "shared": "Shared a filter of a catalogue list"
+        },
+        "seller-category-exception": {
+          "added": "Allowed a seller an extra category",
+          "removed": "Removed a seller's extra category"
+        },
+        "seller-category": {
+          "merged": "Merged a seller's category into a platform category",
+          "promoted": "Turned a seller's category into a platform category"
+        },
         "seller-review": {
-          "restarted": "Seller review restarted",
-          "trust-revoked": "Seller review trust revoked",
-          "trusted": "Seller review trusted"
+          "restarted": "Restarted a seller's offer review period",
+          "trust-revoked": "Removed a seller's trusted status in offer review",
+          "trusted": "Marked a seller as trusted in offer review"
+        },
+        "topic-suggestion": {
+          "decided": "Decided a suggested tag",
+          "suggested": "Suggested a tag"
+        },
+        "variant-request": {
+          "decided": "Decided a request for a new variant",
+          "requested": "Asked for a new variant"
+        },
+        "variant-type": {
+          "settings-changed": "Changed how a variant type is shown"
+        }
+      },
+      "certification": {
+        "claim-policy": {
+          "relaxation-approved": "Approved a looser certificate rule for a category",
+          "relaxation-requested": "Asked to loosen the certificate rule of a category",
+          "reverted": "Returned a certificate rule to an earlier version",
+          "revised": "Changed the certificate rule of a category"
+        },
+        "document": {
+          "downloaded": "Downloaded a certificate document"
+        },
+        "history": {
+          "viewed": "Viewed the history of a seller's certificate"
+        },
+        "issuer-confirmation": {
+          "recorded": "Recorded an issuer's confirmation of a certificate"
+        },
+        "issuer-request": {
+          "answered": "Answered a request to add an issuer",
+          "document-downloaded": "Downloaded the document of an issuer request",
+          "viewed": "Viewed a request to add an issuer"
+        },
+        "issuer": {
+          "activated": "Activated a certificate issuer",
+          "closed-to-new": "Closed an issuer to new certificates",
+          "contact-added": "Added a contact to an issuer",
+          "contact-retired": "Removed a contact of an issuer",
+          "created": "Added a certificate issuer",
+          "derecognised": "Stopped recognising a certificate issuer",
+          "expert-reference-viewed": "Viewed the expert reference of an issuer",
+          "reactivation-approved": "Approved the return of a certificate issuer",
+          "reactivation-requested": "Asked to bring back a certificate issuer",
+          "seeded": "Added a certificate issuer from the starting list"
+        },
+        "product-certificate": {
+          "number-viewed": "Viewed the number of a product certificate"
+        },
+        "product-certification": {
+          "approved": "Approved a product certificate",
+          "check-recorded": "Recorded a check of a product certificate",
+          "document-added": "Added a document to a product certificate",
+          "document-removed": "Removed a document from a product certificate",
+          "edited": "Edited a product certificate",
+          "expired": "Marked a product certificate as expired",
+          "recorded": "Added a product certificate",
+          "reinstated": "Reinstated a product certificate",
+          "rejected": "Rejected a product certificate",
+          "revoked": "Revoked a product certificate",
+          "suspended": "Suspended a product certificate"
+        },
+        "relaxation-proposal": {
+          "rejected": "Rejected a proposal to loosen a certificate rule",
+          "withdrawn": "Withdrew a proposal to loosen a certificate rule"
+        },
+        "retired-category": {
+          "flagged": "Flagged a retired category in the certificate rules",
+          "flagged-relaxing": "Flagged a retired category that may loosen a certificate rule"
+        },
+        "review-check": {
+          "recorded": "Recorded a check of a seller's certificate"
+        },
+        "review-page": {
+          "viewed": "Viewed a seller's certificate for review"
+        },
+        "review-scope": {
+          "recorded": "Recorded what a seller's certificate covers"
+        },
+        "seller-certification": {
+          "approved": "Approved a seller's certificate",
+          "changes-requested": "Asked for changes to a seller's certificate",
+          "declined": "Declined a seller's certificate",
+          "expired": "Marked a seller's certificate as expired",
+          "revoked": "Revoked a seller's certificate"
+        },
+        "type-approval-rule": {
+          "changed": "Changed who approves certificate types"
+        },
+        "type": {
+          "created": "Approved a new certificate type",
+          "deactivated": "Deactivated a certificate type",
+          "language-added": "Added a language to a certificate type",
+          "proposal-revised": "Edited a proposed certificate type",
+          "proposed": "Proposed a certificate type",
+          "reactivation-approved": "Approved the return of a certificate type",
+          "reactivation-requested": "Asked to bring back a certificate type",
+          "relaxation-approved": "Approved looser rules for a certificate type",
+          "relaxation-requested": "Asked to loosen the rules of a certificate type",
+          "reverted": "Returned a certificate type to an earlier version",
+          "revised": "Edited a certificate type"
         }
       },
       "commission-payouts": {
+        "category-difference": {
+          "cancel": "Cancelled a commission change of a category",
+          "schedule": "Scheduled a commission change of a category",
+          "start": "Started a commission change of a category"
+        },
         "commission-rate": {
-          "clear": "Commission rate cleared",
-          "reverted": "Commission rate reverted",
-          "set": "Commission rate set"
+          "clear": "Removed a seller's own commission",
+          "reverted": "Returned a seller's commission to its earlier value",
+          "set": "Changed a seller's commission"
+        },
+        "commission-reward": {
+          "grant": "Gave a seller a commission reward"
+        },
+        "commission-rewards": {
+          "close": "Closed the commission rewards of a referral"
+        },
+        "dispute": {
+          "decide": "Decided who pays for a lost dispute",
+          "evidence-open": "Viewed the evidence of a dispute",
+          "note-add": "Added a note to a dispute",
+          "owner-change": "Changed who handles a dispute",
+          "seller-remind": "Reminded a seller about a dispute"
+        },
+        "held-money": {
+          "exported": "Exported the held money list"
+        },
+        "market-commission": {
+          "cancel": "Cancelled a change of the standard commission or payout settings",
+          "schedule": "Scheduled a change of the standard commission or payout settings",
+          "start": "Started a change of the standard commission or payout settings"
+        },
+        "money-difference": {
+          "close": "Closed a difference from a money check"
+        },
+        "payout-hold": {
+          "place": "Put a hold on a seller's payouts",
+          "release": "Released a hold on a seller's payouts"
+        },
+        "payout-part": {
+          "released": "Released the next part of a payout"
+        },
+        "payout-split": {
+          "stopped": "Stopped the remaining parts of a payout"
         },
         "payout-terms": {
-          "clear": "Payout terms cleared",
-          "reverted": "Payout terms reverted",
-          "set": "Payout terms set"
+          "clear": "Removed a seller's own payout terms",
+          "reverted": "Returned a seller's payout terms to their earlier values",
+          "set": "Changed a seller's payout terms"
+        },
+        "payout": {
+          "approve": "Approved a payout"
+        },
+        "seller-setting": {
+          "cancel": "Cancelled a change of a seller's commission or payout setting",
+          "reverted": "Returned a seller's commission or payout setting to its earlier value",
+          "schedule": "Scheduled a change of a seller's commission or payout setting",
+          "start": "Started a change of a seller's commission or payout setting"
+        }
+      },
+      "customers": {
+        "account-deletion-settings": {
+          "changed": "Changed the account deletion settings"
+        },
+        "account-deletion": {
+          "cancelled": "Cancelled their own account deletion",
+          "cancelled-by-admin": "Cancelled a customer's account deletion",
+          "completed": "Completed a customer's account deletion",
+          "requested": "Asked to delete their own account",
+          "requested-by-admin": "Asked to delete a customer's account"
+        },
+        "customer-address": {
+          "revealed": "Viewed a customer's full address"
+        },
+        "customer-group": {
+          "changed": "Changed a customer group",
+          "created": "Created a customer group",
+          "members-changed": "Changed the members of a customer group"
+        },
+        "customer-note": {
+          "added": "Added a note to a customer"
+        },
+        "customer-page": {
+          "opened": "Viewed a customer's page"
+        },
+        "customer-section": {
+          "exported": "Exported a section of a customer's page"
+        },
+        "customer-timeline": {
+          "exported": "Exported a customer's activity"
+        },
+        "customers": {
+          "exported": "Exported the customer list"
+        },
+        "food-preferences": {
+          "removed": "Removed a customer's food preferences",
+          "saved": "Saved a customer's food preferences"
+        },
+        "saved-filter": {
+          "changed": "Changed a shared filter of a customers list",
+          "removed": "Removed a shared filter of a customers list",
+          "shared": "Shared a filter of a customers list"
+        },
+        "seller-attribution": {
+          "decided": "Decided whether a customer belongs to a seller"
+        },
+        "seller-attributions": {
+          "exported": "Exported the list of sellers' own customers"
+        },
+        "seller-customers": {
+          "exported": "Exported a seller's customer list"
+        },
+        "seller-invite-link": {
+          "drawn": "Created a seller's invite link"
         }
       },
       "identity": {
+        "account-role": {
+          "assigned": "Gave an account a role",
+          "changed": "Changed the role of an account",
+          "reverted": "Returned an account to its earlier role"
+        },
+        "account-status": {
+          "reverted": "Disabled an account again after a review"
+        },
+        "account": {
+          "disabled": "Disabled an account",
+          "email-change-cancelled": "Cancelled an email change",
+          "email-change-requested": "Asked for an email change",
+          "email-changed": "Changed the email of an account",
+          "enabled": "Enabled an account",
+          "erased": "Erased an account",
+          "other-sessions-signed-out": "Signed out of all other devices",
+          "password-reset-sent-by-admin": "Sent a customer a password reset email",
+          "renamed-by-admin": "Changed a customer's name",
+          "sessions-ended-by-admin": "Signed a customer out of every device",
+          "sessions-ended-for-erasure": "Signed a customer out before the account deletion",
+          "sign-in-address-revealed": "Viewed the full address of a customer's sign-in"
+        },
+        "admin-session": {
+          "opened": "Signed in to the admin panel"
+        },
+        "admin-step-up": {
+          "refused": "Refused a wrong two-step code of an admin",
+          "verified": "Accepted a two-step code of an admin"
+        },
+        "agent-invitation": {
+          "accepted": "Accepted an agent invitation",
+          "issued": "Sent an agent invitation",
+          "revoked": "Revoked an agent invitation"
+        },
+        "agent-session": {
+          "opened": "Signed in to the agent portal"
+        },
+        "invitation": {
+          "accepted": "Accepted an invitation",
+          "approved": "Approved an admin invitation",
+          "issued": "Sent an invitation",
+          "proposed": "Asked for approval of an admin invitation",
+          "reissued": "Sent an invitation again",
+          "reverted": "Cancelled an admin invitation after a review",
+          "revoked": "Revoked an invitation"
+        },
+        "role": {
+          "additions-seeded": "Changed the permissions offered to a seller role",
+          "created": "Created a role",
+          "creation-reverted": "Deleted a new role after a review",
+          "deleted": "Deleted a role",
+          "deletion-approved": "Approved the deletion of a role",
+          "reverted": "Returned a role to its earlier permissions",
+          "seed-applied": "Updated a built-in role to its new permissions",
+          "seeded": "Added a built-in role",
+          "updated": "Changed a role's permissions"
+        },
+        "second-factor": {
+          "activated": "Turned on two-step sign-in",
+          "recovery-codes-regenerated": "Created new recovery codes",
+          "replaced": "Replaced a two-step device",
+          "reset": "Reset the two-step sign-in of an account"
+        },
         "seller-access": {
-          "approved": "Seller access approved",
-          "erased": "Seller access erased",
-          "founded": "Seller access founded",
-          "reapplied": "Seller access reapplied",
-          "reapply-allowed": "Seller access reapply allowed",
-          "reinstated": "Seller access reinstated",
-          "rejected": "Seller access rejected",
-          "suspended": "Seller access suspended"
+          "approved": "Approved a seller's access",
+          "erased": "Erased the access of a seller who was never approved",
+          "founded": "Created a seller's access at sign-up",
+          "reapplied": "Applied again as a seller",
+          "reapply-allowed": "Allowed a seller to apply again",
+          "reinstated": "Reinstated a seller",
+          "rejected": "Rejected a seller's application",
+          "suspended": "Suspended a seller"
         },
         "seller-member": {
-          "added": "Seller member added"
+          "added": "Added a member to a seller's team",
+          "removed": "Removed a member from a seller's team",
+          "signed-out": "Signed a seller's team member out of every device"
+        },
+        "seller-owner": {
+          "email-revealed": "Viewed the email of a seller's owner"
+        },
+        "seller-second-factor-reset": {
+          "confirmed": "Confirmed the two-step reset of a seller's owner",
+          "requested": "Started the two-step reset of a seller's owner"
         },
         "seller-step-up-policy": {
-          "changed": "Seller step up policy changed"
+          "changed": "Changed a seller's two-step code rule"
         },
         "team-access": {
-          "confirmed": "Team access confirmed"
+          "confirmed": "Confirmed the updated access of a seller's team"
+        }
+      },
+      "languages": {
+        "fixed-texts": {
+          "flagged": "Flagged translated names for a human review",
+          "human-reviewed": "Marked translated names as reviewed by a person"
+        },
+        "legal-sign-off": {
+          "added": "Recorded a lawyer's approval of a translated legal page"
+        },
+        "market-language": {
+          "added": "Added a language",
+          "state-changed": "Changed the state of a language"
+        },
+        "native-review": {
+          "signed": "Recorded a native reader's approval of a language"
+        },
+        "panel-language": {
+          "pages-seen": "Changed whether the pages of a panel language are checked",
+          "state-changed": "Changed the state of a panel language"
+        },
+        "preview": {
+          "started": "Started a preview of a language"
+        },
+        "site-legal-sign-off": {
+          "added": "Recorded a lawyer's approval of the legal pages"
+        },
+        "translation": {
+          "approved": "Approved a translation",
+          "carried-over": "Carried a translation over to a new text",
+          "human-reviewed": "Marked a translation as reviewed by a person",
+          "saved": "Saved a translation",
+          "taken-back": "Took back an approved translation for a new review"
+        },
+        "translations": {
+          "approved-in-bulk": "Approved several translations at once",
+          "exported": "Exported the translations of a language",
+          "imported": "Imported translations from a file",
+          "seeded": "Added the starting translations of a language"
+        },
+        "translator-scope": {
+          "removed": "Removed the limits of a translator",
+          "set": "Changed what a translator may translate"
+        }
+      },
+      "lists": {
+        "saved-filter": {
+          "changed": "Changed a shared filter of a list",
+          "removed": "Removed a shared filter of a list",
+          "shared": "Shared a filter of a list"
+        }
+      },
+      "loyalty": {
+        "liability-alert": {
+          "set": "Changed the alert for the value of unused points"
+        },
+        "members": {
+          "exported": "Exported the points members"
+        },
+        "points-limit": {
+          "approve": "Approved a change of a points limit",
+          "cancel": "Cancelled a change of a points limit",
+          "change": "Changed a points limit"
+        },
+        "points": {
+          "corrected": "Corrected a customer's points"
+        },
+        "program": {
+          "change-cancelled": "Cancelled a change of the points program",
+          "published": "Published the points program",
+          "renamed": "Renamed the points program"
+        },
+        "redemption": {
+          "switched": "Turned the use of points for rewards on or off"
+        },
+        "shop-points": {
+          "priced": "Changed the price sellers pay for extra points",
+          "set": "Changed the extra points a seller gives"
+        }
+      },
+      "marketing": {
+        "campaign-email": {
+          "approved": "Approved a campaign email",
+          "created": "Created a campaign email",
+          "deleted": "Deleted a campaign email",
+          "edited": "Edited a campaign email",
+          "moved": "Changed the status of a campaign email",
+          "sample-sent": "Sent a sample of a campaign email",
+          "scheduled": "Scheduled a campaign email",
+          "stopped": "Stopped a campaign email",
+          "unscheduled": "Cancelled the schedule of a campaign email"
+        },
+        "campaign-link": {
+          "changed": "Changed a campaign link",
+          "created": "Created a campaign link",
+          "removed": "Removed a campaign link"
+        },
+        "campaign-partner": {
+          "added": "Added a partner to a campaign",
+          "removed": "Removed a partner from a campaign",
+          "renamed": "Renamed a campaign partner"
+        },
+        "campaign": {
+          "content-changed": "Changed the site content of a campaign",
+          "created": "Created a campaign",
+          "deleted": "Deleted a campaign",
+          "edited": "Edited a campaign",
+          "ended": "Ended a campaign",
+          "promotions-changed": "Changed the promotions of a campaign",
+          "scheduled": "Scheduled a campaign",
+          "unscheduled": "Cancelled the schedule of a campaign"
+        },
+        "occasion-dates": {
+          "confirmed": "Confirmed the dates of an occasion"
+        },
+        "occasion": {
+          "added": "Added an occasion",
+          "changed": "Changed an occasion",
+          "removed": "Removed an occasion"
+        },
+        "seller-referral-link": {
+          "drawn": "Created a seller's referral link"
+        },
+        "seller-referral-terms": {
+          "published": "Published the terms of seller referrals"
+        },
+        "seller-referral": {
+          "decided": "Decided a seller referral",
+          "joined": "Joined through a seller's referral"
         }
       },
       "memberships": {
+        "buyer-club": {
+          "seeded": "Added the starting buyer club"
+        },
+        "member": {
+          "granted": "Gave a customer a club plan",
+          "paused": "Paused a customer's club plan",
+          "resumed": "Resumed a customer's club plan"
+        },
+        "members": {
+          "exported": "Exported the club members",
+          "move-undone": "Undid a move of club members",
+          "moved": "Moved several club members to a plan"
+        },
+        "override": {
+          "ended": "Ended a seller's plan exception",
+          "granted": "Gave a seller a plan exception"
+        },
+        "photo-studio-override": {
+          "granted": "Gave a seller a photo studio exception"
+        },
+        "plan-draft": {
+          "restored": "Restored an earlier version as a draft of a plan",
+          "saved": "Saved a draft of a plan"
+        },
+        "plan-entitlement": {
+          "changed": "Changed what a plan includes"
+        },
+        "plan-photo-studio": {
+          "changed": "Changed the photo studio limits of a plan"
+        },
+        "plan-schedule": {
+          "closed": "Closed the schedule of a plan",
+          "made": "Scheduled a plan"
+        },
+        "plan-version": {
+          "caught-up": "Matched a plan's version to its current values",
+          "published": "Published a plan"
+        },
+        "plan": {
+          "created": "Created a plan"
+        },
+        "program": {
+          "created": "Created a membership program",
+          "status-changed": "Changed the status of a membership program"
+        },
         "seller-plan": {
-          "changed": "Seller plan changed"
+          "changed": "Changed a seller's plan"
+        },
+        "seller-plans": {
+          "moved": "Moved the sellers' plans into the membership program",
+          "seeded": "Added the starting seller plans"
+        }
+      },
+      "notifications": {
+        "automatic-mail": {
+          "switched": "Turned an automatic email on or off",
+          "times-changed": "Changed the times of an automatic email"
+        },
+        "email-sending": {
+          "tested": "Sent a test of the email service"
+        },
+        "mail-block": {
+          "looked-up": "Looked up whether an email address is blocked",
+          "released": "Unblocked an email address"
+        },
+        "mail-text": {
+          "draft-discarded": "Discarded a draft of an email text",
+          "draft-saved": "Saved a draft of an email text",
+          "published": "Published an email text"
+        },
+        "mail-texts": {
+          "returned": "Returned every email text to the original",
+          "tested": "Sent a test of email texts"
+        },
+        "support-contact": {
+          "changed": "Changed the support contact"
+        }
+      },
+      "ordering": {
+        "customer-refunds": {
+          "exported": "Exported a customer's refunds"
+        },
+        "delivery-flag": {
+          "checked": "Checked a delivery problem of an order"
+        },
+        "delivery": {
+          "rebooked": "Booked another courier for an order"
+        },
+        "order": {
+          "cancel-requested": "Cancelled an order",
+          "note-added": "Added a note to an order"
+        },
+        "payment-window": {
+          "changed": "Changed the time allowed for payment"
+        },
+        "pickup-code": {
+          "reissued": "Created a new pickup code"
+        },
+        "refund-limit": {
+          "removed": "Removed a seller's refund limit",
+          "set": "Changed a seller's refund limit"
+        },
+        "refund": {
+          "requested": "Requested a refund",
+          "settled": "Recorded the result of a refund"
+        },
+        "saved-filter": {
+          "changed": "Changed a shared filter of an orders list",
+          "removed": "Removed a shared filter of an orders list",
+          "shared": "Shared a filter of an orders list"
+        },
+        "seller-order": {
+          "note-added": "Added a note to a seller's part of an order"
+        },
+        "ship-to-retention": {
+          "changed": "Changed how long delivery addresses are kept"
+        },
+        "ship-to": {
+          "purged": "Deleted the delivery addresses of old orders"
         }
       },
       "payments": {
         "connected-account": {
-          "checked": "Connected account checked"
+          "checked": "Checked a seller's payout account with Stripe"
+        },
+        "customer-disputes": {
+          "exported": "Exported a customer's disputes"
+        },
+        "customer-payments": {
+          "exported": "Exported a customer's payments"
         },
         "payout-account-reminder": {
-          "requested": "Payout account reminder requested"
+          "requested": "Reminded a seller about the payout account"
         },
         "payout-change": {
-          "recorded": "Payout change recorded",
-          "reported": "Payout change reported as not theirs"
+          "recorded": "Recorded a change of a seller's payout account",
+          "reported": "Reported a payout account change as not the owner's"
         },
         "payout-change-report": {
-          "withdrawn": "Payout change report taken back",
-          "resolved": "Payout change report settled"
+          "resolved": "Settled the report of a payout account change",
+          "withdrawn": "Took back the report of a payout account change"
         },
         "payout-pause": {
-          "failed": "Payout pause failed"
+          "failed": "Could not pause a seller's payouts"
         },
         "payout-schedule": {
-          "paused": "Payout schedule paused",
-          "resumed": "Payout schedule resumed"
+          "paused": "Paused a seller's payouts",
+          "resumed": "Resumed a seller's payouts"
+        },
+        "stripe-event": {
+          "rerun": "Ran a failed Stripe event again"
+        },
+        "transfer-permit": {
+          "granted": "Allowed a transfer above the limit"
+        },
+        "transfer": {
+          "abandoned": "Closed a transfer that was not sent",
+          "executed": "Sent a transfer to a seller",
+          "fence-breached": "Found a transfer that was thought not sent",
+          "reversal-recorded": "Recorded the reversal of a transfer"
+        }
+      },
+      "pricing": {
+        "cost": {
+          "cleared": "Cleared the cost of an offer",
+          "set": "Changed the cost of an offer"
+        },
+        "first-price": {
+          "checked": "Checked the first price of an offer",
+          "rechecked": "Checked an earlier first price again"
+        },
+        "offer-write": {
+          "refusals-suppressed": "Refused repeated price changes without listing each one",
+          "refused": "Refused a price change"
+        },
+        "price-hold": {
+          "approved": "Approved a held price",
+          "rejected": "Rejected a held price"
+        },
+        "regular-price": {
+          "accepted": "Changed a regular price",
+          "held": "Held a regular price for review",
+          "superseded": "Set aside a regular price that was waiting"
+        },
+        "series": {
+          "retired": "Closed the prices of a removed offer"
+        },
+        "special-price": {
+          "accepted": "Set a special price",
+          "held": "Held a special price for review",
+          "superseded": "Set aside a special price that was waiting",
+          "withdrawn": "Withdrew a special price"
+        }
+      },
+      "promotions": {
+        "apology-coupon": {
+          "approved": "Approved an apology coupon",
+          "declined": "Declined an apology coupon",
+          "given": "Gave a customer an apology coupon",
+          "requested": "Asked for approval of an apology coupon"
+        },
+        "batch-codes": {
+          "generated": "Created a batch of discount codes"
+        },
+        "co-funding": {
+          "changed": "Changed a seller's part in a shared campaign"
+        },
+        "coupon": {
+          "cancelled": "Cancelled a customer's coupon",
+          "granted": "Gave a customer a coupon"
+        },
+        "first-order-settings": {
+          "changed": "Changed the first order discount"
+        },
+        "free-shipping-mode": {
+          "changed": "Changed how free delivery works"
+        },
+        "free-shipping-threshold": {
+          "changed": "Changed the free delivery amount of an area"
+        },
+        "gift-coupon": {
+          "approved": "Approved a gift coupon",
+          "declined": "Declined a gift coupon",
+          "given": "Gave a customer a gift coupon",
+          "requested": "Asked for approval of a gift coupon"
+        },
+        "market-status": {
+          "changed": "Changed the status of promotions"
+        },
+        "promotion-limit": {
+          "approve": "Approved a change of a promotion limit",
+          "cancel": "Cancelled a change of a promotion limit",
+          "change": "Changed a promotion limit"
+        },
+        "promotion": {
+          "approval-declined": "Declined a promotion",
+          "approval-requested": "Asked for approval of a promotion",
+          "approved": "Approved a promotion",
+          "budget-changed": "Changed the budget of a promotion",
+          "created": "Created a promotion",
+          "edited": "Edited a promotion",
+          "paused": "Paused a promotion",
+          "resumed": "Resumed a promotion",
+          "stopped-for-budget": "Paused a promotion because the campaign budget ran out"
+        },
+        "referral-program": {
+          "published": "Published the customer referral program"
+        },
+        "referral": {
+          "refused": "Rejected a held customer referral",
+          "release-requested": "Asked to release a held customer referral",
+          "release-stopped": "Could not release a held customer referral",
+          "released": "Released a held customer referral",
+          "reopened": "Reopened a rejected customer referral"
+        },
+        "review": {
+          "decided": "Decided a seller's promotion in review"
+        },
+        "seller-free-shipping-threshold": {
+          "changed": "Changed the free delivery amount of a seller"
         }
       },
       "reporting": {
+        "deliveries": {
+          "exported": "Exported the deliveries list"
+        },
+        "delivery-report": {
+          "exported": "Exported the delivery cost report"
+        },
+        "marketplace-daily": {
+          "exported": "Exported the daily figures of the marketplace"
+        },
+        "month-end-package": {
+          "downloaded": "Downloaded a month end package",
+          "requested": "Requested a month end package"
+        },
+        "own-tax-report": {
+          "exported": "Exported Mondapac's own tax report"
+        },
+        "seller-daily": {
+          "exported": "Exported a seller's daily figures"
+        },
         "seller-goal": {
-          "changed": "Seller goal changed"
+          "changed": "Changed a seller's sales goal"
+        },
+        "seller-tax-report": {
+          "exported": "Exported the tax report of the sellers"
+        }
+      },
+      "reviews": {
+        "market-status": {
+          "changed": "Changed the status of reviews"
+        },
+        "review-photo": {
+          "removed": "Removed a photo from a review"
+        },
+        "review": {
+          "moderated": "Moderated a review"
+        }
+      },
+      "security": {
+        "alert": {
+          "acknowledged": "Acknowledged a security alert",
+          "resolved": "Resolved a security alert"
+        },
+        "audit-log": {
+          "entry-viewed": "Viewed a record of the audit log",
+          "viewed": "Viewed the audit log"
+        },
+        "backup": {
+          "failed": "Could not finish a backup or a restore test",
+          "made-on-request": "Created a backup on request",
+          "restored": "Restored the database from a backup",
+          "test-passed": "Passed a restore test of a backup"
         }
       },
       "sellers": {
         "activity-change-request": {
-          "close": "Activity change request closed",
-          "create": "Activity change request created"
+          "close": "Closed a seller's request to change activities",
+          "create": "Asked to change a seller's business activities"
+        },
+        "activity-change-requests": {
+          "exported": "Exported the requests to change activities"
         },
         "ai-access": {
-          "changed": "AI access changed"
+          "changed": "Changed a seller's access to AI tools"
         },
         "application-reminder": {
-          "sent": "Application reminder sent"
+          "sent": "Reminded a seller to finish the application"
         },
         "blog-access": {
-          "change": "Blog access changed"
+          "change": "Changed a seller's access to the blog"
         },
         "business-activities": {
-          "change": "Business activities changed"
+          "change": "Changed a seller's business activities"
         },
         "business-details": {
-          "viewed": "Business details viewed"
+          "viewed": "Viewed a seller's business details"
         },
         "business-identity": {
-          "read-for-invoice": "Business identity read for invoice"
+          "read-for-invoice": "Read a seller's business details for an invoice"
         },
         "category-proposals": {
-          "changed": "Category proposals changed"
+          "changed": "Changed whether a seller may propose categories"
         },
         "cultures": {
-          "attached-at-signup": "Cultures attached at signup"
+          "attached-at-signup": "Linked a new seller to cultures"
         },
         "handled-allergens": {
-          "changed": "Handled allergens changed"
+          "changed": "Changed the allergens a seller handles"
+        },
+        "minimum-order-limit": {
+          "cancel": "Cancelled a change of the highest minimum order",
+          "change": "Changed the highest minimum order sellers may set"
         },
         "minimum-order": {
-          "changed": "Minimum order changed"
+          "changed": "Changed a seller's minimum order"
         },
         "offer-review-full-review": {
-          "changed": "Offer review full review changed"
+          "changed": "Changed whether all of a seller's offers are reviewed"
         },
         "offer-review-stop": {
-          "changed": "Offer review stop changed"
+          "changed": "Turned the emergency stop of a seller's offers on or off"
         },
         "offer-review-trust": {
-          "changed": "Offer review trust changed"
+          "changed": "Changed whether a seller's offers are trusted"
         },
         "order-alerts": {
-          "changed": "Order alerts changed"
+          "changed": "Changed a seller's order alerts"
         },
         "pickup-address": {
-          "read-by-buyer": "Pickup address read by buyer"
+          "read-by-buyer": "Showed a buyer a seller's pickup address"
         },
         "pickup-details": {
-          "read-for-carrier": "Pickup details read for carrier"
+          "read-for-carrier": "Read a seller's pickup details for a courier"
         },
         "register": {
-          "manual-check-recorded": "Register manual check recorded",
-          "name-removed": "Register name removed",
-          "relookup-requested": "Register relookup requested"
+          "manual-check-recorded": "Recorded a check of a seller in the business register",
+          "name-removed": "Removed a seller's business register name",
+          "relookup-requested": "Looked up a seller in the business register again"
         },
         "seller-activity": {
-          "exported": "Seller activity exported"
+          "exported": "Exported a seller's activity"
         },
         "seller-file": {
-          "changes-requested": "Seller file changes requested",
-          "purged": "Seller file purged"
+          "changes-requested": "Asked a seller to change the application",
+          "purged": "Deleted an abandoned seller application"
+        },
+        "seller-map": {
+          "postcode-opened": "Viewed the sellers of a postcode on the map"
         },
         "seller": {
-          "service-area-moved": "Seller service area moved"
+          "service-area-moved": "Moved a seller to another service area"
+        },
+        "service-area": {
+          "archived": "Archived a service area",
+          "change": "Changed the names of a service area",
+          "created": "Created a service area",
+          "edited": "Edited a service area",
+          "fleets-seeded": "Added the starting couriers of a service area",
+          "seeded": "Added a starting service area",
+          "switched": "Turned sign-up or delivery in a service area on or off"
         },
         "store-hours": {
-          "changed": "Store hours changed"
+          "changed": "Changed a store's opening hours"
         },
         "store-image": {
-          "changed": "Store image changed"
+          "changed": "Changed a store picture"
         },
         "store-profile": {
-          "saved": "Store profile saved"
+          "saved": "Saved a store profile"
         },
         "store-status": {
-          "ended": "Store status ended",
-          "set": "Store status set"
+          "ended": "Ended a store's busy, paused or closed time",
+          "set": "Set a store as busy, paused or closed"
         },
         "tax-evidence": {
-          "downloaded": "Tax evidence downloaded",
-          "removed": "Tax evidence removed",
-          "uploaded": "Tax evidence uploaded"
+          "downloaded": "Downloaded a tax document of a seller",
+          "removed": "Removed a tax document of a seller",
+          "uploaded": "Uploaded a tax document of a seller"
         },
         "tax-registration": {
-          "changed": "Tax registration changed"
+          "changed": "Changed a seller's tax registration"
         },
         "tax-report": {
-          "closed": "Tax report closed",
-          "sent": "Tax report sent"
+          "closed": "Closed a seller's tax registration report",
+          "sent": "Reported a change of a seller's tax registration"
+        }
+      },
+      "settings": {
+        "admin-alerts-urgent": {
+          "changed": "Changed which admin alerts are urgent"
+        },
+        "ai-cap": {
+          "changed": "Changed an AI budget cap"
+        },
+        "ai-evaluation": {
+          "cancelled": "Cancelled an AI evaluation",
+          "requested": "Requested an AI evaluation"
+        },
+        "ai-in-house-model": {
+          "changed": "Changed an in-house AI model"
+        },
+        "ai-models": {
+          "changed": "Changed the AI models of a task"
+        },
+        "ai-playground": {
+          "run": "Ran a test in the AI playground"
+        },
+        "blocked-word-category": {
+          "archived": "Archived a blocked words category",
+          "edited": "Edited a blocked words category",
+          "made": "Created a blocked words category",
+          "restored": "Restored a blocked words category"
+        },
+        "blocked-word": {
+          "category-changed": "Moved a blocked word to another category"
+        },
+        "connection": {
+          "changed": "Changed a connection to an outside service",
+          "drafted": "Entered new values for an outside service"
+        },
+        "law-rule-hold": {
+          "decided": "Started or ended a legal hold on a law rule"
+        },
+        "law-rule-proposal": {
+          "made": "Proposed a change of a law rule",
+          "withdrawn": "Withdrew a proposed change of a law rule"
+        },
+        "law-rule": {
+          "cancelled": "Cancelled a change of a law rule",
+          "scheduled": "Scheduled a change of a law rule"
+        },
+        "market-setting": {
+          "changed": "Changed a market setting",
+          "number-changed": "Changed the number of a market setting"
+        },
+        "market-text-setting": {
+          "changed": "Changed the text of a market setting"
+        },
+        "monthly-revenue-target": {
+          "changed": "Changed the monthly sales target"
+        },
+        "order-acceptance-business-days": {
+          "changed": "Changed the business days for accepting orders"
+        },
+        "order-acceptance-hours": {
+          "changed": "Changed the business hours for accepting orders"
+        },
+        "reviews-blocked-word": {
+          "added": "Added a blocked word",
+          "removed": "Removed a blocked word"
+        },
+        "reviews-team-group": {
+          "changed": "Changed the customer group of the reviews team"
+        },
+        "store-hours-busy-steps": {
+          "changed": "Changed the extra minutes a busy store can choose"
+        },
+        "tax-seller-threshold": {
+          "changed": "Changed the tax registration threshold for sellers"
+        },
+        "tax-setting": {
+          "applied": "Approved a change of a tax setting",
+          "proposed": "Proposed a change of a tax setting",
+          "withdrawn": "Withdrew a proposed change of a tax setting"
         }
       },
       "shipping": {
+        "carrier-attempt": {
+          "clear": "Cleared a courier booking that got no answer"
+        },
+        "courier-invoice": {
+          "added": "Added a courier invoice",
+          "confirmed": "Confirmed a courier invoice",
+          "gst-entered": "Entered the GST of a courier invoice",
+          "lines-decided": "Decided the lines of a courier invoice",
+          "voided": "Voided a courier invoice"
+        },
+        "delivery-limit": {
+          "cancel": "Cancelled a change of a delivery limit",
+          "change": "Changed a delivery limit"
+        },
+        "delivery-settings": {
+          "changed": "Changed the delivery settings",
+          "reverted": "Returned the delivery settings to an earlier version"
+        },
+        "fleet-model": {
+          "activated": "Activated a courier choice model",
+          "activation-reverted": "Returned to the earlier courier choice model",
+          "created": "Created a courier choice model",
+          "edited": "Edited a courier choice model",
+          "reverted": "Returned a courier choice model to an earlier version"
+        },
+        "fleet-reliability": {
+          "reverted": "Returned a courier's reliability score to its earlier value",
+          "set": "Changed a courier's reliability score"
+        },
         "seller-delivery-methods": {
-          "reverted": "Seller delivery methods reverted",
-          "set": "Seller delivery methods set"
+          "reverted": "Returned a seller's delivery methods to an earlier version",
+          "set": "Changed a seller's delivery methods"
+        }
+      },
+      "storefront": {
+        "appearance": {
+          "changed": "Changed the appearance of the site"
+        },
+        "brand-references": {
+          "moved": "Moved the site's links to a merged brand"
+        },
+        "draft": {
+          "change": "Changed the draft of a page"
+        },
+        "footer": {
+          "draft-saved": "Saved a draft of the footer",
+          "published": "Published the footer",
+          "restored": "Restored an earlier version of the footer"
+        },
+        "mega-menu-settings": {
+          "changed": "Changed the mega menu settings",
+          "page-changed": "Changed the mega menu of a page"
+        },
+        "mega-menu": {
+          "archived": "Archived a mega menu",
+          "created": "Created a mega menu",
+          "draft-saved": "Saved a draft of a mega menu",
+          "published": "Published a mega menu",
+          "renamed": "Renamed a mega menu",
+          "restored": "Restored an earlier version of a mega menu"
+        },
+        "page-layout": {
+          "delete": "Deleted a saved page layout",
+          "save": "Saved a page layout"
+        },
+        "page": {
+          "archive": "Archived a page",
+          "create": "Created a page",
+          "delete": "Deleted a page",
+          "layout-convert": "Moved a page to the new layout",
+          "preview": "Created a preview link for a page",
+          "publish": "Published a page",
+          "schedule": "Scheduled a page",
+          "schedule-cancel": "Cancelled the schedule of a page",
+          "schedule-run": "Ran the schedule of a page",
+          "update": "Edited the details of a page"
+        },
+        "popup-settings": {
+          "changed": "Changed the popup settings"
+        },
+        "popup": {
+          "archive": "Archived a popup",
+          "create": "Created a popup",
+          "draft-change": "Changed the draft of a popup",
+          "duplicate": "Duplicated a popup",
+          "pause": "Paused a popup",
+          "preview": "Created a preview of a popup",
+          "publish": "Published a popup",
+          "restore": "Restored an earlier version of a popup",
+          "resume": "Resumed a popup",
+          "submit": "Sent a popup for review"
+        },
+        "search-settings": {
+          "changed": "Changed the site search settings"
+        },
+        "seo-image": {
+          "upload": "Uploaded a share picture for SEO"
+        },
+        "seo-settings": {
+          "changed": "Changed the SEO settings"
+        },
+        "showcase": {
+          "archive": "Archived a showcase",
+          "create": "Created a showcase",
+          "draft-change": "Changed the draft of a showcase",
+          "pause": "Paused a showcase",
+          "publish": "Published a showcase",
+          "resume": "Resumed a showcase",
+          "window-change": "Changed the dates of a showcase"
+        },
+        "site-icon": {
+          "change": "Changed the site icon"
+        },
+        "site-logo": {
+          "changed": "Changed the site logo",
+          "upload": "Uploaded a site logo"
+        },
+        "site-menu": {
+          "draft-saved": "Saved a draft of a site menu",
+          "published": "Published a site menu",
+          "restored": "Restored an earlier version of a site menu"
+        },
+        "slide-image": {
+          "upload": "Uploaded a slide picture"
+        },
+        "slide": {
+          "archive": "Archived a slide",
+          "create": "Created a slide",
+          "draft-change": "Changed the draft of a slide",
+          "pause": "Paused a slide",
+          "publish": "Published a slide",
+          "reorder": "Changed the order of the slides",
+          "resume": "Resumed a slide",
+          "submit": "Sent a slide for review"
+        },
+        "slider": {
+          "archived": "Archived a slider",
+          "created": "Created a slider",
+          "draft-saved": "Saved a draft of a slider",
+          "page-preview": "Created a page preview of a slider",
+          "paused": "Paused a slider",
+          "published": "Published a slider",
+          "renamed": "Renamed a slider",
+          "restored": "Restored an earlier version of a slider",
+          "resumed": "Resumed a slider",
+          "slide-switched": "Turned a slide of a slider on or off",
+          "slides-moved": "Moved the old slides into a slider",
+          "submitted": "Sent a slider for review"
+        }
+      },
+      "system-requests": {
+        "policy": {
+          "changed": "Changed which changes need a review"
+        },
+        "request": {
+          "approved": "Approved a system request",
+          "commented": "Commented on a system request",
+          "opened": "Opened a system request",
+          "reverted": "Reverted a system request"
+        }
+      },
+      "tax": {
+        "adviser-answer": {
+          "create": "Prepared an answer of the tax adviser",
+          "discard": "Discarded a prepared answer of the tax adviser",
+          "record": "Recorded an answer of the tax adviser",
+          "withdraw": "Withdrew an answer of the tax adviser"
+        },
+        "adviser-letter": {
+          "download": "Downloaded a letter of the tax adviser",
+          "upload": "Uploaded a letter of the tax adviser"
+        },
+        "own-registration": {
+          "create": "Prepared a change of Mondapac's tax registration",
+          "discard": "Discarded a prepared change of Mondapac's tax registration",
+          "record": "Recorded a change of Mondapac's tax registration",
+          "withdraw": "Withdrew a change of Mondapac's tax registration"
+        },
+        "rate-version": {
+          "cancel": "Cancelled a scheduled change of the tax rates",
+          "create": "Created a draft of the tax rates",
+          "discard": "Discarded a draft of the tax rates",
+          "schedule": "Scheduled a change of the tax rates",
+          "update": "Edited a draft of the tax rates"
+        },
+        "strategy": {
+          "activate": "Activated a tax strategy",
+          "create": "Created a tax strategy",
+          "deactivate": "Deactivated a tax strategy",
+          "delete": "Deleted a tax strategy",
+          "update": "Edited a tax strategy"
+        }
+      },
+      "wallet": {
+        "admin-credit": {
+          "approved": "Approved store credit for a customer",
+          "expired": "Closed an expired request for store credit",
+          "issued": "Gave a customer store credit",
+          "rejected": "Rejected store credit for a customer",
+          "requested": "Asked for approval of store credit",
+          "taken-back": "Took back store credit given by an admin"
+        },
+        "credit-settlement": {
+          "approved": "Approved a settlement of store credit",
+          "expired": "Closed an expired settlement of store credit",
+          "rejected": "Rejected a settlement of store credit",
+          "requested": "Asked for approval to settle store credit"
+        },
+        "customer-credit": {
+          "settled": "Settled a customer's store credit"
+        },
+        "limit": {
+          "approved": "Approved a change of a store credit limit",
+          "cancelled": "Cancelled a change of a store credit limit",
+          "requested": "Asked to change a store credit limit"
+        },
+        "market-status": {
+          "changed": "Changed the status of store credit",
+          "reverted": "Returned store credit to its earlier status"
+        },
+        "order-credit": {
+          "returned": "Returned the store credit of an order"
+        },
+        "promotion-credit": {
+          "taken-back": "Took back store credit from a promotion"
         }
       }
     },
@@ -49533,6 +50952,8 @@
         "alerts-saved-filter": "Alerts saved filter",
         "alerts": "Alerts",
         "audit-log": "Audit log",
+        "backups-saved-filter": "Backups saved filter",
+        "backups": "Backups",
         "centre": "Centre"
       },
       "sellers": {
@@ -49672,6 +51093,964 @@
       "stats": "Stats",
       "view": "View",
       "write": "Write"
+    },
+    "target-type": {
+      "agents": {
+        "agent": "Agent",
+        "join-code": "Agent join code"
+      },
+      "assistant": {
+        "seller-conversation": "Seller assistant chat",
+        "seller-settings": "Seller assistant settings",
+        "settings": "Buyer assistant settings"
+      },
+      "blog": {
+        "category": "Blog category",
+        "media": "Blog picture",
+        "post": "Blog post",
+        "tag": "Blog tag"
+      },
+      "catalog": {
+        "attribute-definition": "Attribute",
+        "attribute-family": "Attribute set",
+        "attribute-import": "Attribute import",
+        "attribute-value-suggestion": "Suggested attribute value",
+        "brand": "Brand",
+        "brand-image": "Brand picture",
+        "category": "Category attributes",
+        "category-proposal": "Proposed category",
+        "category-tree-import": "Category tree import",
+        "culture": "Culture",
+        "ignored-brand-name": "Ignored brand name",
+        "missing-details-email": "Missing details email",
+        "offer": "Offer",
+        "photo-studio": "Photo studio",
+        "platform-category": "Platform category",
+        "platform-import": "Platform product import",
+        "product": "Product",
+        "product-tax-correction": "Product tax correction",
+        "saved-filter": "Catalogue list filter",
+        "seller-category": "Seller category",
+        "seller-category-exception": "Extra category of a seller",
+        "seller-import": "Seller product import",
+        "seller-review-standing": "Offer review status of a seller",
+        "topic-suggestion": "Suggested tag",
+        "variant-request": "Variant request",
+        "variant-type": "Variant type"
+      },
+      "certification": {
+        "claim-policy": "Certificate rule",
+        "issuer": "Certificate issuer",
+        "issuer-request": "Issuer request",
+        "product-certification": "Product certificate",
+        "relaxation-proposal": "Certificate rule proposal",
+        "retired-category": "Retired category",
+        "seller-certification": "Seller certificate",
+        "type": "Certificate type",
+        "type-approval-rule": "Certificate type approval rule"
+      },
+      "commission-payouts": {
+        "category-difference-version": "Category commission",
+        "commission-reward": "Commission reward",
+        "dispute-case": "Dispute",
+        "dispute-decision": "Dispute decision",
+        "held-money": "Held money",
+        "market-commission-version": "Standard commission",
+        "money-difference": "Money check difference",
+        "payout": "Payout",
+        "payout-hold": "Payout hold",
+        "reward-source": "Source of commission rewards",
+        "seller-commission-rate": "Seller commission",
+        "seller-payout-terms": "Seller payout terms",
+        "seller-setting-version": "Seller commission or payout setting"
+      },
+      "customers": {
+        "account-deletion-request": "Account deletion",
+        "account-deletion-settings": "Account deletion settings",
+        "customer": "Customer",
+        "customer-group": "Customer group",
+        "customers-export": "Customer list",
+        "food-preferences": "Food preferences",
+        "saved-filter": "Customers list filter",
+        "seller-attributions-export": "Sellers' own customers",
+        "seller-customers": "Seller's customers",
+        "seller-invite-link": "Seller invite link"
+      },
+      "identity": {
+        "account": "Account",
+        "invitation": "Invitation",
+        "role": "Role",
+        "second-factor": "Two-step sign-in",
+        "seller-access": "Seller access"
+      },
+      "languages": {
+        "market-language": "Site language",
+        "panel-language": "Panel language",
+        "preview": "Language preview",
+        "site-legal-sign-off": "Approval of the legal pages",
+        "translation": "Translation",
+        "translator-scope": "Translator limits"
+      },
+      "lists": {
+        "saved-filter": "List filter"
+      },
+      "loyalty": {
+        "points-account": "Points account",
+        "points-limit": "Points limit",
+        "program": "Points program",
+        "shop-points": "Seller extra points"
+      },
+      "marketing": {
+        "campaign": "Campaign",
+        "campaign-email": "Campaign email",
+        "campaign-link": "Campaign link",
+        "campaign-partner": "Campaign partner",
+        "occasion": "Occasion",
+        "occasion-dates": "Occasion dates",
+        "seller-referral": "Seller referral",
+        "seller-referral-link": "Seller referral link",
+        "seller-referral-terms": "Seller referral terms"
+      },
+      "memberships": {
+        "member": "Club member",
+        "member-export": "Club members list",
+        "member-move": "Move of club members",
+        "override": "Plan exception",
+        "plan": "Plan",
+        "plan-entitlement": "Plan feature",
+        "program": "Membership program",
+        "seller-plan": "Seller plan"
+      },
+      "notifications": {
+        "automatic-mail": "Automatic email",
+        "email-sending-test": "Test of the email service",
+        "mail-block": "Blocked email address",
+        "mail-text": "Email text",
+        "mail-texts-return": "Return of all email texts",
+        "mail-texts-test": "Test of email texts",
+        "support-contact": "Support contact"
+      },
+      "ordering": {
+        "customer-account": "Customer refunds",
+        "order": "Order",
+        "payment-window": "Payment time",
+        "refund": "Refund",
+        "saved-filter": "Orders list filter",
+        "seller-order": "Seller order",
+        "seller-refund-limit": "Seller refund limit",
+        "ship-to-retention": "Delivery address storage time"
+      },
+      "payments": {
+        "connected-account": "Payout account",
+        "customer-account": "Customer payments",
+        "stripe-event-rerun": "Stripe event",
+        "transfer-execution": "Transfer",
+        "transfer-permit": "Transfer permission"
+      },
+      "pricing": {
+        "cost-series": "Offer cost",
+        "offer": "Offer price",
+        "price-series": "Price history",
+        "write-refusal-actor": "Refused price changes"
+      },
+      "promotions": {
+        "apology-coupon": "Apology coupon",
+        "coupon": "Coupon",
+        "first-order-settings": "First order discount",
+        "free-shipping-mode": "Free delivery settings",
+        "free-shipping-threshold": "Free delivery amount of an area",
+        "gift-coupon": "Gift coupon",
+        "market-settings": "Promotions settings",
+        "promotion": "Promotion",
+        "promotion-limit": "Promotion limit",
+        "promotion-review": "Promotion review",
+        "referral": "Customer referral",
+        "referral-program": "Customer referral program",
+        "seller-free-shipping-threshold": "Free delivery amount of a seller"
+      },
+      "reporting": {
+        "marketplace-report": "Marketplace report",
+        "month-end-package": "Month end package",
+        "seller-goal": "Seller sales goal",
+        "seller-report": "Seller report"
+      },
+      "reviews": {
+        "market-settings": "Reviews settings",
+        "product-review": "Product review"
+      },
+      "security": {
+        "alert": "Security alert",
+        "audit-log": "Audit log",
+        "audit-log-entry": "Audit log record",
+        "backup-run": "Backup run"
+      },
+      "sellers": {
+        "activity-change-requests": "Requests to change activities",
+        "minimum-order-limit": "Minimum order limit",
+        "seller": "Seller",
+        "seller-map": "Seller map",
+        "service-area": "Service area"
+      },
+      "settings": {
+        "ai-evaluation-run": "AI evaluation",
+        "ai-playground": "AI playground",
+        "blocked-word-category": "Blocked words category",
+        "connection": "Outside service",
+        "connection-draft": "Draft for an outside service",
+        "law-rule-hold": "Legal hold",
+        "law-rule-proposal": "Law rule proposal",
+        "law-rule-version": "Law rule",
+        "market-setting": "Market setting",
+        "reviews-blocked-word": "Blocked word",
+        "tax-setting-proposal": "Tax setting"
+      },
+      "shipping": {
+        "carrier-attempt": "Courier booking",
+        "courier-invoice": "Courier invoice",
+        "delivery-limit": "Delivery limit",
+        "delivery-settings": "Delivery settings",
+        "fleet-reliability": "Courier reliability score",
+        "fleet-selection-assignment": "Active courier choice model",
+        "fleet-selection-model": "Courier choice model",
+        "seller-delivery-methods": "Seller delivery methods"
+      },
+      "storefront": {
+        "appearance-look": "Site appearance",
+        "brand-references": "Site links to a brand",
+        "footer": "Footer",
+        "mega-menu": "Mega menu",
+        "mega-menu-settings": "Mega menu settings",
+        "page": "Page",
+        "page-layout": "Page layout",
+        "popup": "Popup",
+        "popup-preview": "Popup preview",
+        "popup-settings": "Popup settings",
+        "search-settings": "Site search settings",
+        "seo-image": "SEO share picture",
+        "seo-settings": "SEO settings",
+        "showcase": "Showcase",
+        "site-icon": "Site icon",
+        "site-logo": "Site logo",
+        "site-logo-image": "Site logo picture",
+        "site-menu": "Site menu",
+        "slide": "Slide",
+        "slide-image": "Slide picture",
+        "slide-order": "Order of the slides",
+        "slider": "Slider"
+      },
+      "system-requests": {
+        "policy": "Review policy",
+        "request": "System request"
+      },
+      "tax": {
+        "adviser-answer": "Tax adviser answer",
+        "adviser-letter": "Tax adviser letter",
+        "own-registration": "Mondapac's tax registration",
+        "rate-version": "Tax rates",
+        "strategy": "Tax strategy"
+      },
+      "wallet": {
+        "admin-credit-request": "Store credit request",
+        "credit-settlement": "Store credit settlement",
+        "limit-version": "Store credit limit",
+        "market-settings": "Store credit settings",
+        "order-credit": "Store credit of an order",
+        "promotion-credit": "Promotional credit"
+      }
+    },
+    "audit-field": {
+      "above-limit-reason": "Reason above the limit",
+      "acceptance-id": "Acceptance ID",
+      "account-id": "Account ID",
+      "accreditation-number-given": "Accreditation number given",
+      "action": "Action",
+      "activities-budget": "Points budget for activities",
+      "activities-month-cap": "Monthly points limit for activities",
+      "activities-on": "Number of activities switched on",
+      "activities-relinked": "Business activities moved",
+      "activities-unlinked": "Business activities unlinked",
+      "added": "Added",
+      "added-keys": "Permissions added",
+      "added-tag-ids": "Added tag IDs",
+      "address-id": "Address ID",
+      "affected-certificates": "Certificates affected",
+      "after-payout-id": "Previous payout ID",
+      "aliases-added": "Other spellings added",
+      "alt-changed": "Picture description changed",
+      "amount": "Amount",
+      "anchor-amount": "Comparison price",
+      "anchor-record-id": "Comparison price record ID",
+      "applies-to-members": "Applies to current members",
+      "approval-id": "Approval ID",
+      "approval-reason": "Reason for approval",
+      "approved": "Approved",
+      "archived": "Archived",
+      "area": "Area",
+      "area-count": "Number of areas",
+      "area-days": "Period counted for the area",
+      "area-id": "Area ID",
+      "as-draft": "Saved as drafts",
+      "asked": "Asked for by a person",
+      "asked-at": "Asked",
+      "attempts-before": "Attempts before",
+      "attention": "Problem",
+      "attribute-count": "Number of attributes",
+      "audience": "Audience",
+      "author": "Written by",
+      "axis-count": "Number of variant types",
+      "background-rgb": "Background colour",
+      "badge-changed": "Badge changed",
+      "band-percent": "Allowed price difference",
+      "base-number": "Based on version",
+      "base-rate": "Standard points rate",
+      "basis-id": "Basis ID",
+      "batch-id": "Batch ID",
+      "batch-version": "Batch version",
+      "bearer": "Paid by",
+      "below-market-rate": "Below the standard rate",
+      "blocked": "Blocked",
+      "blocks": "Blocks removed",
+      "bound-subject-id": "Linked seller or agent ID",
+      "brand-back": "Brand restored",
+      "breakdown": "Split by",
+      "budget": "Budget",
+      "businesses": "Businesses compared",
+      "businesses-needed": "Businesses needed",
+      "byte-size": "File size",
+      "campaign-id": "Campaign ID",
+      "cancelled": "Cancelled",
+      "cap": "Limit",
+      "cap-amount": "Highest amount",
+      "capabilities": "AI tasks tested",
+      "cascaded": "Subcategories also changed",
+      "categories-changed": "Categories changed",
+      "category-count": "Number of categories",
+      "category-days": "Period counted for the categories",
+      "category-id": "Category ID",
+      "category-ids": "Category IDs",
+      "category-rates-bps": "Category rates",
+      "cause": "Cause",
+      "certification-mark": "Certificate mark",
+      "change": "Change",
+      "change-id": "Change ID",
+      "channel": "Channel",
+      "check": "Check",
+      "check-id": "Check ID",
+      "children-moved": "Subcategories moved",
+      "choice": "Choice",
+      "choices": "Choices",
+      "chosen-count": "Items chosen",
+      "claim-terms-changed": "Claim words changed",
+      "cleared": "Cleared",
+      "code-id": "Code ID",
+      "combinable": "Can be combined",
+      "comment-count": "Number of comments",
+      "commission-rate-bps": "Tax rate on commission",
+      "complete": "Complete",
+      "confirmed-offer-count": "Offers confirmed",
+      "consent-source": "Consent given in",
+      "consent-version": "Consent text version",
+      "contact-id": "Contact ID",
+      "contains-count": "\"Contains\" allergens",
+      "content": "Content",
+      "content-ids": "Content IDs",
+      "content-version": "Content version",
+      "copied": "Copied",
+      "copied-from": "Copied from ID",
+      "correction-id": "Correction ID",
+      "costs": "Costs included",
+      "counted-count": "Lines counted",
+      "coupon-id": "Coupon ID",
+      "coverage-changed": "Covered products changed",
+      "coverage-entries": "Covered products",
+      "created": "Created",
+      "credit": "Store credit",
+      "credit-note-id": "Credit note ID",
+      "credit-request-id": "Store credit request ID",
+      "customer-account-id": "Customer account ID",
+      "customers": "Customers included",
+      "cutoff": "Older than",
+      "cutout-mode": "Cutout mode",
+      "cutouts-per-month": "Cutouts per month",
+      "daily-cap": "Daily limit",
+      "daily-spend-cap-micro-usd": "Daily spend cap",
+      "daily-spend-cap-usd-cents": "Daily spend cap",
+      "data-type": "Data type",
+      "days": "Days",
+      "decision": "Decision",
+      "decision-id": "Decision ID",
+      "decline-reason": "Reason for declining",
+      "default": "Standard amount",
+      "default-menu-id": "Default menu ID",
+      "default-rate-bps": "Standard tax rate",
+      "definition-id": "Attribute ID",
+      "definition-version": "Attribute version",
+      "deleted": "Deleted",
+      "delivery": "Delivery",
+      "delivery-rate-bps": "Tax rate on delivery",
+      "described-changed": "Description changed",
+      "diet-review-id": "Diet review ID",
+      "difference-accepted": "Difference accepted",
+      "difference-bps": "Difference from the standard rate",
+      "difference-days": "Time to fix a difference",
+      "display-style": "Display style",
+      "dispute-id": "Dispute ID",
+      "disputed-count": "Lines disputed",
+      "document-id": "Document ID",
+      "documents": "Number of documents",
+      "doubtful": "Doubtful texts",
+      "draft-id": "Draft ID",
+      "draft-rows": "Draft rows",
+      "drafts": "Drafts",
+      "effect-bps": "Effect on the rate",
+      "effective": "Amount in effect",
+      "effective-at": "In effect from",
+      "effective-from": "In effect from",
+      "ends-with-offer": "Ends with the offer",
+      "entitlement-key": "Plan feature",
+      "entry-count": "Number of entries",
+      "error-rows": "Rows with errors",
+      "estimate-micro-usd": "Estimated cost",
+      "event-status": "Event status",
+      "excluded-count": "Items left out",
+      "expired": "Expired amount",
+      "expires-at": "Expires",
+      "expiry-months": "Points expire after",
+      "extra-minutes": "Extra time",
+      "failed": "Failed",
+      "failed-attempts": "Failed tries",
+      "families": "Models tested",
+      "featured": "Featured",
+      "fields": "Fields",
+      "file-requirements-added": "File requirements added",
+      "files-per-month": "Files per month",
+      "fill-percent": "Product size in the photo",
+      "filter-count": "Number of filters",
+      "findings": "Findings",
+      "first-save": "First save",
+      "fleet": "Courier",
+      "fleet-count": "Number of couriers",
+      "fleets": "Couriers changed",
+      "floor-bps": "Lowest commission rate",
+      "focus-changed": "Focus point changed",
+      "followed-version-id": "Earlier version ID",
+      "follows-id": "Earlier version ID",
+      "forced": "Must stay original",
+      "free-delivery": "Free delivery",
+      "from": "Copied from",
+      "from-category-id": "Earlier category ID",
+      "from-number": "From version",
+      "from-revision": "From revision",
+      "from-version-no": "From version",
+      "funding": "Paid by",
+      "gift-min-spend": "Minimum spend for the gift",
+      "gift-product-id": "Gift product ID",
+      "gift-units": "Gift quantity",
+      "goal-days": "Time to reach the goal",
+      "goods-target": "Applies to",
+      "grant-journal-id": "Store credit entry ID",
+      "group-count": "Number of groups",
+      "group-id": "Customer group ID",
+      "group-size": "Brands in the group",
+      "gst-minor": "GST",
+      "had-row": "Was set before",
+      "handling": "Handling",
+      "has-code": "Has a code",
+      "has-end": "Has an end",
+      "has-feature-set": "Has a feature set",
+      "has-mobile": "Has a mobile picture",
+      "has-return": "Has a return date",
+      "has-row": "Is set",
+      "has-start": "Has a start",
+      "height": "Height in pixels",
+      "held": "On hold",
+      "held-for": "Held because of",
+      "hidden": "Hidden",
+      "history-ids": "History entry IDs",
+      "hold-days-carrier": "Hold after a courier delivery",
+      "hold-days-seller-click": "Hold after the seller marks it delivered",
+      "hold-reasons": "Reasons for the hold",
+      "hold-seq": "Hold number",
+      "hold-with-cart": "Hold back while the cart has items",
+      "home-draft": "Home page draft changed",
+      "home-version-no": "Home page version",
+      "hours-from-minute": "From time",
+      "hours-until-minute": "Until time",
+      "hours-weekdays": "Weekdays",
+      "human-review": "Only texts that need a human review",
+      "images-changed": "Pictures changed",
+      "in-force-answer-id": "Answer in force ID",
+      "in-force-period-id": "Period in force ID",
+      "include-products": "Include products",
+      "include-subcategories": "Include subcategories",
+      "invisible-mark": "Invisible mark",
+      "invitation-id": "Invitation ID",
+      "is-default": "Default",
+      "is-on": "Switched on",
+      "issued-by": "Issued by account ID",
+      "issuer-id": "Issuer ID",
+      "item-count": "Number of items",
+      "job-id": "Job ID",
+      "journal-id": "Store credit entry ID",
+      "kept-months": "Kept for",
+      "kept-session-id": "Kept session ID",
+      "kinds": "Kinds",
+      "language": "Language",
+      "languages": "Languages",
+      "last-change-at": "Last change in the backup",
+      "last-order-older-than-days": "Last order older than",
+      "last-order-within-days": "Last order within",
+      "late": "Ran late",
+      "layout": "Layout",
+      "lead-days": "Notice before it starts",
+      "lead-weeks": "Preparation time",
+      "left": "Left unchanged",
+      "legal-pages-signed": "Legal pages approved",
+      "length": "Length in characters",
+      "letter-id": "Letter ID",
+      "level": "Level",
+      "level-minor": "Alert amount",
+      "lifetime-seconds": "Valid for",
+      "limit": "Limit",
+      "limit-together": "Limit for all buyers",
+      "line-count": "Number of lines",
+      "line-ids": "Line IDs",
+      "link-count": "Number of links",
+      "link-id": "Link ID",
+      "linked-type": "Linked to",
+      "list": "List",
+      "list-key": "List",
+      "live": "Live",
+      "live-segment-use": "Used by a live promotion",
+      "local-minute": "Time of day",
+      "locale-count": "Number of languages",
+      "looks-fine": "Marked as fine",
+      "loss-bearer": "Loss paid by",
+      "loss-reason-code": "Reason for the loss",
+      "mails": "Number of emails",
+      "mapped-value-count": "Values matched",
+      "market-rate-bps": "Standard commission rate",
+      "max-amount": "Highest amount",
+      "max-count": "Highest number",
+      "max-rewarded-per-referrer": "Highest number of rewards per customer",
+      "max-uses": "Highest number of uses",
+      "max-uses-per-account": "Highest number of uses per account",
+      "max-uses-per-customer": "Highest number of uses per customer",
+      "may-contain-count": "\"May contain\" allergens",
+      "menu-id": "Menu ID",
+      "menu-page-count": "Menu pages changed",
+      "merged-into-id": "Merged into ID",
+      "merged-value-count": "Values merged",
+      "message-set": "Message set",
+      "messages-per-month": "Messages per month",
+      "micro-usd": "Budget cap",
+      "min-first-order": "Minimum first order",
+      "min-spend": "Minimum spend",
+      "minimum-age": "Minimum age",
+      "minute-of-day": "Time of day",
+      "minutes": "Duration",
+      "misconduct": "Misconduct",
+      "mode": "Mode",
+      "model-id": "Model ID",
+      "models": "Number of models",
+      "module": "Page section",
+      "module-count": "Number of page sections",
+      "money": "Amount",
+      "monthly-budget": "Monthly budget",
+      "monthly-spend-cap-usd-cents": "Monthly spend cap",
+      "months": "Duration",
+      "name-changed": "Name changed",
+      "names-changed": "Names changed",
+      "names-restored": "Names restored",
+      "names-set": "Names set",
+      "native-reviewed": "Read by a native reader",
+      "navigation": "Shown in the navigation",
+      "needs-approval": "Needs approval",
+      "no-gst": "No GST",
+      "not-before": "Not before",
+      "note-given": "Note given",
+      "note-id": "Note ID",
+      "notice-hours": "Notice given",
+      "occasion-year": "Occasion year",
+      "off-count": "Slides switched off",
+      "off-offer-count": "Offers switched off",
+      "offer-count": "Number of offers",
+      "offer-id": "Offer ID",
+      "offered-keys": "Permissions offered",
+      "offers-cleared": "Offers cleared",
+      "one-area": "One area only",
+      "open": "Open",
+      "operation": "Operation",
+      "opted-in": "Joined",
+      "option-order": "Order of the options",
+      "optional-count": "Optional attributes",
+      "order-changed": "Order changed",
+      "order-id": "Order ID",
+      "orders-max": "Highest number of orders",
+      "orders-min": "Lowest number of orders",
+      "origin-country-changed": "Country of origin changed",
+      "other-submission-ids": "Other application IDs",
+      "outline": "Map outline",
+      "over-limit": "Above the limit of",
+      "own-status": "Registration status",
+      "owned-by-actor": "Own filter",
+      "owner-account-id": "Owner account ID",
+      "owner-seller-id": "Owner seller ID",
+      "owner-type": "Owner",
+      "pack-date-ends-at": "Date on the pack",
+      "pack-date-kind": "Kind of date on the pack",
+      "page": "Page",
+      "page-changed": "Page changed",
+      "page-count": "Number of pages",
+      "page-id": "Page ID",
+      "page-key": "Page",
+      "page-kind": "Kind of page",
+      "page-version-no": "Page version",
+      "pages": "Pages",
+      "parent-changed": "Parent changed",
+      "part": "Part",
+      "part-amounts": "Amounts of the parts",
+      "part-count": "Number of parts",
+      "part-ids": "Part IDs",
+      "part-no": "Part number",
+      "parts-voided": "Parts stopped",
+      "path": "Path",
+      "paused": "Paused",
+      "paused-by": "Paused by",
+      "payout-id": "Payout ID",
+      "per-major": "Extra points per currency unit",
+      "percent-bps": "Discount",
+      "period": "Period",
+      "photo-id": "Photo ID",
+      "pinned-count": "Pinned items",
+      "pins-changed": "Pinned items changed",
+      "placement-count": "Number of sections",
+      "plans": "Number of plans",
+      "platform-split-bps": "Share paid by the platform",
+      "policy-version": "Policy version",
+      "population": "Kind of account",
+      "post-review": "Check after publishing",
+      "post-review-id": "Check after publishing ID",
+      "postcode": "Postcode",
+      "postcode-count": "Number of postcodes",
+      "postcode-entries": "Postcode entries",
+      "postcodes": "Postcodes changed",
+      "previous-record-id": "Earlier price ID",
+      "previous-revision-id": "Earlier revision ID",
+      "price-per100-minor": "Price of 100 extra points",
+      "price-rows": "Price rows",
+      "product-count": "Number of products",
+      "product-id": "Product ID",
+      "products-back": "Products returned",
+      "products-kept": "Products kept",
+      "products-linked": "Products linked",
+      "products-moved": "Products moved",
+      "products-unlinked": "Products unlinked",
+      "program-id": "Program ID",
+      "promo": "Promotional credit",
+      "promotion-id": "Promotion ID",
+      "promotion-ids": "Promotion IDs",
+      "promotion-status": "Promotion status",
+      "proposal-id": "Proposal ID",
+      "proposal-version": "Proposal version",
+      "proposed-by": "Proposed by account ID",
+      "proposed-by-seller": "Proposed by a seller",
+      "published": "Published",
+      "published-revision-id": "Published revision ID",
+      "qualify-within-days": "Time to qualify",
+      "quota-used": "Quota used",
+      "raised-budget": "Raised budget",
+      "range-end": "End of the period",
+      "range-start": "Start of the period",
+      "rank": "Rank",
+      "rate-bps": "Rate",
+      "rate-rows": "Points rates",
+      "ready-prep-minutes": "Preparation time",
+      "reason-code": "Reason",
+      "reason-text-given": "Reason text given",
+      "recent-orders-days": "Period counted for recent orders",
+      "recent-orders-min": "Lowest number of recent orders",
+      "recommended-count": "Recommended attributes",
+      "record-id": "Price record ID",
+      "recurring": "Repeats",
+      "redirected": "Old address redirects",
+      "reduction-bps": "Commission reduction",
+      "referee-coupon": "Coupon for the new customer",
+      "referee-coupon-days": "New customer's coupon valid for",
+      "referee-coupon-promotion-id": "New customer's coupon promotion ID",
+      "referee-credit": "Store credit for the new customer",
+      "referee-points": "Points for the new customer",
+      "referee-points-worth": "Value of the new customer's points",
+      "reference-amount": "Reference price",
+      "referrer-amount": "Amount for the referring seller",
+      "referrer-amount-months": "Referring seller's amount valid for",
+      "referrer-coupon": "Coupon for the referring customer",
+      "referrer-coupon-days": "Referring customer's coupon valid for",
+      "referrer-coupon-promotion-id": "Referring customer's coupon promotion ID",
+      "referrer-credit": "Store credit for the referring customer",
+      "referrer-points": "Points for the referring customer",
+      "referrer-points-worth": "Value of the referring customer's points",
+      "referrer-rate-bps": "Rate reduction for the referring seller",
+      "referrer-rate-cap": "Limit of the referring seller's reduction",
+      "referrer-rate-months": "Referring seller's reduction valid for",
+      "referrer-rewarded": "Referring seller rewarded",
+      "referring-seller-id": "Referring seller ID",
+      "refund": "Refund credit",
+      "refund-count": "Number of refunds",
+      "refund-outcome": "Refund outcome",
+      "refused": "Refused",
+      "refused-at": "Refused",
+      "refused-for": "Refused because of",
+      "region": "Region changed",
+      "region-no": "Region number",
+      "reject-reason": "Reason for rejecting",
+      "rejection-reason": "Reason for rejecting",
+      "relaxation-request-id": "Rule request ID",
+      "release-check": "Ticked by the release check",
+      "release-reason": "Reason for the release",
+      "removed": "Removed",
+      "removed-keys": "Permissions removed",
+      "renamed": "Renamed",
+      "reopened-by": "Reopened by account ID",
+      "replaced": "Replaced",
+      "replaced-active": "Replaced the active one",
+      "replaced-link-id": "Replaced link ID",
+      "replaced-proposal-id": "Replaced proposal ID",
+      "replaced-registered": "Registered before",
+      "replaced-starts-at": "Earlier start",
+      "replaces-id": "Replaces ID",
+      "request-id": "Request ID",
+      "requested": "Photos requested",
+      "requested-by": "Requested by account ID",
+      "requested-by-account-id": "Requested by account ID",
+      "required-certification-type-changed": "Required certificate changed",
+      "required-count": "Required attributes",
+      "required-relaxed": "Attributes no longer required",
+      "requires-certification": "Requires a certificate",
+      "resolution": "Resolution",
+      "rest-days": "Time between popups",
+      "restored": "Restored",
+      "restored-from": "Restored from version",
+      "restored-revision-id": "Restored revision ID",
+      "result": "Result",
+      "retention-days": "Kept for",
+      "retouch-strength": "Retouch strength",
+      "reversal": "Changes an earlier decision",
+      "review-due-at": "Review due",
+      "review-due-days": "Time to review",
+      "revision-ids": "Revision IDs",
+      "reward-amount": "Discount amount",
+      "reward-bps": "Discount rate",
+      "reward-kind": "Kind of discount",
+      "rewards-on": "Number of rewards switched on",
+      "risk": "Risk",
+      "rows": "Rows",
+      "rows-per-file": "Rows per file",
+      "rule-changed": "Rule changed",
+      "same-day-cutoff-minutes": "Same day cut-off time",
+      "sample": "Texts sampled",
+      "sampled": "Picked at random",
+      "samples": "Samples",
+      "saved": "Saved",
+      "scheduled-at": "Scheduled for",
+      "scheduled-days-ahead": "Can be booked ahead",
+      "scheduled-for": "Scheduled for",
+      "scheduled-window-minutes": "Delivery window",
+      "scope": "Scope",
+      "scope-id": "Scope ID",
+      "score": "Reliability score",
+      "second-admin-required": "Second admin required",
+      "section": "Section",
+      "section-count": "Number of sections",
+      "seed-version": "Starting version",
+      "seen": "Pages checked",
+      "seen-version": "Version seen",
+      "segment-kind": "Kind of customers",
+      "segment-min-days": "Least time since the last order",
+      "self-approved": "Approved own work",
+      "seller-category-id": "Seller category ID",
+      "seller-count": "Number of sellers",
+      "seller-default": "Standard amount for sellers",
+      "seller-help-count": "Help texts for sellers",
+      "seller-id": "Seller ID",
+      "seller-onboarding": "Seller sign-up",
+      "sellers": "Number of sellers",
+      "sellers-moved": "Sellers moved",
+      "send-at": "Sends at",
+      "sensitive": "Sensitive texts",
+      "seo-changed": "SEO texts changed",
+      "seo-description-set": "SEO description set",
+      "seo-title-set": "SEO title set",
+      "service": "Service",
+      "session-id": "Session ID",
+      "set": "Set",
+      "setting-version": "Setting version",
+      "settings-version": "Settings version",
+      "severity": "Severity",
+      "shadow-strength": "Shadow strength",
+      "shop-amount": "Amount for the new seller",
+      "shop-amount-months": "New seller's amount valid for",
+      "shop-rate-bps": "Rate reduction for the new seller",
+      "shop-rate-cap": "Limit of the new seller's reduction",
+      "shop-rate-months": "New seller's reduction valid for",
+      "shop-rate-start": "New seller's reduction starts at",
+      "showcase-count": "Number of showcases",
+      "shown": "Shown",
+      "shows": "Shows",
+      "side": "Side",
+      "sign-in-id": "Sign-in ID",
+      "skip-errors": "Skip rows with errors",
+      "skipped": "Skipped",
+      "skipped-count": "Skipped",
+      "slide-count": "Number of slides",
+      "slide-id": "Slide ID",
+      "slider-count": "Sliders changed",
+      "slot": "Place",
+      "slug-changed": "Web address changed",
+      "source": "Source",
+      "source-brand-id": "Merged brand ID",
+      "source-count": "Brands merged",
+      "source-id": "Source ID",
+      "source-popup-id": "Copied popup ID",
+      "source-post-id": "Copied post ID",
+      "source-ref": "Source ID",
+      "source-version-no": "Copied version",
+      "special-campaign": "Special campaign",
+      "spellings-back": "Spellings returned",
+      "spellings-freed": "Spellings released",
+      "spent-micro-usd": "Amount spent",
+      "split-id": "Split payout ID",
+      "start": "Started from",
+      "start-as": "Starts as",
+      "start-hours": "Sent after",
+      "started-at": "Started",
+      "starting-rate-bps": "Starting rate",
+      "starts-now": "Starts now",
+      "step": "Step",
+      "step-up-session-id": "Two-step code session ID",
+      "step-up-verified-at": "Two-step code confirmed",
+      "stock-rows": "Stock rows",
+      "stop-hours": "Not sent when less is left",
+      "subject": "Subject",
+      "subject-id": "Subject ID",
+      "submission-id": "Application ID",
+      "subtree-size": "Categories moved",
+      "summary-changed": "Summary changed",
+      "superseded-by-record-id": "Replaced by price ID",
+      "superseded-proposal-id": "Replaced proposal ID",
+      "supersedes": "Replaced request IDs",
+      "supersedes-id": "Replaces ID",
+      "surface": "Used in",
+      "surfaces": "Used in",
+      "swatch-count": "Number of swatches",
+      "switch": "Switch",
+      "system-request-id": "System request ID",
+      "tab": "Tab",
+      "tags-marked": "Tags marked",
+      "take-back-id": "Take-back ID",
+      "take-back-reason": "Reason for taking back",
+      "target-brand-id": "Remaining brand ID",
+      "target-category-id": "New category ID",
+      "tax": "Tax",
+      "tax-categories-changed": "Tax categories changed",
+      "tax-draft-id": "Tax draft ID",
+      "template": "Template",
+      "terms-updated-at": "Terms updated",
+      "terms-version": "Terms version",
+      "test": "Test result",
+      "test-mode": "Test mode",
+      "text-ids": "Text IDs",
+      "text-requirements-added": "Text requirements added",
+      "texts-changed": "Texts changed",
+      "threshold": "Free delivery from",
+      "to-category-id": "New category ID",
+      "to-import": "Rows to import",
+      "topic": "Topic",
+      "topic-id": "Tag ID",
+      "topic-open": "Topic open",
+      "total": "Total",
+      "transfer": "Amount to transfer",
+      "tree-version": "Category tree version",
+      "trigger": "Trigger",
+      "type": "Type",
+      "type-code": "Product type",
+      "type-id": "Certificate type ID",
+      "type-revision-id": "Certificate type revision ID",
+      "unchanged": "Unchanged",
+      "undecided-count": "Lines not decided",
+      "updated": "Updated",
+      "uses": "Uses",
+      "values": "Values",
+      "variant-id": "Variant ID",
+      "verdict": "Verdict",
+      "version-changed": "Version changed",
+      "version-id": "Version ID",
+      "version-no": "Version number",
+      "version-state": "State of the version",
+      "via": "Approved through",
+      "visibility": "Visibility",
+      "visible": "Visible",
+      "waiting": "Waiting",
+      "waiting-period-days": "Waiting period",
+      "was-approved": "Was approved",
+      "was-live": "Was live",
+      "was-published": "Was published",
+      "weekdays-mask": "Weekdays",
+      "when-limit-reached": "When the limit is reached",
+      "width": "Width in pixels",
+      "window-set": "Dates set",
+      "window-started-at": "Started",
+      "with-buyer": "Buyer details shown",
+      "with-club": "Club details included",
+      "with-credit": "Store credit included",
+      "with-email": "Emails included",
+      "with-names": "Names included",
+      "with-points": "Points included",
+      "withdrawn-keys": "Permissions no longer offered",
+      "withdrawn-revision-id": "Withdrawn revision ID",
+      "withdrawn-submission-id": "Withdrawn application ID",
+      "withheld": "Left out",
+      "without-versions": "File without a version column",
+      "worse": "Worse for buyers",
+      "worse-for-members": "Worse for members",
+      "worse-for-seller": "Worse for the seller",
+      "worse-for-sellers": "Worse for sellers",
+      "worth-for-one-buyer": "Value for one buyer",
+      "worth-together": "Value for all buyers",
+      "year": "Year",
+      "yearly-limit": "Yearly limit",
+      "zone-count": "Number of areas"
+    },
+    "audit-area": {
+      "access": "Access and security",
+      "sellers": "Sellers",
+      "customers": "Customers",
+      "catalogue": "Catalogue",
+      "certificates": "Certificates",
+      "orders": "Orders",
+      "delivery": "Delivery",
+      "money": "Money",
+      "tax": "Tax",
+      "marketing": "Marketing",
+      "memberships": "Memberships",
+      "content": "Site content",
+      "languages": "Languages",
+      "ai": "AI",
+      "analytics": "Analytics",
+      "settings": "Settings"
+    },
+    "audit-kind": {
+      "change": "Change",
+      "view": "View",
+      "export": "Export",
+      "refusal": "Refusal"
+    },
+    "audit-value": {
+      "not-recorded": "Not recorded",
+      "none": "None",
+      "hidden": "Hidden",
+      "yes": "Yes",
+      "no": "No"
     }
   },
   "countries": {

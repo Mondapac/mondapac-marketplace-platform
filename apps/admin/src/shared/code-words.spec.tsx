@@ -21,6 +21,7 @@ vi.mock('next-intl/server', async () => {
 
 import NotFoundPage from '../../app/not-found.tsx';
 import { permissionGroup, permissionLabel } from '../roles/role-name.ts';
+import { useSellerActionWords } from '../sellers/activity/activity-words.ts';
 import { useChangeWords } from '../settings/last-changed.tsx';
 import {
   useAllergenWords,
@@ -74,7 +75,10 @@ describe('every code of the API has a word', () => {
       }[]
     ).filter((row) => types.includes(row.targetType));
     expect(rows.length).toBeGreaterThan(50);
-    expect(rows.map((row) => row.action).filter((a) => !at(words.action, a))).toEqual([]);
+    const actionOf = hook(useSellerActionWords);
+    expect(
+      rows.map((row) => row.action).filter((a) => actionOf(a) !== at(words.action, a)),
+    ).toEqual([]);
     const fields = new Set(
       rows.flatMap((row) => [...Object.keys(row.before ?? {}), ...Object.keys(row.after ?? {})]),
     );

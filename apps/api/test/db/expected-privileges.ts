@@ -4092,6 +4092,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'security.alert_deliveries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Written by the backup container as the superuser (ADR-0087); the platform only marks a run as audited.
+    'security.backup_runs': { table: ['SELECT'], columnUpdate: ['audited_in'] },
+    'security.backup_status': { table: ['SELECT'], columnUpdate: [] },
     'security.digest_runs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'security.evaluator_runs': {
       table: ['INSERT', 'SELECT'],
