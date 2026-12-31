@@ -213,11 +213,24 @@ export interface RecentPurchase {
   readonly deliveryQuoteIds: readonly string[];
 }
 
-export interface CreditToFinish {
+export interface PaymentToFinish {
   readonly orderId: Id<'Order'>;
   /** The worker's tries so far. */
   readonly attempts: number;
 }
+
+/** A {@link PaymentToFinish} of which only its PaymentIntent is known. */
+export interface PaymentToConfirm extends PaymentToFinish {
+  readonly paymentIntentId: string;
+}
+
+/** What a claim of an order's payment found. */
+export type PaymentClaim =
+  | { readonly kind: 'claimed' }
+  /** Another payment of the same cart is being taken now, or the order is settled: look again later. */
+  | { readonly kind: 'wait' }
+  /** Another order paid for the same cart. */
+  | { readonly kind: 'paid'; readonly by: OrderState };
 
 export interface OrderRepository {
   /**
@@ -322,28 +335,72 @@ export interface OrderRepository {
     limit: number,
   ): Promise<readonly Id<'Order'>[]>;
 
-  /** When the worker finishes the payment of an order with store credit, if nobody did before. */
-  scheduleCreditFinish(
+  /**
+   * Claims the payment of `order` before anything of it is taken: at most one pending order that
+   * holds a sell unit has the claim, and never one whose unit another order paid. Run in a unit of
+   * its own: the account's lock makes two claims of one customer run one after the other. The claim
+   * ends with the order (confirmed or cancelled); claiming again changes nothing.
+   */
+  claimPayment(
+    market: MarketContext,
+    order: OrderState,
+    at: Temporal.Instant,
+  ): Promise<PaymentClaim>;
+
+  /** Whether a pending order of the account, other than `except`, claimed one of these sell units. */
+  hasClaimedUnit(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    units: readonly { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> }[],
+    except?: Id<'Order'>,
+  ): Promise<boolean>;
+
+  /**
+   * Queues the pending orders with a PaymentIntent, placed before `placedBefore`, that have no time to
+   * be looked at: ones an API node of an earlier version stored. Their first look is at `at`.
+   */
+  queueForgottenPayments(
+    market: MarketContext,
+    placedBefore: Temporal.Instant,
+    at: Temporal.Instant,
+  ): Promise<void>;
+
+  /**
+   * When the worker looks at the payment of an order, if nobody settled it before; its tries start
+   * again at zero.
+   */
+  schedulePaymentFinish(
     market: MarketContext,
     orderId: Id<'Order'>,
     at: Temporal.Instant,
   ): Promise<void>;
 
-  /** The orders with credit whose card holds the money and whose time to finish came, oldest first. */
-  findCreditToFinish(
+  /** The pending orders whose money is held and whose time to finish came, oldest first. */
+  findPaymentsToFinish(
     market: MarketContext,
     now: Temporal.Instant,
     limit: number,
-  ): Promise<readonly CreditToFinish[]>;
+  ): Promise<readonly PaymentToFinish[]>;
 
   /**
-   * Takes one try of such an order and sets the time of the next one. False when another run took it
+   * The pending orders with a PaymentIntent of which no payment event reached us, and whose time to
+   * look at it came, oldest first.
+   */
+  findPaymentsToConfirm(
+    market: MarketContext,
+    now: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly PaymentToConfirm[]>;
+
+  /**
+   * Takes one try of such an order (still `authorised`, or `none` seen) and sets the time of the next one. False when another run took it
    * or the order is no longer waiting. The order's version does not change.
    */
-  claimCreditFinish(
+  claimPaymentFinish(
     market: MarketContext,
-    waiting: CreditToFinish,
+    waiting: PaymentToFinish,
     next: Temporal.Instant,
+    paymentState: 'authorised' | 'none',
   ): Promise<boolean>;
 
   /**

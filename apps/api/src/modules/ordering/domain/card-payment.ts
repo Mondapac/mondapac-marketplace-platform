@@ -115,18 +115,15 @@ export function cardPaymentMayHoldMoney(
 
 /**
  * The PaymentIntents of the customer's pending orders that no payment event has settled on the
- * order yet (not authorised, not voided), inside the order's payment window: Stripe alone knows
- * whether one holds the money (BUG-046).
+ * order yet (not authorised, not voided): Stripe alone knows whether one holds or took the money
+ * (BUG-046). Also after the payment window: an event can be lost, and the safety sweep ends an order
+ * that never reached the money soon after it.
  */
-export function unconfirmedCardIntents(
-  pending: readonly OrderState[],
-  now: Temporal.Instant,
-): readonly string[] {
+export function unconfirmedCardIntents(pending: readonly OrderState[]): readonly string[] {
   return pending.flatMap((order) =>
     order.status === 'pending-payment' &&
     order.paymentState === 'none' &&
-    order.stripePaymentIntentId !== null &&
-    Temporal.Instant.compare(order.paymentExpiresAt, now) > 0
+    order.stripePaymentIntentId !== null
       ? [order.stripePaymentIntentId]
       : [],
   );

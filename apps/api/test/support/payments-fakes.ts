@@ -107,6 +107,7 @@ import { PAYMENTS_AUDIT_ACTIONS } from '../../src/modules/payments/domain/audit'
 import type { ConfirmSecondFactorFailure, IdentityFacade } from '../../src/modules/identity';
 import type {
   AuthorisedPayment,
+  UnconfirmedPayment,
   AccountComparisonRequest,
   CapturedPaymentsRequest,
   ComparablePayments,
@@ -417,6 +418,11 @@ export class FakeOrderingFacade implements OrderingFacade {
   ) {
     this.cancels.push({ ...request });
     return Promise.resolve(this.cancelAnswer);
+  }
+  /** What `claimUnconfirmedPayments` hands out next; each once. */
+  unconfirmed: UnconfirmedPayment[] = [];
+  claimUnconfirmedPayments() {
+    return Promise.resolve(ok(this.unconfirmed.splice(0)));
   }
   orderNotice(): ReturnType<OrderingFacade['orderNotice']> {
     return Promise.resolve(err({ code: 'ordering.order-not-found' }));

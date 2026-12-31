@@ -5,10 +5,10 @@ import { TransactionConflictError } from '../unit-of-work/errors';
 import type { UnitOfWork } from '../unit-of-work/unit-of-work';
 import { logAuditAlert } from './audit-alerts';
 import {
+  ANCHOR_RETRY_EVERY,
   CHECKPOINT_EVERY,
   CHECKPOINT_ROWS,
   CURRENT_EPOCH,
-  HEARTBEAT_EVERY,
   LAG_ALERT_AFTER,
   LATE_SCAN_EVERY,
   LATE_SCAN_WINDOW,
@@ -36,7 +36,13 @@ import {
   sameHash,
   type AuditRowRecord,
 } from './audit-hash';
-import type { AnchorSink, ChainAnchor } from './anchor-sink';
+import { utcDate, type AnchorKind } from './anchor-object';
+import {
+  AnchorConflictError,
+  AnchorStoreUnavailableError,
+  type AnchorSink,
+  type ChainAnchor,
+} from './anchor-sink';
 
 /** The part of a run's time in which a new batch may still start; the rest is margin. */
 const RUN_BUDGET_MS = SEAL_JOB_MAX_RUN_MS - 15_000;
@@ -66,11 +72,28 @@ export interface SealRun {
   readonly stalledRuns: number;
 }
 
+/** What an anchor copies of a seal or checkpoint. */
+type AnchoredHead = Pick<SealRecord, 'epoch' | 'chainSeq' | 'chainHash' | 'hashVersion'>;
+
 /** What the sealer remembers of a Market between runs: in memory, per worker process. */
 interface MarketState {
   /** The last late-row scan; null until the first run of this process (F3). */
   lateScanAt: Temporal.Instant | null;
-  heartbeatAt: Temporal.Instant | null;
+  /** The UTC date of the last heartbeat this process sent. */
+  heartbeatDate: string | null;
+  /**
+   * The last checkpoint this process wrote; null until its first. When the next is due comes from
+   * here, never from the checkpoint table: a row planted there, dated in the future or far above
+   * the head, would otherwise put off every anchor.
+   */
+  checkpoint: { readonly at: Temporal.Instant; readonly chainSeq: bigint } | null;
+  /** A checkpoint written to the database that the anchor store did not take yet. */
+  unsent: AnchoredHead | null;
+  /**
+   * After a failed send, that kind of anchor is not sent again before this. Each has its own: a
+   * checkpoint that cannot be sent must not hold back the heartbeat.
+   */
+  readonly retryAt: Record<AnchorKind, Temporal.Instant | null>;
   /** The head seen at the end of the previous run; undefined before the first run. */
   lastHeadSeq: bigint | null | undefined;
   stalledRuns: number;
@@ -121,8 +144,8 @@ type BatchOutcome =
  *    rows in `[watermark - 24 h, watermark]`, sealed in the same batch with `late = true`, each
  *    alerting `audit.seal.late-row`.
  * 5. **Checkpoint,** in the unit of a batch that moved the head, when 1 hour or 10 000 seals
- *    passed since the last one (or there is none yet); sent to the `AnchorSink` after commit.
- * 6. **Heartbeat** of the current head to the `AnchorSink` once a day, with no checkpoint row.
+ *    passed since the last one of this process (or it wrote none yet); sent to the `AnchorSink` after commit.
+ * 6. **Heartbeat** of the current head to the `AnchorSink` once per UTC date, with no checkpoint row.
  * 7. **Lag:** `audit.seal.lagging` when the oldest settled unsealed row is older than 15 min.
  * 8. **Stalled:** `audit.seal.stalled` when rows wait (on either side of the watermark) and the
  *    head has not moved for 3 consecutive runs.
@@ -199,7 +222,7 @@ export class AuditSealer {
       const seen: BatchSeen = { head: null, selected: [] };
       try {
         const result = await this.unitOfWork.run(market, async () =>
-          ok(await this.batch(market, now, settledUntil, scan, checkLag, seen)),
+          ok(await this.batch(market, state, now, settledUntil, scan, checkLag, seen)),
         );
         if (!result.ok) throw new Error('AuditSealer: a batch unit returned err');
         outcome = result.value;
@@ -266,7 +289,11 @@ export class AuditSealer {
         });
       }
       if (outcome.checkpoint !== null) {
-        await this.send('checkpoint', market, outcome.checkpoint);
+        const { createdAt, chainSeq } = outcome.checkpoint;
+        state.checkpoint = { at: createdAt, chainSeq };
+        // A newer checkpoint covers one that is still unsent.
+        state.unsent = outcome.checkpoint;
+        await this.sendCheckpoint(market, state);
       }
       if (!outcome.full) {
         ended = 'idle';
@@ -290,14 +317,20 @@ export class AuditSealer {
     state.stalledRuns = pending && !moved ? state.stalledRuns + 1 : 0;
     this.alertStalled(marketId, state, headSeq);
 
-    // Step 6: the daily heartbeat, never for a Market whose sealing stopped.
+    // Step 5, again: a checkpoint the anchor store did not take.
+    if (state.unsent !== null && this.maySend('checkpoint', state))
+      await this.sendCheckpoint(market, state);
+
+    // Step 6: one heartbeat per UTC date, and one after a restart (the anchor's key is the date,
+    // so a second one changes nothing), never for a Market whose sealing stopped.
+    const today = utcDate(started).toString();
     if (
       !stopped &&
       head !== null &&
-      (state.heartbeatAt === null ||
-        Temporal.Instant.compare(started, state.heartbeatAt.add(HEARTBEAT_EVERY)) >= 0)
+      state.heartbeatDate !== today &&
+      this.maySend('heartbeat', state)
     ) {
-      if (await this.send('heartbeat', market, head)) state.heartbeatAt = started;
+      if (await this.send('heartbeat', market, state, head)) state.heartbeatDate = today;
     }
 
     return { marketId, sealed, late, ended, pending, stalledRuns: state.stalledRuns };
@@ -306,6 +339,7 @@ export class AuditSealer {
   /** One batch inside its read-write unit (PA 7.1 steps 1 to 5). */
   private async batch(
     market: MarketContext,
+    state: MarketState,
     now: Temporal.Instant,
     settledUntil: Temporal.Instant,
     scan: boolean,
@@ -388,11 +422,11 @@ export class AuditSealer {
 
     // Step 5: a checkpoint only when the head moved, at the new head (F2).
     const newHead = seals[seals.length - 1]!;
-    const last = await this.store.latestCheckpoint(market, epoch);
+    const last = state.checkpoint;
     const due =
       last === null ||
       newHead.chainSeq - last.chainSeq >= CHECKPOINT_ROWS ||
-      Temporal.Instant.compare(now, last.createdAt.add(CHECKPOINT_EVERY)) >= 0;
+      Temporal.Instant.compare(now, last.at.add(CHECKPOINT_EVERY)) >= 0;
     let checkpoint: CheckpointRecord | null = null;
     if (due) {
       checkpoint = {
@@ -540,11 +574,28 @@ export class AuditSealer {
     return result.ok && result.value;
   }
 
-  /** Sends one anchor; a failure alerts `audit.anchor.failed` and the sealer continues. */
+  private async sendCheckpoint(market: MarketContext, state: MarketState): Promise<void> {
+    if (state.unsent !== null && (await this.send('checkpoint', market, state, state.unsent))) {
+      state.unsent = null;
+    }
+  }
+
+  private maySend(kind: AnchorKind, state: MarketState): boolean {
+    const retryAt = state.retryAt[kind];
+    return retryAt === null || Temporal.Instant.compare(this.clock.now(), retryAt) >= 0;
+  }
+
+  /**
+   * Sends one anchor; the sealer continues whatever happens. An outage alerts
+   * `audit.anchor.failed` (false: send again); other content under the key is
+   * `audit.anchor.mismatch` (true: sending again cannot change it, and the verifier reports it on
+   * every run).
+   */
   private async send(
-    kind: 'checkpoint' | 'heartbeat',
+    kind: AnchorKind,
     market: MarketContext,
-    head: Pick<SealRecord, 'epoch' | 'chainSeq' | 'chainHash' | 'hashVersion'>,
+    state: MarketState,
+    head: AnchoredHead,
   ): Promise<boolean> {
     const anchor: ChainAnchor = {
       marketId: market.marketId,
@@ -558,22 +609,36 @@ export class AuditSealer {
       await (kind === 'checkpoint'
         ? this.anchors.checkpoint(anchor)
         : this.anchors.heartbeat(anchor));
+      state.retryAt[kind] = null;
       return true;
-    } catch {
+    } catch (error) {
+      const conflict = error instanceof AnchorConflictError;
       logAuditAlert(
         this.logger,
-        'audit.anchor.failed',
+        conflict ? 'audit.anchor.mismatch' : 'audit.anchor.failed',
         { marketId: market.marketId, epoch: head.epoch, chainSeq: head.chainSeq },
-        { anchor: kind },
+        {
+          anchor: kind,
+          ...(error instanceof AnchorStoreUnavailableError ? { reason: error.reason } : {}),
+        },
       );
-      return false;
+      if (!conflict) state.retryAt[kind] = this.clock.now().add(ANCHOR_RETRY_EVERY);
+      return conflict;
     }
   }
 
   private stateOf(marketId: string): MarketState {
     let state = this.markets.get(marketId);
     if (state === undefined) {
-      state = { lateScanAt: null, heartbeatAt: null, lastHeadSeq: undefined, stalledRuns: 0 };
+      state = {
+        lateScanAt: null,
+        heartbeatDate: null,
+        checkpoint: null,
+        unsent: null,
+        retryAt: { checkpoint: null, heartbeat: null },
+        lastHeadSeq: undefined,
+        stalledRuns: 0,
+      };
       this.markets.set(marketId, state);
     }
     return state;

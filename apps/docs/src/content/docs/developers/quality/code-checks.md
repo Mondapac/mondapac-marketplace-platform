@@ -1,7 +1,7 @@
 ---
 title: Code checks
 description: What pnpm verify checks, what each message means, and what to run when.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sources:
   - package.json#scripts
   - scripts/lint.mjs
@@ -27,6 +27,7 @@ It needs PostgreSQL and takes a while. Only `pnpm docs:touched` is separate. Whi
 | `pnpm db:check-reversible` | Every migration can be taken back |
 | `pnpm test` | See [Tests](/developers/quality/tests/) |
 | `pnpm test:db` | The same, with the database |
+| `pnpm test:anchor` | The outside copy of the audit log, on a storage server in Docker. Not part of `pnpm verify` |
 | `pnpm docs:touched` | Pages of this guide that your change makes old |
 
 ## Inside `pnpm boundaries`

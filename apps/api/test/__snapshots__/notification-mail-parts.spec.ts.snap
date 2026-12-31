@@ -678,7 +678,7 @@ C
 
 exports[`payout-account-changed is what the reader got before, byte by byte 1`] = `
 {
-  "htmlSha256": "9b1c7afdbd69e361b380b25e7727b8d59dc7155e3fa35a6bbadc6f55dd9e6b81",
+  "htmlSha256": "6e15dd87302fc0d6b1169c41f55e590cab683f910dd5daa55a8567a2f06ea292",
   "subject": "Your payout account on Mondapac was changed",
   "text": "MONDAPAC
 --------------------------------------------
@@ -691,7 +691,7 @@ If this was you, you don't need to do anything. We wait a short time before we p
 
 If this wasn't you, open Payout account in your seller panel now and choose "This wasn't me" next to the change. We then hold your payouts until we have looked into it.
 
-If you can't sign in, contact Mondapac support right away. You find the address at the end of this email.
+If you can't sign in, or you don't see "This wasn't me", contact Mondapac support right away. The address is at the end of this email.
 
 We never ask for your bank details, password or sign-in codes by email.
 

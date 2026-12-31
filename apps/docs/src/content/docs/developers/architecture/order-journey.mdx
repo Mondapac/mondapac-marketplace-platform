@@ -34,7 +34,7 @@ An order uses more modules than anything else, so it shows best how the parts wo
   ]}
 />
 
-The browser is never believed. A price from the browser is only compared, and the order is paid when Stripe says so with a signed message, not when Sara's page says so.
+The browser is never believed. A price from the browser is only compared, and the order is paid when Stripe says so with a signed message, not when Sara's page says so. If that message never comes, a timed job asks Stripe itself after ten minutes.
 
 **If a step fails, the steps before it are undone.** If the tea is sold out, the rice is not held either, and nothing is held on the card. If the card is refused, the goods go back on sale.
 

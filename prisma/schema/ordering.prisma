@@ -29,12 +29,16 @@ model OrderingOrder {
   /// The part of the total paid with store credit (marketing 3.1), frozen at placement; the card
   /// pays the rest. CHECK: from zero to the total. Its seller orders' parts add up to it (trigger).
   creditAmount          BigInt                    @default(0) @map("credit_amount")
-  /// When the worker finishes the payment of an order with credit whose card holds the money, if
-  /// nobody confirmed it before (`ordering.finish-credit-orders`); set when the card holds it, moved on
-  /// at every try. Null for an order without credit (CHECK).
+  /// When the worker looks at the payment of a pending order, if nobody settled it before: set when its
+  /// PaymentIntent is linked (`payments.reconcile-card-payments` then asks Stripe) and again when the
+  /// money is held (`ordering.finish-credit-orders`), moved on at every try. The name is older than
+  /// its use for orders without credit.
   creditFinishAt        DateTime?                 @map("credit_finish_at") @db.Timestamptz(6)
-  /// The worker's tries so far; the admins are told once, when the tenth did not help.
+  /// The worker's tries since it was set; the admins are told once, when many did not help.
   creditFinishAttempts  Int                       @default(0) @map("credit_finish_attempts")
+  /// When the order claimed its cart, before its money is taken. Of the account's pending orders that
+  /// hold one sell unit at most one is claimed, so two payments of one cart are never both taken.
+  paymentClaimedAt      DateTime?                 @map("payment_claimed_at") @db.Timestamptz(6)
   /// The inventory reservation holding the stock while the order is pending.
   reservationId         String                    @map("reservation_id") @db.Uuid
   /// Stored before Stripe is called; never replaced by a new key (hybrid handoff, hard rules).
