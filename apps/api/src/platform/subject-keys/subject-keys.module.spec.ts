@@ -4,7 +4,8 @@ import { mockClient } from 'aws-sdk-client-mock';
 import type { AppConfig } from '../config/app-config';
 import { KEY_WRAPPER } from './key-wrapper';
 import { SUBJECT_KEY_SERVICE } from './subject-key-service';
-import { SUBJECT_KEY_STORE } from './subject-key-store';
+import { SubjectKeyAdoption } from './subject-key-adoption';
+import { SUBJECT_KEY_REWRAP_STORE, SUBJECT_KEY_STORE } from './subject-key-store';
 import { KeyWrapperMisconfiguredError } from './kms-key-wrapper';
 import { LocalKeyWrapper } from './local-key-wrapper';
 import { keyWrapperFor, SubjectKeysModule } from './subject-keys.module';
@@ -18,7 +19,13 @@ describe('SubjectKeysModule (platform-foundations design 4, row 13)', () => {
     expect(Reflect.getMetadata(MODULE_METADATA.EXPORTS, SubjectKeysModule)).toEqual([
       SUBJECT_KEY_SERVICE,
     ]);
-    expect(providers).toEqual([SUBJECT_KEY_STORE, KEY_WRAPPER, SUBJECT_KEY_SERVICE]);
+    expect(providers).toEqual([
+      SUBJECT_KEY_STORE,
+      KEY_WRAPPER,
+      SUBJECT_KEY_SERVICE,
+      SUBJECT_KEY_REWRAP_STORE,
+      SubjectKeyAdoption,
+    ]);
   });
 });
 

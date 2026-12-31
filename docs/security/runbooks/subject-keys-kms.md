@@ -171,6 +171,32 @@ not. A second-region copy or another recovery path is an open decision for Kazem
 production (FE-20261220-subject-keys-kms-dr). Until then: deletion protection is the 30-day
 waiting period plus the `ScheduleKeyDeletion` alarm.
 
+## A prepared database
+
+A first database can be built and checked on a computer and then moved to an empty server (ADR-0083). There
+the public stand-in key wrapped its data keys. On the server, one command wraps them again with the KMS key.
+
+1. Keep the copy secret from the start. **Whoever holds the copy can read what is sealed in it**, also
+   later, because the data keys stay the same: for example the authenticator secrets of its accounts.
+   Encrypt the file, send it by a private way, and delete every copy when the server runs.
+2. Restore it into the empty database, before the API or the worker starts for the first time, and put the
+   rights of the database back (`scripts/ops-data/PILOT.md`). Run `migrate`.
+3. Copy the files of the object store to the bucket with the same names, for example
+   `aws s3 sync objects s3://<bucket>/`.
+4. Take the keys over, then start everything:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml run --rm --no-deps api \
+     node dist/operator.js adopt-local-keys --market AU
+   ```
+
+   It answers `"outcome":"complete"` with the number of keys. All keys change or none. A second run says
+   `"adopted":0`. Any other answer: change nothing by hand, keep the server closed and ask.
+5. Sign in. Then change the password and set the authenticator up again: from that moment the copy no longer
+   opens that account.
+
+It is only for sample data and the first admin. A database with real customers is never moved this way.
+
 ## Never do
 
 - Never schedule deletion of the key while any `subject_keys` row names it: every person's
@@ -179,6 +205,7 @@ waiting period plus the `ScheduleKeyDeletion` alarm.
   30-day waiting period.
 - Never point a stack at another stack's key; never reuse a staging key in production.
 - Never move a database dump of one stack into another: the rows will not unwrap there (by design).
+  The one exception is a database that was prepared on a computer: see "A prepared database" (ADR-0083).
 
 ## Incidents
 
