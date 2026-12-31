@@ -17,9 +17,16 @@ import {
   AuditActionCatalogue,
   compareAuditCatalogueWithSnapshot,
 } from '../../src/platform/audit/audit-action-catalogue';
+import { AuditTargetNames } from '../../src/platform/audit/audit-target-names';
+import {
+  auditValueKeysOf,
+  hasGuardedValue,
+  isGuardedField,
+} from '../../src/modules/security/domain/audit-log-fields';
 import { AUDIT_WRITER } from '../../src/platform/audit/audit-writer';
 import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import { testAppConfig } from '../support/test-config';
+import plainNumbers from './audit-plain-numbers.json';
 
 // The contracts tests of docs/design/domain/platform-audit.md 16 (identity slices 6a and 6b):
 // - the audit action catalogue of the booted application, in both roles, equals the checked-in
@@ -398,6 +405,86 @@ describe('audit action catalogue of the booted application (PA 3.2)', () => {
 
   afterAll(async () => {
     for (const graph of graphs.values()) await graph.close();
+  });
+
+  // The admin Activity page (PA 10, D3): an amount, a rate, points or a postcode is shown with the
+  // key of the module that wrote it. These have none, and stay closed to everybody on purpose.
+  it('has a key for every action with a guarded value, or keeps it closed on purpose', () => {
+    const catalogue = graphs.get('api')!.get(AuditActionCatalogue);
+    const closed = catalogue
+      .snapshot()
+      .map(({ action }) => action)
+      .filter((action) => hasGuardedValue(catalogue.get(action), null))
+      .filter((action) => auditValueKeysOf(action) === null);
+    expect(closed).toEqual([
+      // The admin page of the join codes is paused with the agents hub.
+      'agents.join-code.issued',
+      // The plan page has no key of its own for the AI budget of a plan.
+      'memberships.override.granted',
+      'memberships.plan-entitlement.changed',
+      // A seller's own sales goal: no admin page shows it.
+      'reporting.seller-goal.changed',
+    ]);
+  });
+
+  // Fails closed for a new field: a whole number is either guarded (audit-log-fields.ts) or on this
+  // reviewed list, `<module>.<field>`. An amount, a rate or points never goes on the list.
+  it('knows every whole number that is shown without a key of its module', () => {
+    const catalogue = graphs.get('api')!.get(AuditActionCatalogue);
+    const isInteger = (kind: { kind: string; of?: unknown }): boolean =>
+      kind.of === undefined
+        ? kind.kind === 'integer'
+        : isInteger(kind.of as { kind: string; of?: unknown });
+    const plain = new Set<string>();
+    for (const { action } of catalogue.snapshot()) {
+      const definition = catalogue.get(action)!;
+      for (const side of [definition.before, definition.after]) {
+        for (const [name, kind] of Object.entries(side ?? {})) {
+          if (isInteger(kind) && !isGuardedField(action, name, kind, null)) {
+            plain.add(`${action.split('.')[0]}.${name}`);
+          }
+        }
+      }
+    }
+    expect([...plain].sort()).toEqual(plainNumbers);
+  });
+
+  it('guards the numeric settings that are a rate or an amount, and those are of agents', () => {
+    const catalogue = graphs.get('api')!.get(AuditActionCatalogue);
+    const definition = catalogue.get('settings.market-setting.number-changed')!;
+    const { targetId } = catalogue
+      .snapshot()
+      .find(({ action }) => action === 'settings.market-setting.number-changed')!;
+    const settings = targetId.replace(/^enumOf\(|\)$/g, '').split('|');
+    expect(settings.filter((setting) => hasGuardedValue(definition, setting))).toEqual([
+      'agents-default-rate-bps',
+      'agents-max-rate-bps',
+      'agents-statement-min-amount',
+    ]);
+    // The others that sound like it, each a percentage or a count that no key protects. A new one is
+    // decided on here.
+    expect(
+      settings.filter(
+        (setting) =>
+          /rate|amount|price|fee|bps|minor|percent|cap$|points/.test(setting) &&
+          !hasGuardedValue(definition, setting),
+      ),
+    ).toEqual([
+      'ai-saver-percent',
+      'offer-review-price-band',
+      'reviews-daily-cap',
+      'food-free-from-coverage-percent',
+      'tax-seller-warning-percent',
+    ]);
+  });
+
+  it('names shops, orders and the team only: a buyer has no namer (PA 10, D4)', () => {
+    expect(graphs.get('api')!.get(AuditTargetNames).targetTypes).toEqual([
+      'identity.account',
+      'ordering.order',
+      'ordering.seller-order',
+      'sellers.seller',
+    ]);
   });
 
   it('matches the checked-in snapshot of every action and its shape', () => {

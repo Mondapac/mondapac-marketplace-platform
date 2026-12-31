@@ -252,8 +252,48 @@ export interface OfferNumberRow {
   readonly value: string;
 }
 
+/** One id of the admin Activity list (platform.md 11.7), in the order of time. */
+export interface AuditLogIdRow {
+  readonly id: string;
+}
+
+/** The time range, the cursor and the page of the four audit log statements. */
+export interface AuditLogWindowParams {
+  readonly from: string;
+  readonly until: string;
+  readonly cursorAt: string;
+  readonly cursorId: string;
+  /** The rows each index range may give: the page and every page before it. */
+  readonly reachRows: string;
+  readonly limit: string;
+  readonly offset: string;
+}
+export interface AuditLogActionsParams extends AuditLogWindowParams {
+  readonly actions: readonly string[];
+  readonly actorTypes: readonly string[];
+  /** Empty text leaves a filter out, here and below. */
+  readonly targetType: string;
+}
+export interface AuditLogAboutParams extends AuditLogActionsParams {
+  readonly subject: string;
+  /** `seller`: only the places that hold a seller; `any`: also the row, account and request. */
+  readonly reach: string;
+  readonly targetTypes: readonly string[];
+  readonly rareSellerActions: readonly string[];
+  /** `all` ignores `actions`; `some` keeps those. */
+  readonly actionScope: string;
+  readonly actorId: string;
+  readonly targetId: string;
+  readonly correlationId: string;
+  readonly alsoSeller: string;
+}
+
 /** The statements, by id, with the parameters and the rows each one has. Added per entry. */
 export interface RawReadStatements {
+  'platform.audit-log-about-newest': { params: AuditLogAboutParams; row: AuditLogIdRow };
+  'platform.audit-log-about-oldest': { params: AuditLogAboutParams; row: AuditLogIdRow };
+  'platform.audit-log-actions-newest': { params: AuditLogActionsParams; row: AuditLogIdRow };
+  'platform.audit-log-actions-oldest': { params: AuditLogActionsParams; row: AuditLogIdRow };
   readonly 'certification.seller-basis': {
     readonly params: {
       readonly sellerIds: readonly string[];
@@ -1097,6 +1137,111 @@ const CHOICE_PARAMS: readonly RawReadParam[] = Array.from({ length: 8 }, (_, ind
   maxLength: 50,
 }));
 
+function parseAuditLogIdRow(row: unknown): AuditLogIdRow {
+  return { id: text(asRecord(row).id) };
+}
+
+// The admin Activity list (platform.md 11.7). Each arm walks one index in the order of time and
+// stops at the rows the page can need, so the size of the log does not matter. The direction is
+// part of the text, because an index gives an order only to a plain ORDER BY.
+const auditLogWindow = (
+  newest: boolean,
+  p: { from: number; until: number; cursorAt: number; cursorId: number },
+): string => `a.occurred_at >= $${p.from}::text::timestamptz AND a.occurred_at < $${p.until}::text::timestamptz
+      AND (a.occurred_at, a.id) ${newest ? '<' : '>'} ($${p.cursorAt}::text::timestamptz, $${p.cursorId}::uuid)`;
+
+const AUDIT_LOG_ABOUT_ARMS = [
+  `a.target_type = ANY ($4::text[]) AND a.target_id = $2::uuid::text`,
+  `a.after ->> 'sellerId' = $2::uuid::text`,
+  `a.before ->> 'sellerId' = $2::uuid::text`,
+  `a.action = ANY ($5::text[]) AND (a.after ->> 'ownerSellerId' = $2::uuid::text
+        OR a.before ->> 'ownerSellerId' = $2::uuid::text
+        OR a.after ->> 'referringSellerId' = $2::uuid::text
+        OR a.before ->> 'referringSellerId' = $2::uuid::text)`,
+  `$3::text = 'any' AND a.id = $2::uuid`,
+  `$3::text = 'any' AND a.actor_id = $2::uuid`,
+  `$3::text = 'any' AND a.correlation_id = $2::uuid::text`,
+] as const;
+
+const auditLogAboutSql = (newest: boolean): string => {
+  const order = newest ? 'DESC' : 'ASC';
+  const arm = (match: string): string => `(SELECT a.id, a.occurred_at
+    FROM platform.audit_log a
+    WHERE a.market_id = $1 AND ${match}
+      AND ${auditLogWindow(newest, { from: 14, until: 15, cursorAt: 16, cursorId: 17 })}
+      AND ($6::text = 'all' OR a.action = ANY ($7::text[]))
+      AND a.actor_type = ANY ($8::text[])
+      AND ($9::text = '' OR a.actor_id::text = $9::text)
+      AND ($10::text = '' OR a.target_type = $10::text)
+      AND ($11::text = '' OR a.target_id = $11::text)
+      AND ($12::text = '' OR a.correlation_id = $12::text)
+      AND ($13::text = '' OR a.target_id = $13::text
+        OR a.after ->> 'sellerId' = $13::text OR a.before ->> 'sellerId' = $13::text
+        OR a.after ->> 'ownerSellerId' = $13::text OR a.before ->> 'ownerSellerId' = $13::text
+        OR a.after ->> 'referringSellerId' = $13::text OR a.before ->> 'referringSellerId' = $13::text)
+    ORDER BY a.occurred_at ${order}, a.id ${order}
+    LIMIT $18::text::int4)`;
+  return `WITH matched AS (
+  ${AUDIT_LOG_ABOUT_ARMS.map(arm).join('\n  UNION\n  ')}
+)
+SELECT m.id::text AS id FROM matched m
+ORDER BY m.occurred_at ${order}, m.id ${order}
+LIMIT $19::text::int4 OFFSET $20::text::int4`;
+};
+
+const auditLogActionsSql = (newest: boolean): string => {
+  const order = newest ? 'DESC' : 'ASC';
+  return `SELECT m.id::text AS id
+FROM unnest($2::text[]) AS w (action)
+CROSS JOIN LATERAL (
+  SELECT a.id, a.occurred_at
+  FROM platform.audit_log a
+  WHERE a.market_id = $1 AND a.action = w.action
+      AND ${auditLogWindow(newest, { from: 5, until: 6, cursorAt: 7, cursorId: 8 })}
+      AND a.actor_type = ANY ($3::text[])
+      AND ($4::text = '' OR a.target_type = $4::text)
+  ORDER BY a.occurred_at ${order}, a.id ${order}
+  LIMIT $9::text::int4
+) m
+ORDER BY m.occurred_at ${order}, m.id ${order}
+LIMIT $10::text::int4 OFFSET $11::text::int4`;
+};
+
+const AUDIT_LOG_WINDOW_PARAMS = [
+  { name: 'from', type: 'text' },
+  { name: 'until', type: 'text' },
+  { name: 'cursorAt', type: 'text' },
+  { name: 'cursorId', type: 'uuid' },
+  { name: 'reachRows', type: 'text' },
+  { name: 'limit', type: 'text' },
+  { name: 'offset', type: 'text' },
+] as const;
+const AUDIT_LOG_ABOUT_PARAMS = [
+  { name: 'subject', type: 'uuid' },
+  { name: 'reach', type: 'text' },
+  { name: 'targetTypes', type: 'text[]', maxLength: 1000 },
+  { name: 'rareSellerActions', type: 'text[]', maxLength: 100 },
+  { name: 'actionScope', type: 'text' },
+  { name: 'actions', type: 'text[]', maxLength: 1000 },
+  { name: 'actorTypes', type: 'text[]', maxLength: 3 },
+  { name: 'actorId', type: 'text' },
+  { name: 'targetType', type: 'text' },
+  { name: 'targetId', type: 'text' },
+  { name: 'correlationId', type: 'text' },
+  { name: 'alsoSeller', type: 'text' },
+  ...AUDIT_LOG_WINDOW_PARAMS,
+] as const;
+const AUDIT_LOG_ACTIONS_PARAMS = [
+  { name: 'actions', type: 'text[]', maxLength: 1000 },
+  { name: 'actorTypes', type: 'text[]', maxLength: 3 },
+  { name: 'targetType', type: 'text' },
+  ...AUDIT_LOG_WINDOW_PARAMS,
+] as const;
+const AUDIT_LOG_ABOUT_REASON =
+  'the audit rows about one seller or one pasted id: a UNION of one ordered, limited index range per place that can hold the id, two of them expression indexes on jsonb; neither is in Prisma';
+const AUDIT_LOG_ACTIONS_REASON =
+  'the audit rows of a list of actions: one ordered, limited index range per action (LATERAL), so a rare action over all time never walks the log; LATERAL is not in Prisma';
+
 /** The three range slots (attribute code, lower and upper bound as decimal text). */
 const RANGE_PARAMS: readonly RawReadParam[] = [1, 2, 3].flatMap((slot) => [
   { name: `range${slot}Attr`, type: 'text' as const },
@@ -1476,5 +1621,41 @@ export const RAW_READ_STATEMENTS: readonly RawReadEntry[] = [
       { name: 'kinds', type: 'text[]', maxLength: 5 },
     ],
     parseRow: parseTranslationKeyPageRow,
+  },
+  {
+    id: 'platform.audit-log-about-newest',
+    owner: 'platform',
+    reason: AUDIT_LOG_ABOUT_REASON,
+    design: 'docs/design/data/platform.md',
+    sql: auditLogAboutSql(true),
+    params: AUDIT_LOG_ABOUT_PARAMS,
+    parseRow: parseAuditLogIdRow,
+  },
+  {
+    id: 'platform.audit-log-about-oldest',
+    owner: 'platform',
+    reason: AUDIT_LOG_ABOUT_REASON,
+    design: 'docs/design/data/platform.md',
+    sql: auditLogAboutSql(false),
+    params: AUDIT_LOG_ABOUT_PARAMS,
+    parseRow: parseAuditLogIdRow,
+  },
+  {
+    id: 'platform.audit-log-actions-newest',
+    owner: 'platform',
+    reason: AUDIT_LOG_ACTIONS_REASON,
+    design: 'docs/design/data/platform.md',
+    sql: auditLogActionsSql(true),
+    params: AUDIT_LOG_ACTIONS_PARAMS,
+    parseRow: parseAuditLogIdRow,
+  },
+  {
+    id: 'platform.audit-log-actions-oldest',
+    owner: 'platform',
+    reason: AUDIT_LOG_ACTIONS_REASON,
+    design: 'docs/design/data/platform.md',
+    sql: auditLogActionsSql(false),
+    params: AUDIT_LOG_ACTIONS_PARAMS,
+    parseRow: parseAuditLogIdRow,
   },
 ];

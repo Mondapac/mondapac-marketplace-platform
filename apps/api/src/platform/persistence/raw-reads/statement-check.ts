@@ -74,6 +74,9 @@ const ALLOWED_OPERATORS: ReadonlySet<string> = new Set([
   // Multiplication, in the one shape of the rating boost (ADR-0030 amendment, `search`):
   // `ts_rank(<column>, websearch_to_tsquery(...)) * COALESCE(<column>, <integer>)`.
   '*',
+  // A field of a jsonb column as text, in one shape (ADR-0030 amendment, `platform`):
+  // `<alias>.<column> ->> '<literal>'`.
+  '->>',
 ]);
 
 /** The types a cast may name (`pg_catalog` or unqualified); anything else is refused. */
@@ -290,6 +293,14 @@ function isColumnOrInteger(node: unknown): boolean {
   const literal = only(args[1]);
   return (
     literal !== null && literal[0] === 'A_Const' && isNode(literal[1]) && isNode(literal[1].ival)
+  );
+}
+
+/** A text literal of the static text, such as the field name of `->>`. */
+function isTextLiteral(node: unknown): boolean {
+  const literal = only(node);
+  return (
+    literal !== null && literal[0] === 'A_Const' && isNode(literal[1]) && isNode(literal[1].sval)
   );
 }
 
@@ -526,7 +537,9 @@ function visit(value: unknown, walk: Walk): void {
                   (operator?.[0] === '&&' && isParamCast(child.rexpr, 'text')))
               : operator?.[0] === '*'
                 ? isTsRankCall(child.lexpr) && isColumnOrInteger(child.rexpr)
-                : true;
+                : operator?.[0] === '->>'
+                  ? isCollatedColumn(child.lexpr) && isTextLiteral(child.rexpr)
+                  : true;
         if (!shaped) walk.violations.add(`operator-shape:${operator?.[0] ?? '?'}`);
         for (const operand of [child.lexpr, child.rexpr]) {
           const column = only(operand);
