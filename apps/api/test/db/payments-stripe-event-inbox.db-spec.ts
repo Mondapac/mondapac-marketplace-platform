@@ -235,6 +235,7 @@ describe.each(TEST_MARKETS)('Stripe event inbox in market %s (database)', (code)
     };
     const deps: PaymentsDependencies = {
       unitOfWork: db.unitOfWork,
+      liveMode: false,
       inbox: onlyThis,
       signature: new StripeWebhookSignature(
         fixedSigningSecrets({ [code]: TEST_WEBHOOK_SECRET }),

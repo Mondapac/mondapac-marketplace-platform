@@ -484,7 +484,8 @@ export class AdminOrdersController {
   @Post(':orderId/seller-orders/:sellerOrderId/refunds')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Refund part or all of a seller order of a paid order (admin; Stripe test mode only)',
+    summary:
+      'Refund part or all of a seller order of a paid order (admin; real money on a server in live mode)',
     description:
       'Needs ordering.order.refund (protected). Off until the Market switch ' +
       'tax.refundCredit.enabled is on: 409 ordering.refund-disabled. Lines (units) and part or ' +
@@ -552,7 +553,8 @@ export class AdminOrdersController {
   @Post(':orderId/cancel')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Cancel a paid order and refund all of it (admin; Stripe test mode only)',
+    summary:
+      'Cancel a paid order and refund all of it (admin; real money on a server in live mode)',
     description:
       'Needs ordering.order.refund (protected). Off until the Market switch ' +
       'tax.refundCredit.enabled is on: 409 ordering.refund-disabled. Allowed only while no ' +

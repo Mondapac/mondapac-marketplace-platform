@@ -1,6 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import { stripeKeyNow, type StripeKeySource } from '../../../platform/stripe/stripe-keys';
+import { isLiveStripeKey, LIVE_SELLER_PAYOUTS_OPEN } from '../../../platform/config/stripe-mode';
 import type {
   PlatformBalance,
   StripeTransferGateway,
@@ -42,7 +43,8 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
 /**
- * Stripe transfers over the REST API with `fetch` (no SDK), test mode only. One request per call,
+ * Stripe transfers over the REST API with `fetch` (no SDK). No transfer is created in live mode while real payouts are not open
+ * (ADR-0086 decision 4). One request per call,
  * never retried here: a transfer is created once, and an answer that leaves it unknown is looked
  * up by the caller, never sent again. The secret key and Stripe's answer bodies never reach a log
  * or an error: a failure is a code only. No description is sent: nothing free-form reaches Stripe.
@@ -75,6 +77,7 @@ export class StripeTransferApiGateway implements StripeTransferGateway {
     // Nothing is sent for a request Stripe would refuse anyway, or without a key to send with.
     if (
       this.secretKey === null ||
+      (isLiveStripeKey(this.secretKey) && !LIVE_SELLER_PAYOUTS_OPEN) ||
       !ACCOUNT_ID.test(request.destination) ||
       !INSTRUCTION_KEY.test(request.key) ||
       !CURRENCY.test(request.currency) ||
@@ -164,7 +167,7 @@ export class StripeTransferApiGateway implements StripeTransferGateway {
     if (!CURRENCY.test(currency)) return err(REJECTED);
     const body = await this.get('/v1/balance');
     if (!body.ok) return body;
-    const balance = toBalance(body.value, currency.toLowerCase());
+    const balance = toBalance(body.value, currency.toLowerCase(), isLiveStripeKey(this.secretKey));
     return balance === null ? err(UNAVAILABLE) : ok(balance);
   }
 
@@ -206,12 +209,12 @@ const minor = (value: unknown): bigint | null =>
   typeof value === 'number' && Number.isSafeInteger(value) ? BigInt(value) : null;
 
 /**
- * Stripe's balance object, narrowed to one currency; null when it is not a well-formed test-mode
- * balance with exactly one entry for the currency in both lists. A transfer without a
+ * Stripe's balance object, narrowed to one currency; null when it is not a well-formed balance of the
+ * key's mode with exactly one entry for the currency in both lists. A transfer without a
  * `source_type`, as ours, draws on the card funds only, so never more than those are available.
  */
-function toBalance(body: unknown, currency: string): PlatformBalance | null {
-  if (!isObject(body) || body.object !== 'balance' || body.livemode !== false) return null;
+function toBalance(body: unknown, currency: string, live: boolean): PlatformBalance | null {
+  if (!isObject(body) || body.object !== 'balance' || body.livemode !== live) return null;
   const entry = (list: unknown): Record<string, unknown> | null => {
     if (!Array.isArray(list)) return null;
     const own = list.filter((item: unknown) => isObject(item) && item.currency === currency);

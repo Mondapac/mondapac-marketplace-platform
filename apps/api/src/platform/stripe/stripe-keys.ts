@@ -1,4 +1,6 @@
+import type { AppConfig } from '../config/app-config';
 import type { Connections } from '../connections/connections';
+import { isLiveStripeKey } from '../config/stripe-mode';
 
 /**
  * The Stripe keys that count now, from the Connections page or the server's environment (ADR-0080).
@@ -31,10 +33,16 @@ export type StripeKeySource = string | null | (() => string | null);
 export const stripeKeyNow = (source: StripeKeySource): string | null =>
   typeof source === 'function' ? source() : source;
 
-export function stripeKeysFrom(connections: Pick<Connections, 'siteStateOf'>): StripeKeys {
+/** A set of the other mode than the server's (`STRIPE_MODE`) counts as taken away: nothing is sent with it. */
+export function stripeKeysFrom(
+  connections: Pick<Connections, 'siteStateOf'>,
+  { stripeLiveMode }: Pick<AppConfig, 'stripeLiveMode'>,
+): StripeKeys {
   const value = (field: string): string | null => {
     const state = connections.siteStateOf('stripe');
-    return state.source !== 'none' && state.values.has(field) ? state.values.get(field) : null;
+    if (state.source === 'none' || !state.values.has('secret-key')) return null;
+    if (isLiveStripeKey(state.values.get('secret-key')) !== stripeLiveMode) return null;
+    return state.values.has(field) ? state.values.get(field) : null;
   };
   return {
     secretKey: () => value('secret-key'),
@@ -46,9 +54,13 @@ export function stripeKeysFrom(connections: Pick<Connections, 'siteStateOf'>): S
       if (!values.has('publishable-key') || !values.has('payment-method-configuration')) {
         return { state: 'unknown' };
       }
+      const publishableKey = values.get('publishable-key');
+      if (value('secret-key') === null || isLiveStripeKey(publishableKey) !== stripeLiveMode) {
+        return { state: 'off' };
+      }
       return {
         state: 'ready',
-        publishableKey: values.get('publishable-key'),
+        publishableKey,
         paymentMethodConfiguration: values.get('payment-method-configuration'),
       };
     },

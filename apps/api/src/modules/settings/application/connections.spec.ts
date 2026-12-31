@@ -555,6 +555,28 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     expect((await confirmed('remove')).ok).toBe(true);
   });
 
+  it('saves and restores nothing where the keys are set on the server only, but takes one away', async () => {
+    await save(1);
+    await save(2, 1);
+    build({ service: { ...SERVICE, serverOnly: () => true } });
+    await live.refresh();
+    expect((await row()).blockedBy).toBe('settings.connection-server-only');
+    const blocked = refused('settings.connection-server-only');
+    expect(await draft({ guid: GUID(3) }, 2)).toMatchObject(blocked);
+    expect(await confirmed('restore')).toMatchObject(blocked);
+    expect((await confirmed('remove')).ok).toBe(true);
+  });
+
+  it('does not take away a value that is set on the server only', async () => {
+    const serverValues = () => ({ guid: GUID(8), word: WORD });
+    build({ service: { ...SERVICE, serverValues, serverOnly: () => true } });
+    await live.refresh();
+    for (const command of ['remove', 'leaked'] as const) {
+      expect(await confirmed(command)).toMatchObject(refused('settings.connection-server-only'));
+    }
+    expect(inUse()).toBe(GUID(8));
+  });
+
   it('saves and restores no set for the whole site while more than one Market is hosted, but takes one away', async () => {
     const site: ConnectionService = { ...SERVICE, scope: 'site' };
     build({ service: site });

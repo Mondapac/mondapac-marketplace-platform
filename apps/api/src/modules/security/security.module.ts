@@ -7,19 +7,37 @@ import {
 import { SecurityWorkQueueFacadeImplementation } from './presentation/security-work-queue.facade';
 import { SECURITY_WORK_QUEUE_FACADE } from './contracts/security-work-queue.facade';
 import type { UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
-import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
+import {
+  AuditActionCatalogue,
+  registerAuditActions,
+} from '../../platform/audit/audit-action-catalogue';
+import { AUDIT_LOG_READER } from '../../platform/audit/audit-log-reader';
+import { AuditTargetNames } from '../../platform/audit/audit-target-names';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
-import { registerPermissions, USE_CASE_GATE, type UseCaseGate } from '../../platform/authz';
+import {
+  AUTHORISATION_CHECK,
+  registerPermissions,
+  USE_CASE_GATE,
+  type UseCaseGate,
+} from '../../platform/authz';
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platform/list-export';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
+import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { SECURITY_EVENT_FEED } from '../../platform/security-events/security-event-feed';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { IdentityModule } from '../identity';
 import { ListsModule, registerLists } from '../lists';
+import {
+  AUDIT_ACTION_TEXTS,
+  AuditLogDirectory,
+  type AuditActionTexts,
+} from './application/audit-log-directory';
+import type { AuditLogDependencies } from './application/audit-log-flow';
 import { ADMIN_NAMES } from './application/ports/admin-names';
+import { AUDIT_ENTRY_LIMIT, type AuditEntryLimit } from './application/ports/audit-entry-limit';
 import { ALERT_MESSENGER } from './application/ports/alert-messenger';
 import { ON_CALL_ROSTER } from './application/ports/on-call-roster';
 import { SECURITY_ALERT_REPOSITORY } from './application/ports/security-alert.repository';
@@ -31,20 +49,24 @@ import { AcknowledgeSecurityAlert } from './application/use-cases/acknowledge-se
 import { DeliverSecurityAlerts } from './application/use-cases/deliver-security-alerts.use-case';
 import { EvaluateSecurityRules } from './application/use-cases/evaluate-security-rules.use-case';
 import { ExportSecurityAlerts } from './application/use-cases/export-security-alerts.use-case';
+import { ListAuditLog } from './application/use-cases/list-audit-log.use-case';
 import { ListSecurityAlerts } from './application/use-cases/list-security-alerts.use-case';
 import { QuerySecurityAlerts } from './application/use-cases/query-security-alerts.use-case';
 import { ResolveSecurityAlert } from './application/use-cases/resolve-security-alert.use-case';
 import { SendSecurityDigests } from './application/use-cases/send-security-digests.use-case';
+import { ViewAuditLogEntry } from './application/use-cases/view-audit-log-entry.use-case';
 import { ViewOnCall } from './application/use-cases/view-on-call.use-case';
 import { ViewSecurityAlert } from './application/use-cases/view-security-alert.use-case';
 import { ViewSecuritySummary } from './application/use-cases/view-security-summary.use-case';
 import { SECURITY_AUDIT_ACTIONS, SECURITY_PERMISSIONS } from './contracts';
+import { SubjectAuditEntryLimit } from './infrastructure/subject-audit-entry-limit';
 import { securityProviders } from './infrastructure/security-providers';
 import {
   deliverAlertsJob,
   evaluateRulesJob,
   sendDigestsJob,
 } from './presentation/jobs/security.jobs';
+import { AdminAuditLogController } from './presentation/audit-log.controller';
 import { AdminSecurityController } from './presentation/security.controller';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: SecurityDependencies) => U;
@@ -116,15 +138,46 @@ function alertListUseCaseProvider<U>(type: AlertListUseCaseClass<U>): FactoryPro
   };
 }
 
+const AUDIT_LOG_PORTS: readonly [keyof AuditLogDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['log', AUDIT_LOG_READER],
+  ['catalogue', AuditActionCatalogue],
+  ['directory', AuditLogDirectory],
+  ['targets', AuditTargetNames],
+  ['names', ADMIN_NAMES],
+  ['authorisation', AUTHORISATION_CHECK],
+  ['limit', AUDIT_ENTRY_LIMIT],
+  ['audit', AUDIT_WRITER],
+  ['clock', CLOCK],
+];
+
+/** The Activity list and one record of it share one dependency object. */
+function auditLogUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: AuditLogDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...AUDIT_LOG_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          AUDIT_LOG_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as AuditLogDependencies,
+      ),
+  };
+}
+
 /**
  * Security (the SOC; docs/design/data/security.md): package 2, the rules over the security events
  * of package 1, the alerts they open, their delivery by severity with the s1 escalation, the
  * digests, and the admin API to acknowledge and resolve them. Tables in the `security` schema.
- * The events are read through the platform's feed, bound into this module alone.
+ * The events are read through the platform's feed, bound into this module alone. The audit log of the
+ * Market (docs/design/domain/platform-audit.md 10) is read here too, through its own reader.
  */
 @Module({
   imports: [IdentityModule, ListsModule],
-  controllers: [AdminSecurityController],
+  controllers: [AdminSecurityController, AdminAuditLogController],
   providers: [
     ...[CountOpenSecurityAlerts].map((type) => ({
       provide: type,
@@ -143,6 +196,24 @@ function alertListUseCaseProvider<U>(type: AlertListUseCaseClass<U>): FactoryPro
     },
     PersistenceModule.auditWriterFor('security'),
     PersistenceModule.securityEventFeedFor('security'),
+    PersistenceModule.auditLogReaderFor('security'),
+    SubjectRateLimits,
+    {
+      provide: AUDIT_ENTRY_LIMIT,
+      inject: [SubjectRateLimits],
+      useFactory: (counters: SubjectRateLimits): AuditEntryLimit =>
+        new SubjectAuditEntryLimit(counters),
+    },
+    // The readable names come with PR 1.2 of the audit log; until then the words of the code.
+    { provide: AUDIT_ACTION_TEXTS, useValue: {} satisfies AuditActionTexts },
+    {
+      provide: AuditLogDirectory,
+      inject: [AuditActionCatalogue, AUDIT_ACTION_TEXTS],
+      useFactory: (catalogue: AuditActionCatalogue, texts: AuditActionTexts) =>
+        new AuditLogDirectory(catalogue, texts),
+    },
+    auditLogUseCaseProvider(ListAuditLog),
+    auditLogUseCaseProvider(ViewAuditLogEntry),
     registerAuditActions('security', SECURITY_AUDIT_ACTIONS),
     registerPermissions('security', SECURITY_PERMISSIONS),
     registerLists('security', SECURITY_ALERT_LISTS),

@@ -29,8 +29,7 @@ const CURRENCY = /^[a-z]{3}$/;
 type Applied = EventOutcome | 'retry';
 
 /** Why a dispute was not recorded although its money may move: raised as a security event. */
-export type UnmatchedReason =
-  'unreadable' | 'not-test-mode' | 'no-market' | 'malformed' | 'changed';
+export type UnmatchedReason = 'unreadable' | 'other-mode' | 'no-market' | 'malformed' | 'changed';
 type Unmatched = { readonly unmatched: UnmatchedReason };
 const unmatched = (reason: UnmatchedReason): Unmatched => ({ unmatched: reason });
 
@@ -96,7 +95,7 @@ async function applyDispute(
   const readAt = deps.clock.now();
   const dispute = read.value;
   if (dispute.id !== event.objectId) return unmatched('malformed');
-  if (dispute.livemode !== false) return unmatched('not-test-mode');
+  if (dispute.livemode !== deps.liveMode) return unmatched('other-mode');
   const intent = dispute.paymentIntent;
   // A dispute of a charge that no Checkout of this platform created names no Market.
   if (intent === null || intent.metadataMarketId === null) return unmatched('no-market');

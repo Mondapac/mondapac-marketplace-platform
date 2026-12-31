@@ -156,7 +156,7 @@
       "targetRequired": false,
       "ip": false,
       "payload": {
-        "reason": "enumOf(unreadable|not-test-mode|no-market|malformed|changed)"
+        "reason": "enumOf(unreadable|not-test-mode|other-mode|no-market|malformed|changed)"
       }
     },
     {

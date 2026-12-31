@@ -135,6 +135,7 @@ describe.each(['AU', 'ZZ'] as const)('following up a payout account in market %s
     counterFails = false;
     deps = {
       unitOfWork: new FakeUnitOfWork(),
+      liveMode: false,
       inbox: new MemoryInbox(),
       signature: { verify: () => null } as never,
       reader: new FakeIntentReader(),

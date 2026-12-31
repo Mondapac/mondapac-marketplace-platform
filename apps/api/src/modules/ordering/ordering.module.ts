@@ -4,6 +4,8 @@ import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
+import { registerAuditTargetNamer } from '../../platform/audit/audit-target-names';
+import { orderAuditNamer } from './infrastructure/order-audit-namer';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
@@ -777,7 +779,7 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
  * stored on the order and shown to the customer and to each seller of the order. Storefront
  * reads: the best-selling Offers (ids only) through `ORDERING_RANKING_FACADE`. Tax step 3: an
  * admin refunds part or all of a paid seller order, with the tax reversed by `tax` and a credit
- * note, behind the Market switch `tax.refundCredit.enabled` (off), Stripe test mode only, each
+ * note, behind the Market switch `tax.refundCredit.enabled` (off), each
  * request and outcome audited; a worker job settles refunds whose Stripe answer is not final.
  * Tax step 4: the customer, the seller and an admin read the order document of a paid order,
  * built from frozen values: an order confirmation while `tax.invoice.enabled` is off.
@@ -1747,6 +1749,11 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
           labels: OrderLabelsDependencies['labels'],
         ) => new type(gate, { unitOfWork, labels }),
       }),
+    ),
+    registerAuditTargetNamer<[OrderingOrderLabelsFacade]>(
+      'ordering',
+      [ORDERING_ORDER_LABELS_FACADE],
+      orderAuditNamer,
     ),
     {
       provide: ORDERING_ORDER_LABELS_FACADE,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { payOrder } from '../src/checkout/actions.ts';
-import { cardSetupOf, parseCardSetup } from '../src/storefront/config.ts';
+import { cardSetupOf, parseCardSetup, parseStripeMode } from '../src/storefront/config.ts';
 
 const aud = (amount: number) => ({ amount, currency: 'AUD' });
 
@@ -148,7 +148,24 @@ describe('card setup (STRIPE_TEST_PUBLISHABLE_KEY, STRIPE_PAYMENT_METHOD_CONFIGU
     expect(cardSetupOf({ kind: 'off' }, sample)).toBe(sample);
   });
 
-  it('stops start-up on a live key or anything else: Stripe stays in test mode', () => {
+  it('takes real cards only with STRIPE_MODE=live, and then no test key and no sample', () => {
+    expect([undefined, '', 'test', ' live '].map(parseStripeMode)).toEqual([
+      ...['test', 'test', 'test', 'live'],
+    ]);
+    expect(() => parseStripeMode('yes')).toThrow(/STRIPE_MODE/);
+    const own = parseCardSetup('pk_live_51AbcDEF', PMC, 'live');
+    expect(own).toMatchObject({ kind: 'stripe', publishableKey: 'pk_live_51AbcDEF' });
+    expect(parseCardSetup(undefined, PMC, 'live')).toEqual({ kind: 'off' });
+    expect(() => parseCardSetup('pk_test_51AbcDEF', PMC, 'live')).toThrow(/live-mode key/);
+    const ready = (publishableKey: string) => ({
+      kind: 'ok' as const,
+      body: { state: 'ready', publishableKey, paymentMethodConfiguration: PMC },
+    });
+    expect(cardSetupOf(ready('pk_live_51Saved0'), own, 'live').kind).toBe('stripe');
+    expect(cardSetupOf(ready('pk_test_51Saved0'), own, 'live')).toEqual({ kind: 'off' });
+  });
+
+  it('stops start-up on a live key or anything else in test mode', () => {
     for (const key of ['pk_live_51AbcDEF', 'sk_test_51AbcDEF', 'pk_test_', 'pk_test_51 Abc'])
       expect(() => parseCardSetup(key, PMC)).toThrow(/test-mode key/);
   });

@@ -74,9 +74,11 @@ x-app-environment: &app-environment
   EDGE_CIDRS: 172.30.10.10/32
   EDGE_CLIENT_ADDRESS_HEADER: x-edge-client-address
   # Stripe, Amazon SES and the other optional services: left out of the container while unset.
+  STRIPE_MODE:
   STRIPE_SECRET_KEY:
   STRIPE_ACCOUNT_ID:
   STRIPE_TEST_PUBLISHABLE_KEY:
+  STRIPE_LIVE_PUBLISHABLE_KEY:
   STRIPE_PAYMENT_METHOD_CONFIGURATION:
   STRIPE_WEBHOOK_SECRET:
   STRIPE_CONNECT_WEBHOOK_SECRET:
@@ -315,7 +317,9 @@ services:
       # The admin origin that may frame the page editor's preview (apps/web/.env.example).
       PAGE_PREVIEW_FRAME_ORIGINS: AU=https://${ADMIN_DOMAIN:?set in .env.production}
       STOREFRONT_INDEXING: ${STOREFRONT_INDEXING:-off}
+      STRIPE_MODE: ${STRIPE_MODE:-test}
       STRIPE_TEST_PUBLISHABLE_KEY: ${STRIPE_TEST_PUBLISHABLE_KEY:-}
+      STRIPE_LIVE_PUBLISHABLE_KEY: ${STRIPE_LIVE_PUBLISHABLE_KEY:-}
       STRIPE_PAYMENT_METHOD_CONFIGURATION: ${STRIPE_PAYMENT_METHOD_CONFIGURATION:-}
     healthcheck:
       test:

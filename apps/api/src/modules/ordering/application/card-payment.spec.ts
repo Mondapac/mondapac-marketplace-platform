@@ -1414,13 +1414,9 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
   });
 
   it.each([
-    ['an American Express card', { livemode: false, methodType: 'card', cardBrand: 'amex' }],
-    ['a card of an unknown brand', { livemode: false, methodType: 'card', cardBrand: null }],
-    [
-      'a method that is not a card',
-      { livemode: false, methodType: 'au_becs_debit', cardBrand: null },
-    ],
-    ['a live-mode token', { livemode: true, methodType: 'card', cardBrand: 'visa' }],
+    ['an American Express card', { methodType: 'card', cardBrand: 'amex' }],
+    ['a card of an unknown brand', { methodType: 'card', cardBrand: null }],
+    ['a method that is not a card', { methodType: 'au_becs_debit', cardBrand: null }],
   ])('refuses %s before anything is reserved', async (_name, facts) => {
     gateway.tokenFacts = facts;
 
@@ -1433,7 +1429,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
   });
 
   it.each(['visa', 'mastercard'])('accepts a %s card', async (cardBrand) => {
-    gateway.tokenFacts = { livemode: false, methodType: 'card', cardBrand };
+    gateway.tokenFacts = { methodType: 'card', cardBrand };
 
     expect((await pay()).ok).toBe(true);
   });
@@ -1612,7 +1608,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
 
   it('allows a few attempts per window, then throttles with the time left', async () => {
     for (let n = 0; n < PAYMENT_ATTEMPTS_PER_WINDOW; n += 1) {
-      gateway.tokenFacts = { livemode: false, methodType: 'card', cardBrand: 'amex' };
+      gateway.tokenFacts = { methodType: 'card', cardBrand: 'amex' };
       expect(await pay()).toEqual(err({ code: 'ordering.card-not-accepted' }));
     }
 

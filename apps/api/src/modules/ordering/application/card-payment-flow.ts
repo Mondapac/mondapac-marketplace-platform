@@ -172,7 +172,7 @@ export async function payByCard(
           ? { code: 'validation.failed', fields: [{ path: 'confirmationToken', code: 'invalid' }] }
           : { code: 'ordering.payment-unavailable' };
       }
-      if (facts.value.livemode || !isAcceptedCard(facts.value.methodType, facts.value.cardBrand)) {
+      if (!isAcceptedCard(facts.value.methodType, facts.value.cardBrand)) {
         return { code: 'ordering.card-not-accepted' };
       }
       return null;

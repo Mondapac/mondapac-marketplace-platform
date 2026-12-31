@@ -10,7 +10,7 @@ sources:
   - apps/api/src/modules/payments/domain/connected-account.ts
 ---
 
-`payments` is the wall between us and Stripe. No other module knows an endpoint of Stripe or a Stripe word. The platform uses Stripe in **test mode** only, and a live key stops the start.
+`payments` is the wall between us and Stripe. No other module knows an endpoint of Stripe or a Stripe word. A server uses Stripe in **test mode** unless `STRIPE_MODE=live` is set on it. Anything of the other mode is refused.
 
 We never see a card number. The card fields on the checkout page belong to Stripe.
 

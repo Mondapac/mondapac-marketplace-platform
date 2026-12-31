@@ -1,6 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import { stripeKeyNow, type StripeKeySource } from '../../../platform/stripe/stripe-keys';
+import { isLiveStripeKey, isStripeApiKey } from '../../../platform/config/stripe-mode';
 import type {
   CheckoutGateway,
   CardPaymentAnswer,
@@ -146,12 +147,17 @@ export class StripeCheckoutGateway implements CheckoutGateway {
 
   /**
    * Why no money call is made with the key of now, or null. No key is a pause, not an answer: an
-   * admin can take it away and bring one back, and a refund must wait for that. Any key that is not a
-   * test-mode key is refused for good.
+   * admin can take it away and bring one back, and a refund must wait for that. Anything else than a
+   * secret or restricted key is refused for good. A key of the other mode never gets here (`stripeKeysFrom`).
    */
   private withoutKey(): GatewayFailure | null {
     if (this.secretKey === null) return UNAVAILABLE;
-    return this.secretKey.startsWith('sk_test_') ? null : REJECTED;
+    return isStripeApiKey(this.secretKey) ? null : REJECTED;
+  }
+
+  /** Whether Stripe's answer is of the mode of the key in use: real money for a live key only. */
+  private isOwnMode(livemode: unknown): livemode is boolean {
+    return livemode === isLiveStripeKey(this.secretKey);
   }
 
   async capture(paymentIntentId: string, idempotencyKey: string) {
@@ -207,8 +213,7 @@ export class StripeCheckoutGateway implements CheckoutGateway {
 
   /**
    * `POST /v1/refunds` for part of the captured PaymentIntent. Refused here, without a call, unless
-   * the key is a test-mode key (`sk_test_`): no real money moves until the tax agent has confirmed
-   * in writing and the owner decides to go live (tax step 3).
+   * there is a secret or restricted key; with a live one the buyer gets real money back (ADR-0086).
    */
   async refund(request: RefundCallRequest) {
     const refused = this.withoutKey();
@@ -230,7 +235,7 @@ export class StripeCheckoutGateway implements CheckoutGateway {
    * rotated key, a 401 or 404) says nothing about the money and must keep the refund pending.
    */
   async refundStatus(stripeRefundId: string) {
-    if (this.secretKey === null || !this.secretKey.startsWith('sk_test_')) return err(UNAVAILABLE);
+    if (this.withoutKey() !== null) return err(UNAVAILABLE);
     if (!REFUND_ID.test(stripeRefundId)) return err(UNAVAILABLE);
     const read = await this.post(`/v1/refunds/${stripeRefundId}`, null, null);
     const answer = read.ok ? read : err(UNAVAILABLE);
@@ -241,7 +246,7 @@ export class StripeCheckoutGateway implements CheckoutGateway {
 
   /**
    * `GET /v1/confirmation_tokens/<id>`: the brand of the card the buyer's browser tokenised.
-   * Refused (no call) unless the key is a test-mode key; a live-mode token is refused too.
+   * Refused (no call) without a usable key; a token of the other mode than the key's is refused too.
    */
   async readConfirmationToken(
     confirmationToken: string,
@@ -262,12 +267,11 @@ export class StripeCheckoutGateway implements CheckoutGateway {
     ) {
       return err(UNAVAILABLE);
     }
-    if (body.livemode) return err(REJECTED);
+    if (!this.isOwnMode(body.livemode)) return err(REJECTED);
     const { type, card } = preview as { type?: unknown; card?: unknown };
     const brand =
       typeof card === 'object' && card !== null ? (card as { brand?: unknown }).brand : undefined;
     return ok({
-      livemode: false,
       methodType: typeof type === 'string' ? type : '',
       cardBrand: typeof brand === 'string' && CARD_BRAND.test(brand) ? brand : null,
     });
@@ -320,7 +324,7 @@ export class StripeCheckoutGateway implements CheckoutGateway {
       body.object !== 'payment_intent' ||
       typeof body.id !== 'string' ||
       !INTENT_ID.test(body.id) ||
-      body.livemode !== false ||
+      !this.isOwnMode(body.livemode) ||
       body.currency !== request.currency.toLowerCase() ||
       body.amount !== Number(request.amount)
     ) {

@@ -31,6 +31,7 @@ ADR-0034 (panel apps: `apps/seller`, `apps/admin`, `packages/ui`; the panel serv
 AI Gateway: ADR-0052 (AI providers, routes and regions; "ADR 3" of ADR-0019) and ADR-0053 (AI model
 choice in the admin panel, superseding ADR-0026 decision 9 and ADR-0042 decision 7 for AI models
 only) and ADR-0058 (a test-only AI route outside production); design `docs/design/domain/platform-ai.md`.
+Payments: ADR-0086 (live Stripe mode: `STRIPE_MODE` on the server, real payouts to sellers still closed).
 Follow them; change one only through a new superseding ADR.
 - docs/features/09-internationalization.md (INTL-* feature IDs, supersedes deprecated AU-*)
 for the full reasoning and the extension-point interfaces (ProductTypeHandler,

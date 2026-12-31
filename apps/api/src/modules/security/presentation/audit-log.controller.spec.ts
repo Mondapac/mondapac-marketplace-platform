@@ -1,0 +1,94 @@
+import { HttpException, Logger } from '@nestjs/common';
+import type { Response } from 'express';
+import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import type { ListAuditLog } from '../application/use-cases/list-audit-log.use-case';
+import type { ViewAuditLogEntry } from '../application/use-cases/view-audit-log-entry.use-case';
+import { AdminAuditLogController } from './audit-log.controller';
+
+const market = testMarketContext('AU', 'default');
+const context = testCallContext(market, 'system');
+const refused = (error: object) => ({ execute: jest.fn().mockResolvedValue({ ok: false, error }) });
+
+function controllerWith(answers: { list?: object; view?: object }) {
+  const headers: Record<string, string> = {};
+  const response = {
+    setHeader: (name: string, value: string) => (headers[name] = value),
+  } as unknown as Response;
+  const controller = new AdminAuditLogController(
+    answers.list as ListAuditLog,
+    answers.view as ViewAuditLogEntry,
+  );
+  return { controller, headers, response };
+}
+
+async function failureOf(work: Promise<unknown>): Promise<{ status: number; body: unknown }> {
+  try {
+    await work;
+  } catch (error) {
+    if (error instanceof HttpException) {
+      return { status: error.getStatus(), body: error.getResponse() };
+    }
+    throw error;
+  }
+  throw new Error('The route answered.');
+}
+
+describe('audit log routes', () => {
+  let logged: jest.SpyInstance;
+  beforeEach(() => {
+    logged = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('gives the paging as numbers, refuses a bad query and is never cached', async () => {
+    const list = refused({ code: 'validation.failed', fields: [{ path: 'page', code: 'range' }] });
+    const { controller, headers, response } = controllerWith({ list });
+
+    const failure = await failureOf(
+      controller.getList(context, { page: '2', pageSize: 'all', q: 'refund' }, response),
+    );
+
+    expect(list.execute).toHaveBeenCalledWith(context, { page: 2, pageSize: -1, q: 'refund' });
+    expect(failure).toEqual({
+      status: 400,
+      body: {
+        statusCode: 400,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'page', code: 'range' }] },
+      },
+    });
+    expect(headers['Cache-Control']).toBe('no-store');
+  });
+
+  it.each([
+    ['security.audit-entry-not-found', 404],
+    ['access.denied', 403],
+  ])('answers %s of a record with %i', async (code, status) => {
+    const { controller, headers, response } = controllerWith({ view: refused({ code }) });
+
+    expect(await failureOf(controller.getEntry(context, 'x', response))).toEqual({
+      status,
+      body: { statusCode: status, code },
+    });
+    expect(headers['Cache-Control']).toBe('no-store');
+  });
+
+  it('says when an admin who opened too many records may go on', async () => {
+    const view = refused({ code: 'request.throttled', retryAfterSeconds: 90 });
+    const { controller, headers, response } = controllerWith({ view });
+
+    const failure = await failureOf(controller.getEntry(context, 'x', response));
+
+    expect(failure.status).toBe(429);
+    expect(failure.body).toMatchObject({ code: 'request.throttled' });
+    expect(headers['Retry-After']).toBe('90');
+  });
+
+  it('logs the outcome, never what was searched', async () => {
+    const { controller, response } = controllerWith({ list: refused({ code: 'access.denied' }) });
+
+    await failureOf(controller.getList(context, { q: 'secret words' }, response));
+
+    expect(JSON.stringify(logged.mock.calls)).not.toContain('secret');
+  });
+});

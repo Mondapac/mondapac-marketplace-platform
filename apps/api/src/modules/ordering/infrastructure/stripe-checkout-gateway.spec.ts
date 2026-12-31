@@ -348,7 +348,7 @@ describe('StripeCheckoutGateway', () => {
       }
     });
 
-    it('reads a refund back by its id with a GET, test mode only', async () => {
+    it('reads a refund back by its id with a GET', async () => {
       const { calls, fetchFn } = fake(200, { id: 're_test_9', status: 'succeeded' });
       expect(await new StripeCheckoutGateway(KEY, PMC, fetchFn).refundStatus('re_test_9')).toEqual({
         ok: true,
@@ -363,7 +363,7 @@ describe('StripeCheckoutGateway', () => {
       ).toBe(false);
       // A refund Stripe already made: no refusal may read as `failed` (Hassan M1-R).
       for (const [key, id] of [
-        ['sk_live_real_money_1234567890', 're_test_9'],
+        ['whatever', 're_test_9'],
         [KEY, '../charges'],
       ] as const) {
         const none = fake(200, { id, status: 'succeeded' });
@@ -392,9 +392,9 @@ describe('StripeCheckoutGateway', () => {
       }
     });
 
-    it('refuses a live key and a bad PaymentIntent without calling Stripe', async () => {
+    it('refuses what is no Stripe key and a bad PaymentIntent without calling Stripe', async () => {
       for (const [key, request] of [
-        ['sk_live_real_money_1234567890', REFUND],
+        ['whatever', REFUND],
         [KEY, { ...REFUND, paymentIntentId: 'not-an-intent' }],
         [KEY, { ...REFUND, amount: 0n }],
       ] as const) {

@@ -66,7 +66,13 @@ import { readMapConfigWith, readSearchCountryWith } from '../delivery/map-key-so
 import { sampleProduct } from './sample-product.ts';
 import { sampleSeller } from './sample-seller.ts';
 import { SAMPLE_SELLER_SIGN_UP } from './sample-seller-sign-up.ts';
-import { cardSetup, cardSetupOf, storefrontApiConfig, storefrontHostFor } from './config.ts';
+import {
+  cardSetup,
+  stripeMode,
+  cardSetupOf,
+  storefrontApiConfig,
+  storefrontHostFor,
+} from './config.ts';
 import { LOCAL_HOST } from './hosts.ts';
 import { sellerSignInUrls } from './seller-sign-in.ts';
 import {
@@ -307,7 +313,7 @@ export async function loadCheckout(): Promise<Omit<CheckoutSource, 'locator'>> {
     loadServiceArea(),
     apiGet<unknown>('checkout/card-form', { share: keepCardFormAnswer }),
   ]);
-  const card = cardSetupOf(read, cardSetup());
+  const card = cardSetupOf(read, cardSetup(), stripeMode());
   // The Market's country (its code, a two-letter ISO country code) is where the card fields start.
   let country: string | undefined;
   if (config !== null && card.kind === 'stripe') {

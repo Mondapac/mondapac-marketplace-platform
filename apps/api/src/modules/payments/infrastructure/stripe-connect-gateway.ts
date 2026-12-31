@@ -44,7 +44,7 @@ const text = (value: unknown): string | null => (typeof value === 'string' ? val
 const count = (value: unknown): number => (Array.isArray(value) ? value.length : 0);
 
 /**
- * Stripe Connect over the REST API with `fetch` (no SDK), test mode only. One request per call,
+ * Stripe Connect over the REST API with `fetch` (no SDK). One request per call,
  * never retried here: a money-creating call is repeated only by the caller, with the same
  * idempotency key. The secret key and Stripe's answer bodies never reach a log or an error: a
  * failure is a code only.

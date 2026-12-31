@@ -20520,7 +20520,7 @@
     },
     "not-run": {
       "no-key": "No Stripe key is set. Tell support.",
-      "live-mode": "The checks read Stripe in test mode only.",
+      "live-mode": "Stripe's answer mixed test and real payments, so nothing was compared.",
       "provider-unavailable": "Stripe did not answer. We try again every hour.",
       "books-unavailable": "Our own records could not be read. We try again every hour.",
       "too-many": "There was too much to compare in one night. Tell support.",
@@ -48231,6 +48231,7 @@
       "not-offered-key": "This server doesn't use {service}. There is still a key for it. Remove it.",
       "not-offered-view": "This server doesn't use {service}. There is still a key for it. An admin who can change connections must remove it.",
       "account-not-set": "The server does not know which {service} account is ours, so {keys, plural, one {the key} other {the keys}} can't be saved here. Ask a developer to set the account ID on the server.",
+      "server-only": "This server takes real payments, so its {service} keys can only be set on the server by a developer.",
       "denied": "You don't have permission to change connections.",
       "acting-as": "You can't change connections while acting as someone else.",
       "csrf": "Your session expired. Reload the page.",
@@ -48465,7 +48466,7 @@
       },
       "stripe": {
         "name": "Stripe",
-        "about": "Takes card payments, refunds them and pays sellers. Test mode only: no real money moves.",
+        "about": "Takes card payments, refunds them and pays sellers. Only test keys can be saved here, and no real money moves with them.",
         "without": "Without its keys, buyers can't pay by card, and refunds and payouts wait.",
         "get-key": "Get the keys from Stripe",
         "cancel-key": "Cancel the keys at Stripe",
@@ -48474,7 +48475,7 @@
           "secret-key": {
             "label": "Secret key",
             "new": "New secret key",
-            "help": "In Stripe, open Developers, then API keys. It starts with sk_test_. Live keys are not accepted yet.",
+            "help": "In Stripe, open Developers, then API keys. It starts with sk_test_. A developer sets live keys on the server.",
             "placeholder": "Paste the secret key"
           },
           "publishable-key": {
@@ -49452,6 +49453,7 @@
       "security": {
         "alerts-saved-filter": "Alerts saved filter",
         "alerts": "Alerts",
+        "audit-log": "Audit log",
         "centre": "Centre"
       },
       "sellers": {

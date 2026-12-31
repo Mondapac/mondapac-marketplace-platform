@@ -82,6 +82,7 @@ describe.each([
     ordering = new FakeOrderingFacade();
     deps = {
       unitOfWork: new FakeUnitOfWork(),
+      liveMode: false,
       inbox,
       signature: new StripeWebhookSignature(
         fixedSigningSecrets({ [code]: TEST_WEBHOOK_SECRET }),
@@ -210,6 +211,15 @@ describe.each([
       expect(inbox.rows.size).toBe(0);
     });
 
+    it('takes live events only, once the server is in live mode', async () => {
+      receive = new ReceiveStripeEvent(gate, { ...deps, liveMode: true });
+
+      expect(await deliver(intentEvent())).toEqual(err({ code: 'payments.event-refused' }));
+      expect(inbox.rows.size).toBe(0);
+      expect((await deliver(intentEvent({ livemode: true }))).ok).toBe(true);
+      expect(inbox.rows.size).toBe(1);
+    });
+
     it('refuses a bad signature before reading the body', async () => {
       const body = Buffer.from(JSON.stringify(intentEvent()));
 
@@ -285,6 +295,15 @@ describe.each([
     it('is for the system only', async () => {
       expect((await new ReconcileCardPayments(gate, deps).execute(anonymous, {})).ok).toBe(false);
       expect(ordering.unconfirmed).toEqual([waiting]);
+    });
+
+    it.each([
+      [true, 1],
+      [false, 0],
+    ])('in live mode settles a payment with livemode %s: %s', async (livemode, times) => {
+      reader.intentAnswer = ok(intent({ livemode }));
+      await new ReconcileCardPayments(gate, { ...deps, liveMode: true }).execute(system, {});
+      expect(ordering.confirms).toHaveLength(times);
     });
   });
 
@@ -405,6 +424,21 @@ describe.each([
       expect(ordering.cancels).toEqual([]);
       expect(inbox.get(code, 'evt_pi_0001')).toMatchObject({ outcome: 'rejected' });
     });
+
+    it.each([
+      [true, 1],
+      [false, 0],
+    ])(
+      'in live mode confirms an order for a PaymentIntent with livemode %s: %s',
+      async (livemode, times) => {
+        await store();
+        reader.intentAnswer = ok(intent({ livemode }));
+
+        await new ApplyStripeEvents(gate, { ...deps, liveMode: true }).execute(system, {});
+
+        expect(ordering.confirms).toHaveLength(times);
+      },
+    );
 
     const cardCases: Array<[string, Partial<PaymentIntentSnapshot>]> = [
       ['an American Express card', { cardBrand: 'amex' }],
