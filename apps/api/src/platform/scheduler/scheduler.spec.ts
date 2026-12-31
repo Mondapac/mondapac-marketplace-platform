@@ -169,6 +169,28 @@ describe('Scheduler.start and stop', () => {
     jest.useRealTimers();
   });
 
+  it('starts the count of skips again also when a run got its lock and lost it', async () => {
+    const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { scheduler, lock } = setup(() => Promise.resolve());
+    const take = jest.spyOn(lock, 'runExclusive').mockResolvedValue('skipped');
+    const lost = async (_key: bigint, _ms: number, work: () => Promise<void>) => {
+      await work();
+      throw new Error('Transaction already closed');
+    };
+    take.mockResolvedValueOnce('skipped').mockResolvedValueOnce('skipped');
+    take.mockImplementationOnce(lost);
+    const instance = scheduler();
+    instance.start();
+
+    // Two skips, the run that lost its lock, two skips: never three in a row.
+    await jest.advanceTimersByTimeAsync(4 * 3_600_000);
+    expect(take).toHaveBeenCalledTimes(5);
+    expect(errors).not.toHaveBeenCalledWith(expect.objectContaining({ msg: 'job.starved' }));
+
+    await instance.stop(10_000);
+    errors.mockRestore();
+  });
+
   it('alerts a job whose lock somebody else keeps: after 3 hourly skips, then at each doubling', async () => {
     const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const { scheduler, lock } = setup(() => Promise.resolve());

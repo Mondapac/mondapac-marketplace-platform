@@ -6,6 +6,6 @@
   "src": "PR 2756, CPU profile of the worker's start on a restored database, 31 Dec 2026",
   "date": "2026-12-31",
   "trig": "The worker or the API is short of CPU, or the next change of guarded-client.ts",
-  "prio": "پایین",
+  "prio": "بالا",
   "status": "موکول"
 }

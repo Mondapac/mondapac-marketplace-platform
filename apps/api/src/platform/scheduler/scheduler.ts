@@ -239,6 +239,7 @@ export class Scheduler {
         // the work, so nothing of this run is still going here: what did not run or failed is retried
         // soon, and work that succeeded waits for the next tick.
         this.logger.error({ msg: 'job.run-failed', job: name, err: error });
+        if (progress.began) this.skips.delete(name);
         if (!progress.began || progress.failedMarkets.length > 0) this.retryLater(name);
       })
       .finally(() => {
