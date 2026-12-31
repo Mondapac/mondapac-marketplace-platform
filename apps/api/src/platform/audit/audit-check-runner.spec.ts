@@ -8,7 +8,6 @@ import { PLATFORM_TENANT_ID } from '../market-context/tenant';
 import { AuditCheckRecorder, NO_PLACE, type SealerFinding } from './audit-check-recorder';
 import { AuditCheckRunner } from './audit-check-runner';
 import type { AuditCheckStore } from './audit-check-store';
-import type { AuditFindingEvents } from './audit-finding-events';
 import type { AuditVerifier, VerifyReport } from './audit-verifier';
 
 // What the runner and the recorder do when the database does not take a result
@@ -34,14 +33,14 @@ function setUp() {
   const recorder = new AuditCheckRecorder(
     units,
     store as unknown as AuditCheckStore,
-    events as unknown as AuditFindingEvents,
+    events,
     clock,
   );
   const runner = new AuditCheckRunner(
     units,
     store as unknown as AuditCheckStore,
     recorder,
-    events as unknown as AuditFindingEvents,
+    events,
     { verify } as unknown as AuditVerifier,
     { next: () => 'run-1' } as unknown as IdGenerator,
     clock,
@@ -85,7 +84,7 @@ describe.each(TEST_MARKETS)('the audit check when the database fails, in market 
 
     await expect(s.runner.scheduled(context)).rejects.toThrow('database gone');
 
-    expect(s.store.finish.mock.calls[0]![3]).toEqual({ state: 'failed' });
+    expect(s.store.finish).toHaveBeenCalledWith(market, 'run-1', START, { state: 'failed' });
     expect(s.store.clear).not.toHaveBeenCalled();
     expect(s.events.record).toHaveBeenCalledWith(context, {
       code: 'verify-incomplete',
@@ -118,9 +117,10 @@ describe.each(TEST_MARKETS)('the audit check when the database fails, in market 
 
     await s.recorder.sealerRan(context, [lagging], ['audit.seal.lagging', 'audit.seal.stalled']);
 
-    expect(s.store.clear.mock.calls[0]![1]).toEqual({
+    const clearance = {
       codes: ['audit.seal.stalled'],
       notSeenSince: START.subtract({ minutes: 10 }),
-    });
+    };
+    expect(s.store.clear).toHaveBeenCalledWith(market, clearance, START);
   });
 });

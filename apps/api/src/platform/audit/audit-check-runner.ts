@@ -122,7 +122,7 @@ export class AuditCheckRunner {
       return;
     }
 
-    let report: VerifyReport | null = null;
+    let report: VerifyReport;
     try {
       report = await this.verifier.verify(context, kind);
       await this.record(context, run, report);

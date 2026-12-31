@@ -192,8 +192,9 @@ model AuditCheckFinding {
   firstRun AuditCheckRun? @relation("first_run", fields: [marketId, firstRunId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "audit_check_findings_market_id_first_run_id_fkey")
   lastRun  AuditCheckRun? @relation("last_run", fields: [marketId, lastRunId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "audit_check_findings_market_id_last_run_id_fkey")
 
-  /// Hand-written in the migration: UNIQUE NULLS NOT DISTINCT (market_id, code, epoch, chain_seq,
-  /// audit_log_id, observed_hash), and an index on (market_id, code) WHERE state = 'open'.
+  /// NULLS NOT DISTINCT in the migration, which Prisma cannot say. Hand-written there too: an index
+  /// on (market_id, code) WHERE state = 'open'.
+  @@unique([marketId, code, epoch, chainSeq, auditLogId, observedHash], map: "audit_check_findings_place_key")
   @@index([marketId, firstSeenAt], map: "audit_check_findings_market_id_first_seen_at_idx")
   @@index([marketId, lastRunId], map: "audit_check_findings_market_id_last_run_id_idx")
   @@map("audit_check_findings")

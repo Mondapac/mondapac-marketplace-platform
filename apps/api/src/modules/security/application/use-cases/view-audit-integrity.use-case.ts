@@ -8,6 +8,8 @@ import {
   type AuditIntegrityView,
 } from '../audit-integrity-flow';
 
+export type { AuditIntegrityView };
+
 /** `security.view-audit-integrity` (`security.audit-integrity.view`); see {@link viewAuditIntegrity}. */
 export class ViewAuditIntegrity extends UseCase<void, AuditIntegrityView, AuditIntegrityFailure> {
   static override readonly access: AccessDeclaration = {

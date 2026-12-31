@@ -106,25 +106,27 @@ describe.each([['AU'], ['ZZ']] as const)('the checks of the audit log in market 
       return Promise.resolve({ allowed: true });
     },
   });
+  const checks: AuditIntegrityDependencies['checks'] = {
+    read: (forMarket) => {
+      expect(forMarket.marketId).toBe(code);
+      return Promise.resolve(now);
+    },
+    request: (forMarket, request) => {
+      expect(forMarket.marketId).toBe(code);
+      requests.push(request);
+      return Promise.resolve(inserted);
+    },
+  };
+  const audit: AuditIntegrityDependencies['audit'] = {
+    record: (_context, entry) => {
+      written.push({ action: entry.action, targetId: entry.targetId });
+      return Promise.resolve();
+    },
+  };
   const deps = {
     unitOfWork: new FakeUnitOfWork(),
-    checks: {
-      read: (forMarket) => {
-        expect(forMarket.marketId).toBe(code);
-        return Promise.resolve(now);
-      },
-      request: (forMarket, request) => {
-        expect(forMarket.marketId).toBe(code);
-        requests.push(request);
-        return Promise.resolve(inserted);
-      },
-    },
-    audit: {
-      record: (_context, entry) => {
-        written.push({ action: entry.action, targetId: entry.targetId });
-        return Promise.resolve();
-      },
-    },
+    checks,
+    audit,
     ids: { next: () => REQUEST },
     clock: new FixedClock(NOW),
   } as unknown as AuditIntegrityDependencies;

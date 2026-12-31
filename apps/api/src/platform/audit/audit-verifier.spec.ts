@@ -463,7 +463,7 @@ describe.each(TEST_MARKETS)('AuditVerifier (PA 8) for market %s', (code) => {
 
       expect(codesOf(report)).toEqual([['audit.row.mismatch', 2n]]);
       // The hash found, so a second change of the same row is another finding.
-      expect(report.findings[0]!.observed).toEqual(hashAuditRow(s.store.rows[1]!).hash);
+      expect(report.findings[0]!.observed).toEqual(hashAuditRow(s.store.rows[1]).hash);
       expect(report.sealsChecked).toBe(3);
       expect(report).toMatchObject({ complete: false, anchors: 'unreadable' });
       expect(errors).toHaveBeenCalledWith(

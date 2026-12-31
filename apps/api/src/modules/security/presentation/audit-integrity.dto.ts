@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { AuditCheckRunView } from '../../../platform/audit/audit-checks';
-import type { AuditIntegrityView } from '../application/audit-integrity-flow';
+import type { AuditIntegrityView } from '../application/use-cases/view-audit-integrity.use-case';
 import { AUDIT_INTEGRITY_STATES } from '../domain/audit-integrity';
 
 export class AuditCheckRunBody {
