@@ -256,6 +256,7 @@ export function accountRowOf(
     requirementsPastDue: record.requirementsPastDue,
     coolingOffUntil: isCoolingOff(record.coolingOffUntil, now) ? record.coolingOffUntil : null,
     payoutsPaused: isCoolingOff(record.payoutsPausedUntil, now),
+    closedAt: record.closedAt,
     lastReadAt: record.lastReadAt,
     createdAt: record.createdAt,
   };

@@ -1,4 +1,4 @@
-import type { Temporal } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
 import { isCoolingOff } from './payout-change';
 
 /** The states of a seller's connected account (payments design 3.4, simplified). */
@@ -69,3 +69,13 @@ export const isPayoutReady = (
   coolingOffUntil: Temporal.Instant | null,
   now: Temporal.Instant,
 ): boolean => isReady(status) && !isCoolingOff(coolingOffUntil, now);
+
+/**
+ * Whether a change is of an account that was closed and replaced: the seller's row starts again with the
+ * replacement, so whatever was seen before that belongs to an earlier account.
+ */
+export const isOfReplacedAccount = (
+  account: { readonly accountSeq: number; readonly createdAt: Temporal.Instant },
+  detectedAt: Temporal.Instant,
+): boolean =>
+  account.accountSeq > 1 && Temporal.Instant.compare(detectedAt, account.createdAt) <= 0;

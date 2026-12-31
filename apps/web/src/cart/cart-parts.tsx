@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import * as api from '../account/customer-api.ts';
 import { formatMoney } from '../format/money.ts';
+import { checkLoaded } from '../icons/check-loaded.ts';
 import { CategoryArt } from '../icons/category-icon.tsx';
 import { isolate, ltr } from '../i18n/bidi.ts';
 import { Icon } from '../icons/icon.tsx';
@@ -14,7 +15,6 @@ import type {
   Money,
   AppliedDiscount,
   CartCoupon,
-  CartItem,
   DiscountCodeAnswer,
   DiscountLine,
   FreeDelivery,
@@ -29,7 +29,11 @@ import { isCouponReference, mayStillWork } from './discount-code.ts';
  * A line's photo, or its department's illustration when there is none or the photo cannot be
  * loaded (BUG-F12: a broken-image icon in the order summary).
  */
-export function ItemThumb({ item }: { readonly item: CartItem }) {
+export function ItemThumb({
+  item,
+}: {
+  readonly item: { readonly imageUrl?: string | undefined; readonly category: string };
+}) {
   const [broken, setBroken] = useState<string | null>(null);
   return (
     <span className="cim" aria-hidden="true">
@@ -41,6 +45,7 @@ export function ItemThumb({ item }: { readonly item: CartItem }) {
           height={64}
           loading="lazy"
           decoding="async"
+          ref={(el) => checkLoaded(el, () => setBroken(item.imageUrl ?? null))}
           onError={() => setBroken(item.imageUrl ?? null)}
         />
       ) : (

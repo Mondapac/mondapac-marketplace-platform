@@ -8,7 +8,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import messages from '../../messages/en.json';
 import { hasAuditUnit, WALLET_LIMIT_SETTING_IDS } from './audit-units.ts';
 import { useAuditValueText, type AuditSide } from './audit-value.ts';
-import { useAuditActionWords, useAuditFieldWords, useAuditTargetWords } from './audit-words.ts';
+import { useAuditFieldWords } from './audit-field-words.ts';
+import { useAuditActionWords, useAuditTargetWords } from './audit-words.ts';
 
 afterEach(cleanup);
 

@@ -155,8 +155,8 @@ stand-in (`local-key-wrapper.ts`) refuses any NODE_ENV but an explicit developme
    [Service]
    Type=oneshot
    RemainAfterExit=yes
-   ExecStart=/bin/sh -ec 'iptables -I DOCKER-USER -d 169.254.169.254 -j DROP; for ip in 172.30.10.20 172.30.20.20 172.30.20.21; do iptables -I DOCKER-USER -s $ip -d 169.254.169.254 -j RETURN; done'
-   ExecStop=/bin/sh -c 'for ip in 172.30.10.20 172.30.20.20 172.30.20.21; do iptables -D DOCKER-USER -s $ip -d 169.254.169.254 -j RETURN; done; iptables -D DOCKER-USER -d 169.254.169.254 -j DROP'
+   ExecStart=/bin/sh -ec 'iptables -I DOCKER-USER -d 169.254.169.254 -j DROP; for ip in 172.30.10.20 172.30.20.20 172.30.20.21 172.30.20.22; do iptables -I DOCKER-USER -s $ip -d 169.254.169.254 -j RETURN; done'
+   ExecStop=/bin/sh -c 'for ip in 172.30.10.20 172.30.20.20 172.30.20.21 172.30.20.22; do iptables -D DOCKER-USER -s $ip -d 169.254.169.254 -j RETURN; done; iptables -D DOCKER-USER -d 169.254.169.254 -j DROP'
 
    [Install]
    WantedBy=docker.service
@@ -207,12 +207,13 @@ the public stand-in key wrapped its data keys. On the server, one command wraps 
 
    ```bash
    set -o pipefail
-   docker compose --env-file .env.production -f docker-compose.prod.yml run --rm --no-deps api \
-     node dist/operator.js adopt-local-keys --market AU 2>&1 | tee -a adopt-local-keys.log
+   docker compose --env-file .env.production -f docker-compose.prod.yml run --rm --no-deps operator \
+     node dist/operator.js adopt-local-keys --market AU --operator <your name> 2>&1 | tee -a adopt-local-keys.log
    ```
 
-   The `api` container must not run yet: both would use the same fixed address, and a server that was used
-   before the takeover is refused.
+   The `api` container must not run yet: a server that was used before the takeover is refused. Without the
+   bucket of the audit log the command needs `OPERATOR_LOG=stderr`
+   ([operator-commands.md](operator-commands.md)).
 
    It answers `"outcome":"complete"` with the number of keys. All keys change or none. A second run says
    `"adopted":0`. Any other answer: change nothing by hand, keep the server closed and ask.

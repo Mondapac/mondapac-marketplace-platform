@@ -127,6 +127,13 @@ export interface SecurityAlertRepository {
   /** The alerts of the Market among `ids` (others are left out). */
   findByIds(market: MarketContext, ids: readonly string[]): Promise<readonly SecurityAlert[]>;
 
+  /** The alerts that `rules` opened for one of these security events each: alert id by event id. */
+  idsByEvent(
+    market: MarketContext,
+    rules: readonly string[],
+    eventIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>>;
+
   /** How many open or acknowledged alerts of each severity. */
   liveCounts(market: MarketContext): Promise<Readonly<Record<SecuritySeverity, number>>>;
 

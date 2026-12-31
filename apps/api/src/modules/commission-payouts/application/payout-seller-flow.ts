@@ -59,6 +59,7 @@ const LASTING_REASONS: readonly BlockReason[] = [
   'account-not-ready',
   'cooling-off',
   'payouts-paused',
+  'account-under-review',
   'second-factor-required',
   'business-id-recheck',
 ];

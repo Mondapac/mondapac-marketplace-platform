@@ -16,6 +16,9 @@ import {
   decodeAnchor,
   encodeAnchor,
   encodeVerified,
+  epochOfGenesisKey,
+  genesisKey,
+  genesisPrefix,
   heartbeatKey,
   heartbeatPrefix,
   MAX_ANCHOR_BYTES,
@@ -33,10 +36,13 @@ import {
   type AnchorSink,
   type AnchorSource,
   type ChainAnchor,
+  type ReadEpoch,
   type StoredAnchor,
+  type StoredGeneses,
+  type StoredGenesis,
   type VerifiedChain,
 } from './anchor-sink';
-import { ANCHOR_SEND_MS, KNOWN_EPOCHS, RECENT_ANCHOR_DAYS } from './audit-chain-policy';
+import { ANCHOR_SEND_MS, RECENT_ANCHOR_DAYS } from './audit-chain-policy';
 
 // The outside copy of the audit chain (docs/design/domain/platform-audit.md 8, ADR-0032 decision
 // 2): a versioned S3 bucket with Object Lock, whose default retention is in compliance mode. It
@@ -139,6 +145,22 @@ export class S3AnchorSink implements AnchorSink {
     await this.putNew(verifiedKey(chain.marketId, chain.at), encodeVerified(chain), signal);
   }
 
+  /** The same text there already is a command that was run again. */
+  async genesis(marketId: MarketId, epoch: number, text: string): Promise<void> {
+    const key = genesisKey(marketId, epoch);
+    const signal = AbortSignal.timeout(ANCHOR_SEND_MS);
+    if (await this.putNew(key, text, signal)) return;
+    const { texts, damaged } = await this.stored.genesis(key, signal);
+    if (damaged || texts.some((stored) => stored !== text)) throw new AnchorConflictError();
+  }
+
+  /** One line of the operator log, under a key that nothing else has. */
+  async line(key: string, text: string): Promise<void> {
+    if (!(await this.putNew(key, text, AbortSignal.timeout(ANCHOR_SEND_MS)))) {
+      throw new AnchorConflictError();
+    }
+  }
+
   private async put(kind: AnchorKind, anchor: ChainAnchor): Promise<void> {
     const key = anchorKey(kind, anchor);
     const signal = AbortSignal.timeout(ANCHOR_SEND_MS);
@@ -189,9 +211,14 @@ function agrees(kind: AnchorKind, stored: AnchorRecord, sent: ChainAnchor): bool
 /** Everything stored under one key. */
 interface KeyContent {
   readonly key: string;
-  readonly records: readonly AnchorRecord[];
+  readonly records: readonly DatedRecord[];
   readonly damaged: boolean;
+  /** The oldest of its versions; null when the store named none. */
+  readonly written: number | null;
 }
+
+/** A stored version, and when the store took it (epoch milliseconds). */
+type DatedRecord = AnchorRecord & { readonly written: number };
 
 interface ListedVersion {
   readonly id: string;
@@ -214,6 +241,8 @@ interface Page {
 
 /** One reading: its deadline, and what went wrong in it. */
 interface Reading {
+  /** The newest epoch there is; an anchor of a later one is not the sealer's. */
+  readonly newest: number;
   readonly signal: AbortSignal;
   /** Versions already read, so that a full reading does not fetch the recent ones twice. */
   readonly seen: Set<string>;
@@ -256,6 +285,8 @@ interface Round {
 export class S3AnchorSource implements AnchorSource {
   private readonly logger = new Logger('AuditAnchor');
   private readonly rounds = new Map<string, Round>();
+  /** The rounds that a full reading of this process is going on with now. */
+  private readonly underWay = new Set<string>();
   private readonly limits: AnchorReadLimits;
 
   constructor(
@@ -267,9 +298,14 @@ export class S3AnchorSource implements AnchorSource {
     this.limits = { ...ANCHOR_READ_LIMITS, ...limits };
   }
 
-  async anchors(marketId: MarketId, epoch: number, scope: AnchorScope): Promise<AnchorReading> {
+  async anchors(
+    marketId: MarketId,
+    { number: epoch, newest }: ReadEpoch,
+    scope: AnchorScope,
+  ): Promise<AnchorReading> {
     const startedAt = performance.now();
     const reading: Reading = {
+      newest,
       signal: AbortSignal.timeout(this.limits.readMs),
       seen: new Set(),
       given: null,
@@ -295,15 +331,60 @@ export class S3AnchorSource implements AnchorSource {
     return { anchors: byPosition(epoch, contents), missing: reading.missing };
   }
 
+  /** One listing: an operator opens an epoch after a disaster, not hundreds of them. */
+  async geneses(marketId: MarketId): Promise<StoredGeneses> {
+    const signal = AbortSignal.timeout(this.limits.recentMs);
+    try {
+      const { listed, next } = await this.page(genesisPrefix(marketId), null, signal);
+      const byEpoch = new Map<number, StoredGenesis>();
+      let stray = next !== null;
+      for (const [key, { versions, deleted }] of listed) {
+        const epoch = epochOfGenesisKey(key);
+        if (epoch === null) stray = true;
+        else byEpoch.set(epoch, await this.genesisOf(key, versions, deleted, signal));
+      }
+      return { byEpoch, stray };
+    } catch (error) {
+      throw unavailable(error);
+    }
+  }
+
+  /** Everything stored under one genesis key. */
+  async genesis(key: string, signal: AbortSignal): Promise<StoredGenesis> {
+    try {
+      const { versions, deleted } = await this.versionsOf(key, signal);
+      if (versions.length === 0) throw new AnchorStoreUnavailableError('AnchorNotListed');
+      return await this.genesisOf(key, versions, deleted, signal);
+    } catch (error) {
+      throw unavailable(error);
+    }
+  }
+
+  private async genesisOf(
+    key: string,
+    versions: readonly ListedVersion[],
+    deleted: boolean,
+    signal: AbortSignal,
+  ): Promise<StoredGenesis> {
+    const texts: string[] = [];
+    let damaged = deleted;
+    for (const version of versions) {
+      if (version.size > MAX_ANCHOR_BYTES) damaged = true;
+      else texts.push(await this.text(key, version, signal));
+    }
+    return { texts, damaged };
+  }
+
   /** The versions of exactly `key`, within the caller's deadline. Rejects when one is missing. */
   async read(marketId: MarketId, key: string, signal: AbortSignal): Promise<KeyContent> {
     try {
       const { versions, deleted } = await this.versionsOf(key, signal);
       if (versions.length === 0) throw new AnchorStoreUnavailableError('AnchorNotListed');
-      const records: AnchorRecord[] = [];
+      const records: DatedRecord[] = [];
       let damaged = deleted;
       for (const version of versions) {
         try {
+          // Of any epoch: the sink compares it with what it sends.
           const record = await this.record(marketId, key, version, signal);
           if (record === null) damaged = true;
           else records.push(record);
@@ -313,7 +394,7 @@ export class S3AnchorSource implements AnchorSource {
           damaged = true;
         }
       }
-      return { key, records, damaged };
+      return { key, records, damaged, written: oldest(versions) };
     } catch (error) {
       throw unavailable(error);
     }
@@ -377,13 +458,35 @@ export class S3AnchorSource implements AnchorSource {
     return { contents, complete: complete && checkpoints.complete };
   }
 
-  /** Every heartbeat and checkpoint from where the last full reading stopped, page by page. */
+  /**
+   * One full reading at a time for a Market and epoch: two would move the same {@link Round}, and
+   * each would call complete what the other had read. The second one answers `Busy`.
+   */
   private async everything(
     marketId: MarketId,
     epoch: number,
     reading: Reading,
   ): Promise<KeyContent[]> {
     const id = checkpointPrefix(marketId, epoch);
+    if (this.underWay.has(id)) {
+      reading.missing ??= 'Busy';
+      return [];
+    }
+    this.underWay.add(id);
+    try {
+      return await this.goOn(id, marketId, epoch, reading);
+    } finally {
+      this.underWay.delete(id);
+    }
+  }
+
+  /** Every heartbeat and checkpoint from where the last full reading stopped, page by page. */
+  private async goOn(
+    id: string,
+    marketId: MarketId,
+    epoch: number,
+    reading: Reading,
+  ): Promise<KeyContent[]> {
     const prefixes = [heartbeatPrefix(marketId), checkpointPrefix(marketId, epoch)];
     const round = this.rounds.get(id) ?? { prefix: 0, after: null, gap: null };
     this.rounds.set(id, round);
@@ -439,14 +542,14 @@ export class S3AnchorSource implements AnchorSource {
         const [key, { versions, deleted }] = listed[index]!;
         const unseen = versions.filter(({ id }) => !reading.seen.has(versionKey(key, id)));
         if (versions.length > 0 && unseen.length === 0) continue;
-        const records: AnchorRecord[] = [];
+        const records: DatedRecord[] = [];
         let damaged = deleted;
         for (const version of unseen) {
           try {
             const record = await this.record(marketId, key, version, signal, () => {
               reading.given ??= { key, version };
             });
-            if (record === null) damaged = true;
+            if (record === null || record.epoch > reading.newest) damaged = true;
             else records.push(record);
           } catch (error) {
             // Cut off by the end of the time, not by the store: read again in the next part.
@@ -466,7 +569,7 @@ export class S3AnchorSource implements AnchorSource {
           }
           reading.seen.add(versionKey(key, version.id));
         }
-        contents.push({ key, records, damaged });
+        contents.push({ key, records, damaged, written: oldest(versions) });
       }
     };
     await Promise.all(Array.from({ length: READ_CONCURRENCY }, worker));
@@ -490,7 +593,12 @@ export class S3AnchorSource implements AnchorSource {
       try {
         // Its own time: a reading that used all of its own must still be able to tell.
         await this.record(marketId, key, version, AbortSignal.timeout(this.limits.requestMs));
-        return reading.refused.map((refused) => ({ key: refused.key, records: [], damaged: true }));
+        return reading.refused.map((refused) => ({
+          key: refused.key,
+          records: [],
+          damaged: true,
+          written: null,
+        }));
       } catch {
         // The reason of the refusals below says more.
       }
@@ -563,9 +671,16 @@ export class S3AnchorSource implements AnchorSource {
     version: ListedVersion,
     signal: AbortSignal,
     given?: () => void,
-  ): Promise<AnchorRecord | null> {
+  ): Promise<DatedRecord | null> {
     if (positionOfKey(key) === null && dateOfKey(key) === null) return null;
     if (version.size > MAX_ANCHOR_BYTES || !writtenOnItsDate(key, version.written)) return null;
+    const text = await this.text(key, version, signal);
+    given?.();
+    const record = decodeAnchor(marketId, key, text);
+    return record === null ? null : { ...record, written: version.written.getTime() };
+  }
+
+  private async text(key: string, version: ListedVersion, signal: AbortSignal): Promise<string> {
     const command = new GetObjectCommand({
       Bucket: this.bucket,
       Key: key,
@@ -575,11 +690,14 @@ export class S3AnchorSource implements AnchorSource {
     const { Body } = await this.client.send(command, { abortSignal: request });
     if (Body === undefined) throw new AnchorStoreUnavailableError('EmptyAnswer');
     // The client's own time limits end with the headers; this one covers the content too.
-    const text = await beforeAbort(request, Body.transformToString());
-    given?.();
-    const record = decodeAnchor(marketId, key, text);
-    return record !== null && KNOWN_EPOCHS.includes(record.epoch) ? record : null;
+    return beforeAbort(request, Body.transformToString());
   }
+}
+
+function oldest(versions: readonly ListedVersion[]): number | null {
+  return versions.length === 0
+    ? null
+    : Math.min(...versions.map(({ written }) => written.getTime()));
 }
 
 function versionKey(key: string, versionId: string): string {
@@ -624,33 +742,42 @@ function writtenOnItsDate(key: string, written: Date): boolean {
 
 /** One entry per position, over its checkpoint and any heartbeat that named it. */
 function byPosition(epoch: number, contents: readonly KeyContent[]): StoredAnchor[] {
-  const positions = new Map<bigint, { versions: ContentHash[]; damaged: boolean }>();
-  const at = (chainSeq: bigint) => {
+  const positions = new Map<
+    bigint,
+    { versions: ContentHash[]; damaged: boolean; written: number }
+  >();
+  const at = (chainSeq: bigint, written: number | null) => {
     let position = positions.get(chainSeq);
     if (position === undefined) {
-      positions.set(chainSeq, (position = { versions: [], damaged: false }));
+      positions.set(chainSeq, (position = { versions: [], damaged: false, written: Infinity }));
     }
+    position.written = Math.min(position.written, written ?? 0);
     return position;
   };
   let nameless = false;
-  for (const { key, records, damaged } of contents) {
+  for (const { key, records, damaged, written } of contents) {
     for (const record of records) {
       // A heartbeat of another epoch belongs to that epoch's check.
       if (record.epoch !== epoch) continue;
-      const position = at(record.chainSeq);
+      const position = at(record.chainSeq, record.written);
       position.versions.push(record.chainHash);
       position.damaged ||= damaged;
     }
     if (damaged && records.length === 0) {
       const chainSeq = positionOfKey(key);
       if (chainSeq === null) nameless = true;
-      else at(chainSeq).damaged = true;
+      else at(chainSeq, written).damaged = true;
     }
   }
   return [
     ...[...positions]
       .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([chainSeq, position]) => ({ chainSeq, ...position })),
+      .map(([chainSeq, { versions, damaged, written }]) => ({
+        chainSeq,
+        versions,
+        damaged,
+        writtenAt: Temporal.Instant.fromEpochMilliseconds(written),
+      })),
     ...(nameless ? [{ chainSeq: null, versions: [], damaged: true }] : []),
   ];
 }

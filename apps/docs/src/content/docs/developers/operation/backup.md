@@ -111,14 +111,20 @@ Two people do this together. One acts, and one reads the steps aloud and writes 
 
    The storage may hold more than one database, because each restored one gets a name of its own. The command then shows them all and asks for one: add `--database` with its name. Usually that is the last one in the list. A very small one is an empty database of a new server.
 
-5. Start the database, the API and the admin panel. Keep the buyer site and the seller panel closed, and the worker stopped:
+5. Bring the database up to the version of the program, **roles first, then tables**. Both are safe to run when nothing is missing:
 
    ```bash
-   dc up -d --no-build postgres backup api admin
-   dc up -d --no-build --no-deps proxy
+   dc up -d --no-build --wait postgres
+   dc exec -T postgres sh -s < scripts/db/bootstrap-staging.sh
+   dc run --rm migrate
    ```
 
-   If the backup is from before the worker had its own database login, the API stops with "The database role was refused". Do steps 4 and 5 of [Release steps](/developers/operation/release/) with `dc`, then start again.
+   Then start the API and the admin panel. Keep the buyer site and the seller panel closed, and the **worker stopped until step 9**:
+
+   ```bash
+   dc up -d --no-build backup api admin
+   dc up -d --no-build --no-deps proxy
+   ```
 
    The other two names show an error, and that is right for now. A first full backup of the restored database starts by itself. Until it is finished, the alarm may ring.
 
@@ -137,8 +143,16 @@ Two people do this together. One acts, and one reads the steps aloud and writes 
    - old roles, marketing consent and removed keys
    - all sessions: end them. Old passwords and old two-step codes work again too, so reset those that were changed because of an incident
    - erased accounts: ask for the deletion again. It finishes only after the waiting time and with the worker running, so tell the owner
-8. Wait until `dc logs backup` shows `backup.finished`: before that, a second loss would take these changes again. Look at the payout holds once more, then start the worker. It will send events and emails that were waiting, perhaps a second time. Open the site and the seller panel last, with `dc up -d --no-build`.
-9. Leave the line of step 3 in `.env.production`: without it the old database starts again. Delete the old volume **within 35 days**, with `docker volume rm`. It still holds the data of people whose account was erased.
+8. Only with the [outside copy of the audit log](/developers/operation/audit-copy/): open a new part of its chain, for each Market. The restored log is older than its copy, and a worker that starts before this makes a mess that cannot be cleaned. Take the numbers from the last line `backup.audit` before the loss, in the log group `mondapac-backup`:
+
+   ```bash
+   dc run --rm operator node dist/operator.js audit-chain-new-epoch --market AU --reason restore \
+     --backup-head <epoch>:<chainSeq>:<chainHash> --operator <your name>
+   ```
+
+   It must answer `opened`. `lost` in the answer names the rows of the audit log that are gone. Save them from the old database, as `docs/security/runbooks/audit-recovery.md` says.
+9. Wait until `dc logs backup` shows `backup.finished`: before that, a second loss would take these changes again. Look at the payout holds once more, then start the worker. It will send events and emails that were waiting, perhaps a second time. Open the site and the seller panel last, with `dc up -d --no-build`.
+10. Leave the line of step 3 in `.env.production`: without it the old database starts again. Delete the old volume **within 35 days**, with `docker volume rm`. It still holds the data of people whose account was erased.
 
 ### On a new server
 
@@ -192,7 +206,7 @@ docker compose --env-file .env.production -f docker-compose.prod.yml exec postgr
   -c 'GRANT CONNECT ON DATABASE mondapac_restore TO mondapac_app'
 ```
 
-Then change the name of the database at the end of both `DATABASE_URL` lines and of `MIGRATION_DATABASE_URL` in `docker-compose.prod.yml`. If `pg_restore` says that the role `mondapac_worker` does not exist, make the roles first, with step 4 of [Release steps](/developers/operation/release/). Steps 5 to 8 above hold here too. The automatic backups look only at the database with the name `mondapac`: before you switch them on, give this one that name.
+Then change the name of the database at the end of both `DATABASE_URL` lines and of `MIGRATION_DATABASE_URL` in `docker-compose.prod.yml`. If `pg_restore` says that the role `mondapac_worker` does not exist, make the roles first, with step 4 of [Release steps](/developers/operation/release/). Steps 5 to 9 above hold here too. The automatic backups look only at the database with the name `mondapac`: before you switch them on, give this one that name.
 
 ## Never do this
 

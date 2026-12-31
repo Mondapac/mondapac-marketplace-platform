@@ -6,6 +6,7 @@ import {
   FakeUnitOfWork,
   InMemoryAuditChainStore,
   RecordingAnchor,
+  RecordingSealerFindings,
 } from '../../../test/support/in-memory-audit-chain';
 import { TEST_MARKETS } from '../../../test/support/test-config';
 import { PLATFORM_TENANT_ID } from '../market-context/tenant';
@@ -60,8 +61,9 @@ function setUp() {
   const store = new InMemoryAuditChainStore();
   const units = new FakeUnitOfWork();
   const anchor = new RecordingAnchor();
-  const sealer = new AuditSealer(units, store, anchor, clock);
-  return { clock, store, units, anchor, sealer };
+  const findings = new RecordingSealerFindings();
+  const sealer = new AuditSealer(units, store, anchor, clock, findings);
+  return { clock, store, units, anchor, findings, sealer };
 }
 
 /** Every alert line of a code, as the sealer logged it. */
@@ -353,7 +355,7 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
       s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
       for (let hour = 0; hour < 96; hour += 7) {
         // A new process remembers no heartbeat.
-        const restarted = new AuditSealer(s.units, s.store, s.anchor, s.clock);
+        const restarted = new AuditSealer(s.units, s.store, s.anchor, s.clock, s.findings);
         for (let step = 0; step < 7; step += 1) {
           await restarted.run(context);
           s.clock.advance(Temporal.Duration.from({ hours: 1 }));
@@ -445,7 +447,7 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
       await s.sealer.run(context);
       expect(s.anchor.checkpoints.map((a) => a.chainSeq)).toEqual([1n]);
 
-      const restarted = new AuditSealer(s.units, s.store, s.anchor, s.clock);
+      const restarted = new AuditSealer(s.units, s.store, s.anchor, s.clock, s.findings);
       await restarted.run(context);
       await restarted.run(context);
       expect(s.anchor.checkpoints.map((a) => a.chainSeq)).toEqual([1n, 2n]);
@@ -553,7 +555,7 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
       await s.sealer.run(context);
       s.store.addRow(rowAt(market, START.subtract({ minutes: 30 })));
       // A new process: a new sealer on the same tables.
-      const restarted = new AuditSealer(s.units, s.store, s.anchor, s.clock);
+      const restarted = new AuditSealer(s.units, s.store, s.anchor, s.clock, s.findings);
 
       await expect(restarted.run(context)).resolves.toMatchObject({ late: 1 });
     });
@@ -583,19 +585,87 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
     ]);
   });
 
-  it('alerts audit.seal.lagging when the oldest settled unsealed row is older than 15 minutes', async () => {
-    const s = setUp();
-    const old = rowAt(market, START.subtract({ minutes: 16 }));
-    s.store.addRow(old);
+  describe('lag (7.1 step 7)', () => {
+    const minutes = (count: number) => Temporal.Duration.from({ minutes: count });
+    const lagging = () => alertsOf(errors, 'audit.seal.lagging');
 
-    await s.sealer.run(context);
+    it('alerts when the oldest settled unsealed row is older than 15 minutes', async () => {
+      const s = setUp();
+      await s.sealer.run(context);
+      const old = rowAt(market, START.subtract({ minutes: 16 }));
+      s.store.addRow(old);
+      await s.sealer.run(context);
+      expect(lagging()).toEqual([
+        expect.objectContaining({ marketId: code, auditLogId: old.id, alert: true }),
+      ]);
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 14 })));
+      await s.sealer.run(context);
+      expect(lagging()).toHaveLength(1);
+    });
 
-    expect(alertsOf(errors, 'audit.seal.lagging')).toEqual([
-      expect.objectContaining({ marketId: code, auditLogId: old.id }),
-    ]);
-    s.store.addRow(rowAt(market, START.subtract({ minutes: 14 })));
-    await s.sealer.run(context);
-    expect(alertsOf(errors, 'audit.seal.lagging')).toHaveLength(1);
+    it('does not alert for the rows that waited for the first start, and seals them', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ hours: 72 })));
+      await expect(s.sealer.run(context)).resolves.toMatchObject({ sealed: 1, ended: 'idle' });
+      expect(errors).not.toHaveBeenCalled();
+      expect(s.findings.runs[0]).toMatchObject({ found: [] });
+      expect(s.findings.runs[0]!.over).toContain('audit.seal.lagging');
+      // From then on it is an alert, within the same 15 minutes too.
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 16 })));
+      await s.sealer.run(context);
+      expect(lagging()).toHaveLength(1);
+    });
+
+    it('gives a new epoch the same time for the rows that waited until it was opened', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+      await s.sealer.run(context);
+      const [first] = sealsOf(s.store, market);
+      s.store.epochs.push({
+        marketId: code,
+        epoch: 2,
+        reason: 'restore',
+        genesis: { epoch: 1, chainSeq: 1n, chainHash: first!.chainHash, hashVersion: 1 },
+        start: { occurredAt: first!.auditOccurredAt, auditLogId: first!.auditLogId },
+        closedHead: 1n,
+        disputedFrom: null,
+        openedAt: START,
+        correlationId: 'operator-0001',
+      });
+      s.clock.advance(minutes(60));
+      s.store.addRow(rowAt(market, START.add(minutes(1))));
+      await expect(s.sealer.run(context)).resolves.toMatchObject({ sealed: 1 });
+      expect(lagging()).toHaveLength(0);
+      s.store.addRow(rowAt(market, START.add(minutes(2))));
+      await s.sealer.run(context);
+      expect(lagging()).toHaveLength(1);
+    });
+
+    it('alerts at the second run when the first could not seal them', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ hours: 72 })));
+      s.store.failNextInsert = new Error('gone');
+      await expect(s.sealer.run(context)).rejects.toThrow('gone');
+      expect(lagging()).toHaveLength(0);
+      await s.sealer.run(context);
+      expect(lagging()).toHaveLength(1);
+    });
+
+    it('alerts 15 minutes after the start when others keep winning the race', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ hours: 72 })));
+      const lose = () => {
+        s.store.failNextInsert = new SealInsertConflictError('position-taken');
+        return s.sealer.run(context);
+      };
+      await expect(lose()).resolves.toMatchObject({ ended: 'lost-race' });
+      s.clock.advance(minutes(14));
+      await lose();
+      expect(lagging()).toHaveLength(0);
+      s.clock.advance(minutes(1));
+      await lose();
+      expect(lagging()).toHaveLength(1);
+    });
   });
 
   describe('conflicts (7.1 "Duplicates", 7.2; Mojtaba F5)', () => {
@@ -772,6 +842,57 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
         epoch: 1,
       });
       expect(alertsOf(errors, 'audit.seal.stalled')).toHaveLength(1);
+    });
+
+    it('tells what a run found and which conditions a good run ends (PA 8.1)', async () => {
+      const s = setUp();
+      await s.sealer.run(context);
+      s.anchor.down = true;
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 20 })));
+      await s.sealer.run(context);
+      s.anchor.down = false;
+      s.clock.advance(Temporal.Duration.from({ hours: 1 }));
+      await s.sealer.run(context);
+
+      const [, first, second] = s.findings.runs;
+      const codes = first!.found.map(({ code: found }) => found);
+      expect(codes).toContain('audit.seal.lagging');
+      expect(codes).toContain('audit.anchor.failed');
+      expect(first!.over).toContain('audit.seal.stalled');
+      expect(first!.over).not.toContain('audit.anchor.failed');
+      expect(second).toMatchObject({ found: [] });
+      expect(second!.over).toContain('audit.anchor.failed');
+
+      // A changed head stops the Market: a place, with the hash found there, and nothing is over.
+      const head = s.store.seals[0]!;
+      s.store.seals[0] = { ...head, chainHash: new Uint8Array(32).fill(5) };
+      await s.sealer.run(context);
+      expect(s.findings.runs[3]).toEqual({
+        found: [
+          {
+            code: 'audit.chain.broken',
+            epoch: 1,
+            chainSeq: 1n,
+            auditLogId: head.auditLogId,
+            observed: new Uint8Array(32).fill(5),
+          },
+        ],
+        over: ['audit.anchor.failed'],
+      });
+    });
+
+    it('tells of a stalled Market after three failed runs, not after one', async () => {
+      const s = setUp();
+      s.store.failReads = new Error('database gone');
+      for (let index = 0; index < 3; index += 1) {
+        await expect(s.sealer.run(context)).rejects.toThrow('database gone');
+      }
+      expect(s.findings.runs.map(({ found }) => found.map(({ code: found }) => found))).toEqual([
+        [],
+        [],
+        ['audit.seal.stalled'],
+      ]);
+      expect(s.findings.runs.every(({ over }) => over.length === 0)).toBe(true);
     });
   });
 });

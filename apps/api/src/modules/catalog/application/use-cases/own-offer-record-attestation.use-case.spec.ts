@@ -1,3 +1,4 @@
+import type { AuditEntry } from '@mondapac/shared-kernel';
 import { memoryOfferEditReview } from '../../../../../test/support/catalog-offer-edit-review-fakes';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, MarketContext, MarketId, Result } from '@mondapac/shared-kernel';
@@ -138,8 +139,16 @@ describe.each(['AU', 'ZZ'] as const)('own-offer.record-attestation in market %s'
       run: async <T, E>(_m: MarketContext, work: () => Promise<Result<T, E>>) => work(),
     } as unknown as UnitOfWork;
     let current = state === null ? null : { state, tags: options.tags ?? [] };
+    const audits: AuditEntry[] = [];
+    const audit = {
+      record: (_c: unknown, entry: AuditEntry) => {
+        audits.push(entry);
+        return Promise.resolve();
+      },
+    };
     const deps = {
       unitOfWork,
+      audit,
       offers: {
         add: () => Promise.reject(new Error('unused')),
         listOnProduct: () => Promise.resolve([]),
@@ -169,7 +178,7 @@ describe.each(['AU', 'ZZ'] as const)('own-offer.record-attestation in market %s'
     };
     const useCase = new OwnOfferRecordAttestation(gate, deps);
     const setHandling = new OwnOfferSetHandling(gate, deps);
-    return { useCase, setHandling, state, saved, reserved, evaluator, outbox };
+    return { useCase, setHandling, state, saved, reserved, evaluator, outbox, audits };
   }
 
   const sealed = (overrides: Partial<OfferState> = {}) =>
@@ -198,6 +207,13 @@ describe.each(['AU', 'ZZ'] as const)('own-offer.record-attestation in market %s'
       changeKind: 'attestation-recorded',
       changedFields: ['attestation'],
     });
+    expect(r.audits).toMatchObject([
+      {
+        action: 'catalog.offer.attestation-recorded',
+        targetId: r.state!.id,
+        after: { attested: true },
+      },
+    ]);
     expect(r.reserved).toHaveLength(1);
     // No kept tag: nothing to ask.
     expect(r.evaluator.calls).toHaveLength(0);
@@ -231,6 +247,7 @@ describe.each(['AU', 'ZZ'] as const)('own-offer.record-attestation in market %s'
     });
     expect(r.saved[0]!.pendingHistory).toBeNull();
     expect(r.saved[0]!.state.version).toBe(2);
+    expect(r.audits).toHaveLength(0);
   });
 
   it('asks every kept tag again with the attestation withdrawn and keeps one still allowed', async () => {

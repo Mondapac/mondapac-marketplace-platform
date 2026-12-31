@@ -82,12 +82,15 @@ export async function TeamTable({
   after,
   csrfToken,
   roles,
+  auditLog = false,
 }: {
   readonly page: TeamPage;
   readonly after: string | null;
   readonly csrfToken: string;
   /** Roles the actor may assign from; absent when they may not (Change role is hidden). */
   readonly roles?: readonly PlatformRole[] | undefined;
+  /** security.audit-log.view: each account links to what that person did. */
+  readonly auditLog?: boolean;
 }) {
   const t = await getTranslations();
   if (page.items.length === 0 && after === null) {
@@ -155,6 +158,7 @@ export async function TeamTable({
                     target={targetOf(row)}
                     csrfToken={csrfToken}
                     roles={roles}
+                    auditLog={auditLog}
                     reviewed={page.review?.reviewed === true}
                   />
                 </td>

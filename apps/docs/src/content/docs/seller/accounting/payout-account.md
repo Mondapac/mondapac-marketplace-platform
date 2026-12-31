@@ -70,7 +70,8 @@ The check of your ABN is built but switched off. Until we connect the business r
 | <i class="i-clock"></i> **Pending**                 | Stripe is checking your details                 | Wait, or add what it asks for                                   |
 | <i class="i-check"></i> **Enabled**                 | You can be paid                                 | Nothing                                                         |
 | <i class="i-alert-triangle"></i> **Restricted**     | Stripe needs more information                   | Select **Review details on Stripe**                             |
-| <i class="i-ban"></i> **Rejected**         | Stripe did not approve the account, or it was closed. We cannot pay into it | Contact Mondapac support                                        |
+| <i class="i-ban"></i> **Rejected**         | Stripe did not approve the account. We cannot pay into it | Contact Mondapac support                                        |
+| <i class="i-ban"></i> **Closed**         | The account is closed for good | Select **Connect a new payout account**, see below                                        |
 
 ## Change your bank account
 
@@ -100,6 +101,16 @@ If you find out that the change was yours after all, select **It was me** and en
 :::danger[You cannot sign in]
 If you cannot sign in, or you do not see **This wasn't me**, contact Mondapac support right away. Our team can report the change for you. Only our team can end such a report.
 :::
+
+## If your payout account is closed
+
+A closed account cannot be opened again, but you can connect a new one:
+
+1. Open **Payout account**. The status is **Closed**.
+2. Select **Connect a new payout account** and enter the code from your authenticator app.
+3. Answer the questions of Stripe again, as the first time.
+
+When you add the bank account, payouts wait for a time, as after every change, and you get an email. If our team is still looking into a report about the old account, you can connect a new one after that. The page says so.
 
 ## Example: a first payout
 

@@ -6,7 +6,7 @@ import { registerSubscriptionsFrom } from '../../platform/events/event-subscript
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { registerAuditTargetNamer } from '../../platform/audit/audit-target-names';
 import { orderAuditNamer } from './infrastructure/order-audit-namer';
-import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
+import { AUDIT_WRITER, type AuditWriter } from '../../platform/audit/audit-writer';
 import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
@@ -512,9 +512,10 @@ const INVOICING_PORTS: readonly [keyof InvoicingDependencies, InjectionToken][] 
 ];
 
 /** What the Sales list exports need beside their list's reader. */
-const EXPORT_PORTS = [ORDER_LABELS, CLOCK, SHEET_WRITER, MARKET_ZONES] as const;
-type ExportPorts = [OrderLabels, Clock, SheetWriter, MarketZones];
-const exportDeps = ([labels, clock, sheetWriter, zones]: ExportPorts) => ({
+const EXPORT_PORTS = [ORDER_LABELS, CLOCK, SHEET_WRITER, MARKET_ZONES, AUDIT_WRITER] as const;
+type ExportPorts = [OrderLabels, Clock, SheetWriter, MarketZones, AuditWriter];
+const exportDeps = ([labels, clock, sheetWriter, zones, audit]: ExportPorts) => ({
+  audit,
   labels,
   clock,
   sheetWriter,

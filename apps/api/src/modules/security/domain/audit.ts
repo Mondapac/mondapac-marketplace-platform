@@ -94,13 +94,53 @@ export const AuditLogEntryViewed = defineAuditAction({
   actors: ['authenticated'],
 });
 
+/** An admin took records of the audit log out as a file (with a fresh two-step code). */
+export const AuditLogExported = defineAuditAction({
+  action: 'security.audit-log.exported',
+  targetType: 'security.audit-log',
+  targetId: auditField.enumOf([AUDIT_LOG_TARGET_ID] as const),
+  actors: ['authenticated'],
+  after: {
+    format: auditField.enumOf(['csv', 'xlsx']),
+    rowCount: auditField.integer(),
+    selection: auditField.enumOf(['rows', 'filter']),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
+/** An admin asked for a check of the audit log. The target is the request. */
+export const AuditCheckRequested = defineAuditAction({
+  action: 'security.audit-integrity.check-requested',
+  targetType: 'security.audit-check',
+  actors: ['authenticated'],
+});
+
+/** An admin took the list of checks of the audit log out as a file (with a fresh two-step code). */
+export const AuditChecksExported = defineAuditAction({
+  action: 'security.audit-integrity.exported',
+  targetType: 'security.audit-log',
+  targetId: auditField.enumOf([AUDIT_LOG_TARGET_ID] as const),
+  actors: ['authenticated'],
+  after: {
+    format: auditField.enumOf(['csv', 'xlsx']),
+    rowCount: auditField.integer(),
+    selection: auditField.enumOf(['rows', 'filter']),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
 export const SECURITY_AUDIT_ACTIONS = [
   AlertAcknowledged,
   AlertResolved,
+  AuditCheckRequested,
+  AuditChecksExported,
   BackupMadeOnRequest,
   BackupTestPassed,
   BackupRunFailed,
   DatabaseRestored,
   AuditLogEntryViewed,
+  AuditLogExported,
   AuditLogViewed,
 ] as const;

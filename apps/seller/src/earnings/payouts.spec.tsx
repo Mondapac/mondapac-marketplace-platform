@@ -109,8 +109,15 @@ const refuse = (status: number, code = 'access.unavailable') => ({
   failure: { status, code },
 });
 
-beforeEach(() => call.mockReset());
-afterEach(cleanup);
+beforeEach(() => {
+  call.mockReset();
+  // A day names its year only when that is not the year of today: the clock decides it.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-01T00:00:00.000Z') });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
 
 describe('next payout card', () => {
   it('shows the estimate with its badge, the slot in the store zone and the link to the account', () => {

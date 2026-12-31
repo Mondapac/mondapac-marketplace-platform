@@ -2,8 +2,10 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, IdGenerator, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { INVENTORY_SOURCE_EDIT } from '../../contracts/permissions';
+import { SourceCreatedAudit } from '../../domain/audit';
 import type { SellerInventory } from '../../domain/seller-inventory';
 import type { InventoryPolicyProvider } from '../ports/inventory-policy-provider';
 import type { SellerInventoryRepository } from '../ports/seller-inventory.repository';
@@ -42,6 +44,7 @@ export interface CreateSourceDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly inventories: SellerInventoryRepository;
   readonly policies: InventoryPolicyProvider;
+  readonly audit: AuditWriter;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }
@@ -90,8 +93,9 @@ export class CreateSource extends UseCase<CreateSourceInput, SourcesView, Create
         const inventory = await this.deps.inventories.findBySeller(market, sellerId);
         if (inventory === null) return err(NOT_READY);
         if (inventory.state.version !== checked.expectedVersion) return err(STALE);
+        const sourceId = this.deps.ids.next<'InventorySource'>();
         const added = inventory.addSource({
-          id: this.deps.ids.next<'InventorySource'>(),
+          id: sourceId,
           name: checked.name,
           address: checked.address,
           timeZone: checked.timeZone,
@@ -109,6 +113,12 @@ export class CreateSource extends UseCase<CreateSourceInput, SourcesView, Create
           return ok(sourcesViewOf(inventory, max));
         }
         if ((await this.deps.inventories.save(market, changed)) === 'stale') return err(STALE);
+        await this.deps.audit.record(
+          context,
+          SourceCreatedAudit.entry(sourceId, {
+            after: { sellerId, addressGiven: checked.address !== null },
+          }),
+        );
         return ok(sourcesViewOf(changed, max));
       },
     );

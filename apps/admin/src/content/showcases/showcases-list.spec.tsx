@@ -58,6 +58,8 @@ function mount(keys: string[]) {
 }
 
 beforeEach(() => {
+  // A time names its year only when that is not the year of today: the clock decides it.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T00:00:00.000Z') });
   vi.clearAllMocks();
   call.mockImplementation((_method, path) =>
     Promise.resolve(
@@ -99,7 +101,10 @@ beforeEach(() => {
     ),
   );
 });
-afterEach(cleanup);
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
 
 describe('showcases list', () => {
   it('shows the showcases of the Market with the header action', async () => {

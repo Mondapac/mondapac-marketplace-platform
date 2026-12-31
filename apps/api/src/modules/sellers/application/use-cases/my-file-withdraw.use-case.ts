@@ -1,10 +1,12 @@
 import { Logger } from '@nestjs/common';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import { err, ok } from '@mondapac/shared-kernel';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SELLERS_BUSINESS_IDENTITY_EDIT } from '../../contracts/permissions';
+import { SellerFileWithdrawnAudit } from '../../domain/audit';
 import { withdrawn } from '../../domain/business-file-revision';
 import { WITHDRAW_LIMITS } from '../../domain/rate-limits';
 import {
@@ -40,6 +42,7 @@ export interface MyFileWithdrawDependencies {
   readonly files: SellerFileRepository;
   readonly revisions: BusinessFileRevisionRepository;
   readonly outbox: OutboxWriter;
+  readonly audit: AuditWriter;
   readonly counters: RateCounterRepository;
   readonly counterKeys: RateCounterKeys;
   readonly accessReader: SellerAccessReader;
@@ -141,7 +144,7 @@ export class MyFileWithdraw extends UseCase<
     sellerId: Id<'Seller'>,
   ): Promise<Result<{ readonly version: number }, MyFileWithdrawFailure>> {
     const { market } = context;
-    const { unitOfWork, files, revisions, outbox, clock } = this.deps;
+    const { unitOfWork, files, revisions, outbox, audit, clock } = this.deps;
     return unitOfWork.run<{ readonly version: number }, MyFileWithdrawFailure>(market, async () => {
       const file = await files.findById(market, sellerId);
       if (file === null) return err({ code: 'file.not-found' });
@@ -159,6 +162,10 @@ export class MyFileWithdraw extends UseCase<
         return err({ code: 'conflict.stale' });
       }
       await outbox.append(context, file.pendingEvents);
+      await audit.record(
+        context,
+        SellerFileWithdrawnAudit.entry(sellerId, { after: { revisionId: pending.id } }),
+      );
       return ok({ version: file.state.version });
     });
   }

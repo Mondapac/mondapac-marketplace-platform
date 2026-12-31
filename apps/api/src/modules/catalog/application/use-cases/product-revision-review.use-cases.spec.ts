@@ -1,3 +1,4 @@
+import type { AuditEntry } from '@mondapac/shared-kernel';
 import {
   FakeClaimEvaluator,
   FixedFactsClaimQueryBuilder,
@@ -292,6 +293,13 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
       [],
     );
     evaluator.unavailable = options.unavailable ?? false;
+    const audits: AuditEntry[] = [];
+    const audit = {
+      record: (_c: unknown, entry: AuditEntry) => {
+        audits.push(entry);
+        return Promise.resolve();
+      },
+    };
     const taxAcceptances = new MemoryTaxAcceptances(
       options.taxFacts === undefined ? [] : [{ productId, ...options.taxFacts }],
     );
@@ -307,6 +315,7 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
       check,
       policy: realPolicy,
       outbox,
+      audit,
       clock,
       offerFinder: {
         findOwnOnProduct: () =>
@@ -332,10 +341,12 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
       attributes: { familyCodeOfRevision: () => Promise.resolve('default') } as never,
       policy: { defaultFamily: () => 'default' } as never,
       outbox,
+      audit,
       clock,
     });
     return {
       approve,
+      audits,
       taxAcceptances,
       requestChanges,
       saved,
@@ -482,6 +493,13 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
       expect(r.decisions[0]!.requiredChecks).toEqual(ALL_CHECKS);
       expect(r.decisions[0]!.confirmedChecks).toEqual(ALL_CHECKS);
       expect(r.events.map((e) => e.type)).toEqual(['catalog.product-revision-published.v1']);
+      expect(r.audits).toEqual([
+        expect.objectContaining({
+          action: 'catalog.product.version-approved',
+          targetId: productId,
+          after: { revisionId, taxCategoryDiffers: false },
+        }),
+      ]);
     });
 
     it('needs no check for a change that requires none', async () => {
@@ -898,6 +916,13 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
         type: 'catalog.product-revision-changes-requested.v2',
         payload: { productId, revisionId, reasonCode: 'description-claim', scope: 'seller' },
       });
+      expect(r.audits).toEqual([
+        expect.objectContaining({
+          action: 'catalog.product.changes-requested',
+          targetId: productId,
+          after: { revisionId, reasonCode: 'description-claim' },
+        }),
+      ]);
     });
 
     it('takes only a reason of the Market list, never free text', async () => {

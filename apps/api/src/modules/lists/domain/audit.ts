@@ -73,6 +73,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'seller.commission-payouts.payout-orders',
   'admin.reviews.moderation',
   'admin.security.alerts',
+  'admin.security.audit-integrity',
   'admin.security.audit-log',
   'admin.pricing.price-holds',
   'admin.languages.translations',

@@ -65,7 +65,7 @@ export class ProductDetailController {
       'No session needed. The published product text and categories and its sellable Offers, ' +
       'lowest unit price first, and the public photos of the product (ids and sizes; the storefront builds the photo URLs by code). Each Offer lists its priced Variants with the buyer price (Money: ' +
       'minor units as a string and the currency), the public stock state (never the exact count) ' +
-      'the seller public store name and minimum order, and its certification badges (decided live by certification; empty when none). Only Offers that are sellable now and ' +
+      'the seller public store name, logo and minimum order, and its certification badges (decided live by certification; empty when none). Only Offers that are sellable now and ' +
       'whose seller may sell are returned. `language`: the attribute names and values ' +
       '(specifications, variant types, options and Variant labels) come in it, each one falling ' +
       "back to the Market's default; the product's own texts do not change. Nothing else is accepted.",
@@ -131,6 +131,15 @@ export class ProductDetailController {
         seller: {
           storeName: offer.seller.storeName,
           ...(offer.seller.storeSlug === undefined ? {} : { storeSlug: offer.seller.storeSlug }),
+          ...(offer.seller.logo === undefined
+            ? {}
+            : {
+                logo: {
+                  id: offer.seller.logo.id,
+                  width: offer.seller.logo.width,
+                  height: offer.seller.logo.height,
+                },
+              }),
           ...(offer.seller.minimumOrder === undefined
             ? {}
             : {

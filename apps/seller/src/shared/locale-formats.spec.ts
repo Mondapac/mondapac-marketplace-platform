@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { formatInstant, shortInstant } from '../catalog/format.ts';
 import { exponentOf, formatMinor } from '../price/money.ts';
 import { formatInZone, instantOfZoned } from '../price/zone-time.ts';
@@ -104,12 +104,17 @@ describe('Intl format cache', () => {
     });
 
     it('decides "this year" in the seller zone, not in UTC', () => {
-      const year = new Date().getUTCFullYear();
-      // 23:30Z on 31 Dec is already next year in Auckland.
-      expect(shortInstant(`${year}-12-31T23:30:00Z`, AU.locale, 'Pacific/Auckland')).toContain(
-        String(year + 1),
-      );
-      expect(shortInstant(`${year}-12-31T23:30:00Z`, AU.locale, 'UTC')).not.toMatch(/\d{4}/);
+      // A fixed day: on 31 Dec itself Auckland is in the next year from 11:00Z on.
+      vi.useFakeTimers({ now: new Date('2026-06-15T00:00:00Z'), toFake: ['Date'] });
+      try {
+        // 23:30Z on 31 Dec is already next year in Auckland.
+        expect(shortInstant('2026-12-31T23:30:00Z', AU.locale, 'Pacific/Auckland')).toContain(
+          '2027',
+        );
+        expect(shortInstant('2026-12-31T23:30:00Z', AU.locale, 'UTC')).not.toMatch(/\d{4}/);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('labels with the IANA id where Intl only has an offset, never GMT+n', () => {

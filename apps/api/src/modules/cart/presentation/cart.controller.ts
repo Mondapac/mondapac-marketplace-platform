@@ -111,6 +111,14 @@ const viewBody = (view: CartView) => ({
     sellerId: group.sellerId,
     sellerName: group.sellerName,
     storeSlug: group.storeSlug,
+    logo:
+      group.storeLogo === null
+        ? null
+        : {
+            id: group.storeLogo.id,
+            width: group.storeLogo.width,
+            height: group.storeLogo.height,
+          },
     subtotal: group.subtotal === null ? null : money(group.subtotal),
     minimumOrder: {
       state: group.minimumOrder.state,

@@ -17,13 +17,18 @@ export type DisputeEventType = (typeof DISPUTE_EVENT_TYPES)[number];
 export const isDisputeEventType = (type: string): type is DisputeEventType =>
   (DISPUTE_EVENT_TYPES as readonly string[]).includes(type);
 
-/** Stripe's dispute statuses; `warning_*` is an inquiry. */
+/**
+ * Stripe's dispute statuses; `warning_*` is an inquiry. `appeal_*` comes after `under_review` and before
+ * `won` or `lost`, only while appeals are enabled at Stripe: the dispute is still open, with a new deadline.
+ */
 export const DISPUTE_STATUSES = [
   'warning_needs_response',
   'warning_under_review',
   'warning_closed',
   'needs_response',
   'under_review',
+  'appeal_needs_response',
+  'appeal_under_review',
   'won',
   'lost',
   'prevented',

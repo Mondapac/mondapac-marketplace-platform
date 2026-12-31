@@ -329,6 +329,14 @@ describe('the levels of the seller map', () => {
 });
 
 describe('an opened postcode', () => {
+  // A day names its year only when that is not the store's year of today: the clock decides it.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-26T00:00:00.000Z') });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('is never in the address or the history, and Escape gives the focus back', async () => {
     at(AREA_ADDRESS);
     render(page());
@@ -347,6 +355,15 @@ describe('an opened postcode', () => {
     await waitFor(() =>
       expect((document.activeElement as HTMLElement).dataset['circle']).toContain('Z1A'),
     );
+  });
+
+  it('leaves the year out as soon as it is the year of today in the zone of the store', async () => {
+    // One hour into 2027 in Auckland, still 2026 for the reader.
+    vi.setSystemTime(new Date('2026-12-31T12:00:00.000Z'));
+    at(AREA_ADDRESS);
+    render(page());
+    fireEvent.click(await circle(/Zip code Z1A/));
+    expect(await screen.findByText('Not selling · Paused by the store until 2 Jan')).toBeTruthy();
   });
 
   it('goes to the Sellers list through this tab, not through a link', async () => {

@@ -20,12 +20,9 @@ import { FreeDeliveryCard } from '../cart/cart-parts.tsx';
 export function SellerGroups({
   view,
   delivery,
-  photos,
 }: {
   readonly view: CartView;
   readonly delivery: boolean;
-  /** Desktop shows a photo per line; the folded summary does not. */
-  readonly photos: boolean;
 }) {
   const t = useTranslations('checkout');
   const locale = useLocale();
@@ -67,17 +64,11 @@ export function SellerGroups({
             <SellerGift view={view} sellerId={g.seller.id} />
             <ul className="sgl">
               {g.lines.map((l) => (
-                <li key={l.id} className={photos ? 'ph' : undefined}>
-                  {photos ? <ItemThumb item={l.item} /> : null}
+                <li key={l.id}>
+                  <ItemThumb item={l.item} />
                   <div>
-                    <b>
-                      {photos
-                        ? l.item.name
-                        : t('line', { quantity: l.quantity, name: l.item.name })}
-                    </b>
-                    {photos ? (
-                      <small className="nw">{t('item-qty', { quantity: l.quantity })}</small>
-                    ) : null}
+                    <b>{l.item.name}</b>
+                    <small className="nw">{t('item-qty', { quantity: l.quantity })}</small>
                     <CartLinePackDate view={view} line={l} />
                   </div>
                   <span className="num">{money(l.total)}</span>
@@ -143,7 +134,7 @@ function SellerHeader({
   const href = sellerHref(seller.storeSlug);
   const body = (
     <>
-      <SellerLogo logo={seller.logo} />
+      <SellerLogo logo={seller.logo} image={seller.logoImage} />
       <div>
         <strong id={titleId}>{seller.name}</strong>
         <small>{t('summary-items', { count: items })}</small>

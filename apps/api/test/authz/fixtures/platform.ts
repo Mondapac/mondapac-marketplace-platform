@@ -6,3 +6,6 @@ export { UseCase } from '../../../src/platform/authz/use-case';
 export type { CallContext, Result } from '@mondapac/shared-kernel';
 export { ok, Temporal } from '@mondapac/shared-kernel';
 export { registerJobs, type JobDefinition } from '../../../src/platform/scheduler/job-registry';
+export type { UseCaseGate } from '../../../src/platform/authz/use-case-gate';
+export type { AuditWriter } from '../../../src/platform/audit/audit-writer';
+export type { UnitOfWork } from '../../../src/platform/unit-of-work/unit-of-work';

@@ -1,7 +1,7 @@
 ---
 title: search
 description: The index behind the search, the shelves, the filters and the suggestions of the buyer site.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 covers:
   - module:search
 sources:
@@ -46,5 +46,6 @@ A store lowers the price of honey. `pricing` publishes "effective price changed"
 | You see | Look at |
 | --- | --- |
 | New products do not appear | The worker. Without it the index stands still |
+| Search is empty just after an install | Wait a minute. The first rebuild runs when the worker starts, and again after 15 seconds and longer waits if it fails |
 | One product is wrong, others are right | Wait for the rebuild. If it is right after that, an event is missing |
 | A shelf is empty | The rules of the showcase, and its health on **Showcases** |

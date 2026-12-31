@@ -72,7 +72,7 @@ export function AccountsTable({
       id: 'status',
       header: tl('col.status'),
       corner: true,
-      cell: (row) => <AccountStatusBadge status={row.status} />,
+      cell: (row) => <AccountStatusBadge status={row.status} closed={row.closedAt !== null} />,
     },
     {
       id: 'ready',

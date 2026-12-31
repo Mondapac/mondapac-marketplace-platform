@@ -165,6 +165,7 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
       throttles: fakes.throttleRepository,
       keys,
       outbox: fakes.outbox,
+      audit: fakes.audit,
       policy,
       clock,
     };
@@ -592,10 +593,29 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
             payload: { accountId: accountIdOf(population), cause: 'reset' },
           }),
         ]);
+        // The audit log names a panel account's reset; a buyer's stays in the sign-in records.
+        expect(fakes.audits).toEqual(
+          population === 'customer'
+            ? []
+            : [
+                expect.objectContaining({
+                  action: 'identity.account.password-changed',
+                  targetId: SELLER_ACCOUNT_ID,
+                  after: {
+                    population,
+                    cause: 'reset',
+                    revokedSessions: 2,
+                    boundSubjectId: SELLER_ACCOUNT_ID,
+                  },
+                }),
+              ],
+        );
         // Used once (AC 19).
         await expect(
           u.reset.execute(anonymous, { population, token, password: NEW_PASSWORD, client: CLIENT }),
         ).resolves.toEqual({ ok: false, error: { code: 'link.rejected' } });
+        // The refused second use wrote no row.
+        expect(fakes.audits).toHaveLength(population === 'customer' ? 0 : 1);
       },
     );
 
@@ -678,6 +698,7 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
           keys,
           linkTokens: new RandomLinkTokens(),
           outbox: fakes.outbox,
+          audit: fakes.audit,
           hasher: {
             hash: async (plain) => {
               fakes.accounts.set(CUSTOMER_ID, { ...fakes.accounts.get(CUSTOMER_ID)!, ...change });
@@ -920,6 +941,22 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
             payload: { accountId: accountIdOf(population), cause: 'change' },
           }),
         ]);
+        expect(fakes.audits).toEqual(
+          population === 'customer'
+            ? []
+            : [
+                expect.objectContaining({
+                  action: 'identity.account.password-changed',
+                  targetId: SELLER_ACCOUNT_ID,
+                  after: {
+                    population,
+                    cause: 'change',
+                    revokedSessions: 2,
+                    boundSubjectId: SELLER_ACCOUNT_ID,
+                  },
+                }),
+              ],
+        );
         // The cookie: a customer's outlives the browser until the absolute expiry; a seller's
         // default session is a browser-session cookie (6.1).
         const lifetime = policy.sessionLifetime(market, population)!.absoluteLifetimeSeconds;

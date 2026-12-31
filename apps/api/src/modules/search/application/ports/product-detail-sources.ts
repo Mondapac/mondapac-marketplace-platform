@@ -94,6 +94,8 @@ export interface DetailSeller {
   readonly storeName: string | null;
   /** The URL slug of the seller's public page (`/s/<slug>`); absent when the store has none. */
   readonly storeSlug?: string;
+  /** The published store's current logo (a ref, never a URL); absent when it has none. */
+  readonly logo?: { readonly id: string; readonly width: number; readonly height: number };
   readonly minimumOrder?: Money | null;
 }
 

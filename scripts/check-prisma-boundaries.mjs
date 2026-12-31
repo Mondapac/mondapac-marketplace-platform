@@ -65,6 +65,10 @@ const AUDIT_TABLES = [
   'audit_log',
   'audit_log_seal',
   'audit_chain_checkpoint',
+  'audit_chain_epochs',
+  'audit_check_runs',
+  'audit_check_findings',
+  'audit_check_requests',
   'security_events',
   'security_events_archive',
 ];

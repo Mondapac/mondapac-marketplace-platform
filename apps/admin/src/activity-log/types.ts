@@ -1,9 +1,12 @@
 // What the audit routes answer (`security/admin/audit-log`, docs/design/domain/platform-audit.md 10);
 // instants are ISO strings. A row names the changed fields and never holds a value.
 
-export const VIEW_PERMISSION = 'security.audit-log.view';
+import { isUuid } from './page.ts';
+
+export { ACTIVITY_PATH, isUuid, VIEW_PERMISSION } from './page.ts';
+/** Protected: a Platform Administrator gives it to a role. */
+export const EXPORT_PERMISSION = 'security.audit-log.export';
 export const TEAM_VIEW_PERMISSION = 'identity.admin-account.view';
-export const ACTIVITY_PATH = '/security/activity';
 export const LOG_ENDPOINT = 'security/admin/audit-log';
 
 export const VIEWS = ['all', 'people', 'system', 'money', 'access', 'views-exports'] as const;
@@ -80,9 +83,6 @@ const RECORD_PAGES: Readonly<Record<string, readonly [key: string, href: (id: st
     'promotions.promotion': ['promotions.promotion.manage', (id) => `/promotions/${id}`],
     'security.alert': ['security.centre.view', (id) => `/security/alerts/${id}`],
   };
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export const isUuid = (text: string): boolean => UUID.test(text);
 
 /** The page of a record, or null when there is none or the admin may not open it. */
 export function recordHref(

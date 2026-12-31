@@ -29,7 +29,7 @@ createRoot(document.getElementById('root')!).render(
           initial={{
             ...{ status: 'not-connected', ready: false, requirementsDue: 0 },
             ...{ requirementsPastDue: false, secondFactorActive: true, coolingOffUntil: null },
-            ...{ payoutsPaused: false, changes: [] },
+            ...{ payoutsPaused: false, replacement: null, changes: [] },
           }}
           csrfToken=""
           canManage

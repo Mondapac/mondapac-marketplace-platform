@@ -58,6 +58,25 @@ export interface DisputeStore {
   /** The disputes of these orders in this Market, oldest first. */
   findByOrders(market: MarketContext, orderIds: readonly string[]): Promise<DisputeRecord[]>;
 
+  /** The disputes with these Stripe ids in this Market; unknown ones are left out. */
+  findByRefs(
+    market: MarketContext,
+    providerDisputeIds: readonly string[],
+  ): Promise<DisputeRecord[]>;
+
+  /**
+   * The disputes whose money we first saw withdrawn, or given back, in `[from, to)`, by that instant
+   * and the id after `after` (the nightly money check). `reinstated` leaves out the ones that were
+   * withdrawn in the same window, so that the two together name each dispute once.
+   */
+  movedIn(
+    market: MarketContext,
+    move: 'withdrawn' | 'reinstated',
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    after: { readonly at: Temporal.Instant; readonly id: string } | null,
+    limit: number,
+  ): Promise<DisputeRecord[]>;
+
   /** The disputes that withdrew money, by id after `after`: the fee history (net revenue 1.3). */
   withdrawnAfter(
     market: MarketContext,

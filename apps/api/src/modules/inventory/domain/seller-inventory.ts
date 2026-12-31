@@ -6,6 +6,7 @@ import {
   type Result,
   type Temporal,
 } from '@mondapac/shared-kernel';
+import type { SourcePart } from './audit';
 import type { SourceAddress } from './source-text';
 
 /**
@@ -142,6 +143,22 @@ export class SellerInventory {
     return ok(this.next([...sources, added], [{ kind: 'added', sourceId: input.id }]));
   }
 
+  /** Which parts of a stock location these values change; none for a source that is not here. */
+  changedPartsOf(input: {
+    readonly sourceId: Id<'InventorySource'>;
+    readonly name: string;
+    readonly address: SourceAddress | null;
+    readonly timeZone: string | null;
+  }): readonly SourcePart[] {
+    const current = this.#state.sources.find((source) => source.id === input.sourceId);
+    if (current === undefined) return [];
+    const parts: SourcePart[] = [];
+    if (current.name !== input.name) parts.push('name');
+    if (JSON.stringify(current.address) !== JSON.stringify(input.address)) parts.push('address');
+    if (current.timeZone !== input.timeZone) parts.push('time-zone');
+    return parts;
+  }
+
   /**
    * Changes a source's name, address and zone (the Default may be renamed, never removed or
    * replaced). A save that changes nothing returns this aggregate unchanged.
@@ -154,13 +171,7 @@ export class SellerInventory {
   }): Result<SellerInventory, SourceNotFound> {
     const current = this.#state.sources.find((source) => source.id === input.sourceId);
     if (current === undefined) return err({ code: 'inventory.source.not-found' });
-    if (
-      current.name === input.name &&
-      current.timeZone === input.timeZone &&
-      JSON.stringify(current.address) === JSON.stringify(input.address)
-    ) {
-      return ok(this);
-    }
+    if (this.changedPartsOf(input).length === 0) return ok(this);
     const edited: InventorySourceState = Object.freeze({
       ...current,
       name: input.name,

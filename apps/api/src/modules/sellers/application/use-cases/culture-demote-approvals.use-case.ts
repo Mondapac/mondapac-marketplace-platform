@@ -1,10 +1,11 @@
+import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { demoteMembership } from '../../domain/seller-culture';
-import { announce } from '../cultures/seller-culture-views';
+import { failureOf, takeApprovalBack } from '../cultures/culture-guard';
 import type { SellerCultureRepository } from '../ports/seller-culture.repository';
 
 export interface CultureDemoteApprovalsInput {
@@ -28,15 +29,19 @@ export interface CultureDemoteApprovalsDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly sellerCultures: SellerCultureRepository;
   readonly outbox: OutboxWriter;
+  readonly audit: AuditWriter;
   readonly clock: Clock;
 }
+
+const logger = new Logger('CultureDemoteApprovals');
 
 export const DEMOTE_BATCH = 200;
 export const DEMOTE_MAX_BATCHES = 10;
 
 /**
  * `sellers.culture-demote-approvals` (ADR-0048, security review M1-R1): takes every approval of one
- * culture back to `requested` (guarded on the version, one event each). Catalog calls it only as
+ * culture back to `requested` (guarded on the version, one event and one
+ * audit row each). Catalog calls it only as
  * the last resort when it could not put a culture's required certification type back after an
  * approval raced with the change: the approvals were checked against the old type, so they must be
  * decided again. Rule `anonymous`; in process only, and it can only move rows in the safe direction
@@ -94,14 +99,7 @@ export async function demoteApprovals(
         const at = deps.clock.now();
         let moved = 0;
         for (const state of rows) {
-          const next = demoteMembership(state, at);
-          const won = await deps.sellerCultures.transition(market, next, {
-            version: state.version,
-            status: 'approved',
-          });
-          if (!won) continue;
-          await announce(deps.outbox, context, next);
-          moved += 1;
+          if (await takeApprovalBack(deps, context, state, at)) moved += 1;
         }
         return ok({ moved, empty: false });
       });
@@ -117,7 +115,16 @@ export async function demoteApprovals(
     );
     if (!left.ok) return err({ code: 'sellers.unavailable' });
     return ok({ demoted, remaining: left.value.length > 0 });
-  } catch {
+  } catch (error) {
+    // The approvals stay as they were and the caller tries again: the cause must be visible.
+    logger.error({
+      msg: 'sellers.culture-demote-approvals.failed',
+      ...failureOf(error),
+      cultureId: id.value,
+      demoted,
+      marketId: market.marketId,
+      correlationId: context.correlationId,
+    });
     return err({ code: 'sellers.unavailable' });
   }
 }

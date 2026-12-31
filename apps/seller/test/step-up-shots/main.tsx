@@ -22,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
             requirementsPastDue: false,
             coolingOffUntil: null,
             payoutsPaused: false,
+            replacement: null,
             secondFactorActive: true,
             changes: [],
           }}

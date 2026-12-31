@@ -501,6 +501,7 @@ export const HELD_REASON_LABELS: Readonly<Record<HeldReason, string>> = Object.f
   'zone-missing': 'Store time zone missing',
   'below-minimum': 'Below the minimum',
   'payouts-paused': 'Payouts paused',
+  'account-under-review': 'Payout account change under review',
   'second-factor-required': 'Two-step sign-in needed',
   'business-id-recheck': 'Business number being checked',
   'cooling-off': 'Bank change waiting period',

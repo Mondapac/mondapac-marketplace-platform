@@ -104,7 +104,7 @@ describe('the date on the pack', () => {
   });
 
   it('says how many units have it when not all do, at checkout too', () => {
-    show(<SellerGroups view={dated(2)} delivery photos={false} />);
+    show(<SellerGroups view={dated(2)} delivery />);
     expect(screen.getByText('2 of 3: use by Dec 31, 2026')).toBeTruthy();
   });
 });

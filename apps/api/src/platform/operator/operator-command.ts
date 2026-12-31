@@ -16,6 +16,8 @@ export interface OperatorCommand {
   readonly name: string;
   /** The value flags besides `--market`, each given exactly once (`email` for `--email`). */
   readonly flags: readonly string[];
+  /** Value flags that may be left out, each given at most once. */
+  readonly optionalFlags?: readonly string[];
   /**
    * Runs the command's use case with the context. The values are the operator's input: never
    * written to a log or the output by the runner.
@@ -43,26 +45,45 @@ export const OPERATOR_COMMAND_EXIT = Object.freeze({
   declined: 2,
 });
 
-/** Who runs the command, read by the entry file from the operating system. */
-export interface OperatorIdentity {
+/** Where the command runs, read by the entry file from the operating system. */
+export interface OperatorHost {
   readonly osUser: string;
   readonly host: string;
+  /**
+   * Whether the operator must say who they are (`--operator <name>`): in a container every
+   * operator is the same system user.
+   */
+  readonly nameRequired: boolean;
+}
+
+/** One line of the operator log: who, where, what, and the correlation id of its audit rows. */
+export interface OperatorLogEntry {
+  readonly osUser: string;
+  readonly host: string;
+  /** The name the operator gave; nothing proves it. Null when none was asked for. */
+  readonly operator: string | null;
+  readonly command: string;
+  readonly marketId: string;
+  readonly correlationId: string;
 }
 
 /**
  * The external operator log of platform-audit 9.2 (Hassan L6): one line, outside the application
- * database, written before the command acts. Kazem owns the sink; until it exists the entry file
- * writes the line to standard error. A write that fails refuses the command.
+ * database, written before the command acts. A write that fails refuses the command.
  */
-export type OperatorLog = (line: string) => Promise<void>;
+export type OperatorLog = (entry: OperatorLogEntry) => Promise<void>;
+
+/** A short name for a person (`dana`, `dana.k`), never an email address. */
+const OPERATOR_NAME = /^[a-z][a-z0-9.-]{1,31}$/;
 
 export interface ParsedOperatorArguments {
   readonly command: OperatorCommand;
   readonly marketId: string;
+  readonly operator: string | null;
   readonly values: Readonly<Record<string, string>>;
 }
 
-/** Reads `<command> --market <id> --<flag> <value>...`; anything else is a usage error. */
+/** Reads `<command> --market <id> [--operator <name>] --<flag> <value>...`; anything else is a usage error. */
 export function parseOperatorArguments(
   commands: readonly OperatorCommand[],
   argv: readonly string[],
@@ -70,7 +91,8 @@ export function parseOperatorArguments(
   const [name, ...rest] = argv;
   const command = commands.find((candidate) => candidate.name === name);
   if (command === undefined) return err('usage');
-  const allowed = new Set(['market', ...command.flags]);
+  const required = ['market', ...command.flags];
+  const allowed = new Set([...required, 'operator', ...(command.optionalFlags ?? [])]);
   const values = new Map<string, string>();
   for (let index = 0; index < rest.length; index += 2) {
     const flag = rest[index];
@@ -81,16 +103,19 @@ export function parseOperatorArguments(
     if (value === undefined || value.length === 0) return err('usage');
     values.set(key, value);
   }
-  if (values.size !== allowed.size) return err('usage');
+  if (!required.every((flag) => values.has(flag))) return err('usage');
   const marketId = values.get('market')!;
+  const operator = values.get('operator') ?? null;
+  if (operator !== null && !OPERATOR_NAME.test(operator)) return err('usage');
   values.delete('market');
-  return ok({ command, marketId, values: Object.freeze(Object.fromEntries(values)) });
+  values.delete('operator');
+  return ok({ command, marketId, operator, values: Object.freeze(Object.fromEntries(values)) });
 }
 
 /**
  * Runs one operator command: the named Market's context from the factory (an unhosted Market is
  * refused), the Market's `SYSTEM` actor and a new correlation id; then the operator line (OS
- * user, host, command, Market, correlation id; never a flag's value) to the external log; then
+ * user, host, operator, command, Market, correlation id; never a flag's value) to the external log; then
  * the command. The audit row its use case writes carries the same correlation id, which links
  * the two (platform-audit 9.2). Output: one JSON line of codes and ids. Answers the exit code.
  */
@@ -98,7 +123,7 @@ export async function runOperatorCommand(
   app: INestApplicationContext,
   commands: readonly OperatorCommand[],
   argv: readonly string[],
-  operator: OperatorIdentity,
+  host: OperatorHost,
   operatorLog: OperatorLog,
   write: (line: string) => void,
   usage: string,
@@ -108,7 +133,11 @@ export async function runOperatorCommand(
     write(usage);
     return OPERATOR_COMMAND_EXIT.refused;
   }
-  const { command, marketId, values } = parsed.value;
+  const { command, marketId, operator, values } = parsed.value;
+  if (operator === null && host.nameRequired) {
+    write(`${command.name}: add --operator <your name>, small letters such as dana.k`);
+    return OPERATOR_COMMAND_EXIT.refused;
+  }
   const market = app.get(MarketContextFactory).forMarket(marketId);
   const correlationId = parseCorrelationId(app.get<IdGenerator>(ID_GENERATOR).next<'operator'>());
   if (!market.ok || !correlationId.ok) {
@@ -118,16 +147,14 @@ export async function runOperatorCommand(
   }
   const context = createCallContext(market.value, systemActor(market.value), correlationId.value);
   try {
-    await operatorLog(
-      JSON.stringify({
-        msg: 'operator-command',
-        osUser: operator.osUser,
-        host: operator.host,
-        command: command.name,
-        marketId: market.value.marketId,
-        correlationId: context.correlationId,
-      }),
-    );
+    await operatorLog({
+      osUser: host.osUser,
+      host: host.host,
+      operator,
+      command: command.name,
+      marketId: market.value.marketId,
+      correlationId: context.correlationId,
+    });
   } catch {
     write(`${command.name}: the operator log could not be written; nothing was done`);
     return OPERATOR_COMMAND_EXIT.refused;

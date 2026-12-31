@@ -21,6 +21,13 @@ export class FacadeAdminNames implements AdminNames {
     context: CallContext,
     accountIds: readonly string[],
   ): Promise<ReadonlyMap<string, string>> {
+    return (await this.namesIfAnswered(context, accountIds)) ?? new Map<string, string>();
+  }
+
+  async namesIfAnswered(
+    context: CallContext,
+    accountIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string> | null> {
     const requested = [...new Set(accountIds)];
     const names = new Map<string, string>();
     for (let start = 0; start < requested.length; start += MAX_ID_BATCH) {
@@ -35,9 +42,9 @@ export class FacadeAdminNames implements AdminNames {
           error: error instanceof Error ? error.name : 'unknown',
           requested: requested.length,
         });
-        return new Map();
+        return null;
       }
-      if (!answer.ok) return new Map();
+      if (!answer.ok) return null;
       for (const label of answer.value) {
         if (typeof label.displayName === 'string' && label.displayName.length > 0) {
           names.set(label.accountId, label.displayName);

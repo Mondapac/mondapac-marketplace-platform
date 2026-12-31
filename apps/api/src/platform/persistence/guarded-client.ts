@@ -37,6 +37,10 @@ export const AUDIT_TABLES: readonly string[] = Object.freeze([
   'audit_log',
   'audit_log_seal',
   'audit_chain_checkpoint',
+  'audit_chain_epochs',
+  'audit_check_runs',
+  'audit_check_findings',
+  'audit_check_requests',
   'security_events',
   'security_events_archive',
 ]);
@@ -46,6 +50,10 @@ export const AUDIT_PROPERTIES = Object.freeze([
   'auditLog',
   'auditLogSeal',
   'auditChainCheckpoint',
+  'auditChainEpoch',
+  'auditCheckRun',
+  'auditCheckFinding',
+  'auditCheckRequest',
   'securityEvent',
   'securityEventArchive',
 ] as const satisfies readonly ModelProperty[]);

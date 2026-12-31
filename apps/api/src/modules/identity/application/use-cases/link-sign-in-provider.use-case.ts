@@ -1,12 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, IdGenerator, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import type { SecurityEvents } from '../../../../platform/security-events/security-events';
 import type { AccountRepository } from '../ports/account.repository';
 import type { CreditConfirmationRepository } from '../ports/credit-confirmation.repository';
 import type { ExternalIdentityRepository } from '../ports/external-identity.repository';
 import type { SessionRepository } from '../ports/session.repository';
+import type { SignInRecordRepository } from '../ports/sign-in-record.repository';
 import type { SignInMethodSwitches } from '../ports/sign-in-method-switches';
 import type { SignInProviderFlowSecrets, SignInProviders } from '../ports/sign-in-providers';
 import {
@@ -14,8 +16,13 @@ import {
   type ProviderCallbackFailure,
   type ProviderCallbackInput,
 } from '../social/provider-callback';
+import { recordProviderAttempt } from '../social/provider-session';
+import type { SignInClient } from '../sign-in/sign-in-flow';
 
-export type LinkSignInProviderInput = ProviderCallbackInput;
+export interface LinkSignInProviderInput extends ProviderCallbackInput {
+  /** The browser that came back: the address and the device go to the sign-in record. */
+  readonly client: SignInClient;
+}
 
 export type LinkSignInProviderOutput = { readonly code: 'linked' };
 
@@ -40,10 +47,13 @@ export interface LinkSignInProviderDependencies {
   readonly accounts: AccountRepository;
   readonly externalIdentities: ExternalIdentityRepository;
   readonly sessions: SessionRepository;
+  readonly records: SignInRecordRepository;
+  readonly securityEvents: SecurityEvents;
   readonly signInProviders: SignInProviders;
   readonly signInSwitches: SignInMethodSwitches;
   readonly flowSecrets: SignInProviderFlowSecrets;
   readonly clock: Clock;
+  readonly ids: IdGenerator;
 }
 
 /** How old a session may be to connect a provider that vouches for no email. */
@@ -60,7 +70,9 @@ const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
  * through a forged flow. A provider that vouches for no email (Facebook) cannot give that proof:
  * the session itself must be a recent sign-in ({@link RECENT_SIGN_IN_MINUTES}), so an old session
  * left open somewhere cannot add a lasting way in (`session.not-recent`). Connecting the identity the account already holds answers `linked`
- * again; another identity on either side answers `identity.taken`. Customers only.
+ * again; another identity on either side answers `identity.taken`. A new connection leaves a sign-in
+ * record (`provider.linked`: the session, the address, the device, the correlation id) in the same
+ * unit, because it is a lasting way in. Customers only.
  */
 export class LinkSignInProvider extends UseCase<
   LinkSignInProviderInput,
@@ -140,6 +152,15 @@ export class LinkSignInProvider extends UseCase<
             createdAt: now,
           });
           if (!added.ok) return err({ code: 'identity.taken' });
+          await recordProviderAttempt(
+            this.deps,
+            context,
+            input,
+            account.state.id,
+            'linked',
+            actor.sessionId,
+            now,
+          );
           await this.deps.creditConfirmations.recordSignInChange(market, account.state.id, now);
           return ok({ code: 'linked' });
         },

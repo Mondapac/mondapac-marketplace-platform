@@ -179,7 +179,12 @@ describe.each(TEST_MARKETS)('storefront reads over HTTP in market %s', (code) =>
         {
           offerId: ITEM.offerId,
           sellerId: ITEM.sellerId,
-          seller: { storeName: 'Butcher', minimumOrder: { amount: 2500n, currency } },
+          seller: {
+            storeName: 'Butcher',
+            storeSlug: 'butcher',
+            logo: { id: 'logo-1', width: 512, height: 512, key: 'must-not-appear' },
+            minimumOrder: { amount: 2500n, currency },
+          },
           units: [
             {
               variantId: id<'Variant'>(4),
@@ -536,7 +541,12 @@ describe.each(TEST_MARKETS)('storefront reads over HTTP in market %s', (code) =>
         {
           offerId: ITEM.offerId,
           sellerId: ITEM.sellerId,
-          seller: { storeName: 'Butcher', minimumOrder: { amount: '2500', currency } },
+          seller: {
+            storeName: 'Butcher',
+            storeSlug: 'butcher',
+            logo: { id: 'logo-1', width: 512, height: 512 },
+            minimumOrder: { amount: '2500', currency },
+          },
           units: [
             {
               variantId: id<'Variant'>(4),

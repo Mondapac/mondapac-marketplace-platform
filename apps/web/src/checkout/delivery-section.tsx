@@ -281,7 +281,7 @@ function DeliveryCard({
   return (
     <div className="dcard">
       <header>
-        <SellerLogo logo={seller.logo} />
+        <SellerLogo logo={seller.logo} image={seller.logoImage} />
         <div>
           <b>{seller.name}</b>
           <small>

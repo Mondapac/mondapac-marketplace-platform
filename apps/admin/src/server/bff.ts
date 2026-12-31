@@ -59,6 +59,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The audit of the Market (security): the Activity list and what its filters offer.
     'security/admin/audit-log',
     'security/admin/audit-log/filters',
+    // The checks of the audit log (security): how it stands now, and the list of checks.
+    'security/admin/audit-integrity',
+    'security/admin/audit-integrity/checks',
     // The automatic backups (security): how they stand, their runs as a super list, and its file.
     'security/admin/backups/status',
     'security/admin/backups',
@@ -928,6 +931,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // An override for one seller (memberships, M1; protected key memberships.plan.manage, a fresh
     // two-step code). What a plan gives is published by the plan builder below.
     'memberships/admin/overrides',
+    // Records of the audit log as a file (security, Audit log PR 1.4; protected key
+    // security.audit-log.export, with a fresh two-step code).
+    'security/admin/audit-log/export',
+    // Check now, and the checks as a file (security, Audit log PR 2.2; protected key
+    // security.audit-integrity.run, and for the file a fresh two-step code).
+    'security/admin/audit-integrity/checks',
+    'security/admin/audit-integrity/checks/export',
     // The Members list as a file, and a level for many buyers: what it would do, then the change
     // (memberships, membership PR 1.2; protected keys memberships.member.export and .grant, each
     // with a fresh two-step code; the preview asks none).
@@ -1709,6 +1719,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Read one seller account at Stripe now, and ask for the one reminder of the day (payments).
     'payments/admin/connected-accounts/:id/check',
     'payments/admin/connected-accounts/:id/remind',
+    // Close a seller's account at Stripe, behind a two-step code for this seller (payments).
+    'payments/admin/connected-accounts/:id/close',
     // "This wasn't me" about a payout account change: for the owner, and settling it (payments); both
     // behind a two-step code for this change.
     'payments/admin/connected-accounts/:id/changes/:id/report',
@@ -2133,6 +2145,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'security/admin/alerts/:id',
     // One record of the audit (security), read when it is opened beside the list.
     'security/admin/audit-log/:id',
+    // One check of the audit log with its findings (security).
+    'security/admin/audit-integrity/checks/:id',
     // One buyer review for the moderator dialog (reviews).
     'reviews/admin/moderation/:id',
     // One seller payout (commission-payouts), read by the approve dialog.
@@ -2327,6 +2341,10 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'paging',
     'page',
     'pageSize',
+  ],
+  'security/admin/audit-integrity/checks': [
+    ...['view', 'q', 'from', 'to', 'kind', 'result', 'copy', 'finding', 'severity', 'startedBy'],
+    ...['sort', 'direction', 'paging', 'page', 'pageSize'],
   ],
   'security/admin/backups': [
     'view',
@@ -3917,7 +3935,7 @@ const HELD_MONEY_SHAPES: Readonly<Record<string, RegExp>> = {
   q: /^[^\u0000-\u001f\u007f]{1,80}$/u,
   sellerId: UUID,
   reason:
-    /^(account-not-ready|zone-missing|below-minimum|payouts-paused|second-factor-required|business-id-recheck|cooling-off|dispute|refund-pending|admin-review|bank-change|seller-suspended)$/,
+    /^(account-not-ready|zone-missing|below-minimum|payouts-paused|account-under-review|second-factor-required|business-id-recheck|cooling-off|dispute|refund-pending|admin-review|bank-change|seller-suspended)$/,
   scope: /^(seller|order)$/,
   from: ISO_INSTANT,
   to: ISO_INSTANT,
@@ -4793,6 +4811,24 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
+  'security/admin/audit-integrity/checks': {
+    view: /^(all|problems|unfinished|by-staff)$/,
+    // An ID of a check or a record, or the number of a record; the API reads it.
+    q: SEARCH_TEXT,
+    from: ISO_INSTANT,
+    to: ISO_INSTANT,
+    kind: /^(full|incremental)$/,
+    result: /^(nothing-found|problem-found|not-finished|running)$/,
+    copy: /^(read|recent|unreadable|not-set-up)$/,
+    finding: /^[a-z][a-z-]{0,59}$/,
+    severity: /^s[123]$/,
+    startedBy: /^(schedule|person)$/,
+    sort: /^(started|records|findings)$/,
+    direction: /^(asc|desc)$/,
+    paging: /^(pages|prev-next)$/,
+    page: PAGE_NUMBER,
+    pageSize: /^([1-9][0-9]?|100)$/,
+  },
   'security/admin/backups': {
     view: /^(all|backup|drill|restore|failed)$/,
     outcome: /^(done|failed)$/,
@@ -4958,7 +4994,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'commission-payouts/admin/money-checks/differences': {
     view: /^(open|closed|cleared|all)$/,
     check:
-      /^(seller-transfers|buyer-payments|refunds|stripe-fees|seller-ledger|store-credit|commission-rewards)$/,
+      /^(seller-transfers|buyer-payments|refunds|stripe-fees|disputes|seller-ledger|store-credit|commission-rewards)$/,
     // A full id, exact: of the difference, of what it is about, or of an object of Stripe.
     q: /^[A-Za-z0-9:_-]{1,204}$/,
     sellerId: UUID,
@@ -4981,7 +5017,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
     view: /^(open|closed|cleared|all)$/,
     check:
-      /^(seller-transfers|buyer-payments|refunds|stripe-fees|seller-ledger|store-credit|commission-rewards)$/,
+      /^(seller-transfers|buyer-payments|refunds|stripe-fees|disputes|seller-ledger|store-credit|commission-rewards)$/,
     // A full id, exact: of the difference, of what it is about, or of an object of Stripe.
     q: /^[A-Za-z0-9:_-]{1,204}$/,
     sellerId: UUID,
@@ -5027,7 +5063,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     view: /^(all|needs-response|decision-needed|under-review|won|closed)$/,
     filter: /^(needs-response|decision-needed|under-review|won|closed)$/,
     status:
-      /^(warning_needs_response|warning_under_review|warning_closed|needs_response|under_review|won|lost|prevented)$/,
+      /^(warning_needs_response|warning_under_review|warning_closed|needs_response|under_review|appeal_needs_response|appeal_under_review|won|lost|prevented)$/,
     money: /^(withdrawn|inquiry|reinstated|none)$/,
     owner: /^(me|none)$/,
     // A dispute id or an order id, exact, or an order reference.
@@ -5056,7 +5092,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
     view: /^(all|needs-response|decision-needed|under-review|won|closed)$/,
     status:
-      /^(warning_needs_response|warning_under_review|warning_closed|needs_response|under_review|won|lost|prevented)$/,
+      /^(warning_needs_response|warning_under_review|warning_closed|needs_response|under_review|appeal_needs_response|appeal_under_review|won|lost|prevented)$/,
     money: /^(withdrawn|inquiry|reinstated|none)$/,
     owner: /^(me|none)$/,
     // A dispute id or an order id, exact, or an order reference.
@@ -6585,6 +6621,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'security/admin/alerts/export',
   // A filter dropped from the audit would show records nobody asked for.
   'security/admin/audit-log',
+  'security/admin/audit-integrity/checks',
   'security/admin/backups/export',
   'certification/admin/issuer-requests/export',
   'certification/admin/seller-certificates/export',
@@ -6838,6 +6875,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'reporting/admin/month-ends/:month/packages',
     // Run a failed Stripe event again (payments, accounting 1.5), behind a two-step code.
     'payments/admin/stripe-events/:stripeEvent/rerun',
+    // A refused card payment event, marked as reviewed with a note; it moves no money.
+    'payments/admin/stripe-events/:stripeEvent/review',
     // An email as its reader would get it, from the words on the screen; stores and sends nothing.
     'notifications/admin/mail-texts/:mail/preview',
     // The draft of an email's text, back to the default or thrown away; nothing that is sent changes.

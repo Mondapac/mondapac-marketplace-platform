@@ -58,6 +58,8 @@ export const STATUSES = [
   'warning_closed',
   'needs_response',
   'under_review',
+  'appeal_needs_response',
+  'appeal_under_review',
   'won',
   'lost',
   'prevented',

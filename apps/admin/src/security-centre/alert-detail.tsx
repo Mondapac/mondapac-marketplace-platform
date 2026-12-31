@@ -5,6 +5,7 @@ import {
   BackLink,
   Button,
   Dialog,
+  LinkButton,
   RadioGroup,
   TextAreaField,
   toast,
@@ -12,6 +13,8 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { auditOfPerson, auditOfRecord } from '../activity-log/audit-link.tsx';
+import { isUuid } from '../activity-log/page.ts';
 import { callApi } from '../api/client.ts';
 import { formatInstantInZone } from '../shared/format.ts';
 import { partsText } from '../shared/intl.ts';
@@ -28,6 +31,9 @@ import {
   type AlertDetail,
   type Resolution,
 } from './types.ts';
+
+/** The rules whose alerts come from a check of the audit log. */
+const INTEGRITY_RULES = ['audit-chain-tampering', 'audit-sealing-stopped', 'audit-record-unusual'];
 
 /** Who may resolve a critical alert, as the roster names them; null without a roster. */
 export interface Resolvers {
@@ -47,20 +53,27 @@ export function AlertDetailView({
   initial,
   zone,
   canRespond,
+  auditLog = false,
   resolvers,
   csrfToken,
   maxSteps,
+  canSeeIntegrity = false,
 }: {
   readonly initial: AlertDetail;
   readonly zone: string;
   readonly canRespond: boolean;
+  /** security.audit-log.view: the links to the Audit log. */
+  readonly auditLog?: boolean;
   /** Null when there is no on-call roster. */
   readonly resolvers: Resolvers | null;
   readonly csrfToken: string;
   readonly maxSteps: number;
+  /** The admin may open Audit Logs > Integrity. */
+  readonly canSeeIntegrity?: boolean;
 }) {
   const t = useTranslations('security-centre.detail');
   const ts = useTranslations('security-centre');
+  const ta = useTranslations('activity-log.link');
   const locale = useLocale();
   const ago = useAgo();
   const now = useNow();
@@ -199,7 +212,16 @@ export function AlertDetailView({
           <SeverityBadge severity={alert.severity} />
           <StateBadge state={alert.state} />
         </div>
-        <PageHeader title={alert.title} />
+        <PageHeader
+          title={alert.title}
+          actions={
+            auditLog ? (
+              <LinkButton variant="secondary" href={auditOfRecord(alert.id)}>
+                {ta('open')}
+              </LinkButton>
+            ) : undefined
+          }
+        />
         <p className="font-mono text-sm text-fg-muted">{alert.rule}</p>
       </header>
 
@@ -223,6 +245,14 @@ export function AlertDetailView({
           <dd className="flex flex-wrap items-center gap-2">
             <span className="break-all font-mono">{alert.keyValue}</span>
             <CopyButton text={alert.keyValue} label={t('copy-key')} />
+            {auditLog && alert.keyType === 'account' && isUuid(alert.keyValue) ? (
+              <a
+                href={auditOfPerson(alert.keyValue)}
+                className="inline-flex min-h-11 items-center font-medium text-link lg:min-h-0 lg:py-1 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+              >
+                {ta('account')}
+              </a>
+            ) : null}
           </dd>
           <dt className="text-fg-muted">{t('events')}</dt>
           <dd className="tabular-nums">{alert.eventCount}</dd>
@@ -235,6 +265,17 @@ export function AlertDetailView({
             {time(alert.openedAt)} ({ago(alert.openedAt, now)})
           </dd>
         </dl>
+        {canSeeIntegrity && INTEGRITY_RULES.includes(alert.rule) ? (
+          <div>
+            <LinkButton
+              variant="secondary"
+              // Some findings are the sealer's: they belong to no check.
+              href={`/security/integrity${alert.rule === 'audit-chain-tampering' ? '?view=problems' : ''}`}
+            >
+              {t('integrity')}
+            </LinkButton>
+          </div>
+        ) : null}
       </section>
 
       {alert.state === 'resolved' && alert.resolution !== null ? (

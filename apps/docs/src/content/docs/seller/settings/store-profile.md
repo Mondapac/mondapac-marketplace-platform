@@ -1,7 +1,7 @@
 ---
 title: Store profile
 description: Show customers who you are, with your logo, banner and a few words.
-reviewed: 2026-12-26
+reviewed: 2026-12-31
 covers:
   - seller:/settings/store-profile
 sources:
@@ -27,7 +27,7 @@ Do not write web addresses, phone numbers, or that you are certified. Your certi
 
 ## Add your pictures
 
-- <i class="i-image"></i> **Logo:** a square picture, at least 128 × 128 pixels.
+- <i class="i-image"></i> **Logo:** a square picture, at least 128 × 128 pixels. Customers see it beside your name on your store page, on your products, in the cart and at checkout. Without a logo they see a shop icon.
 - <i class="i-image"></i> **Banner:** a wide picture, 1200 × 300 pixels or larger. The edges are cut off on phones, so keep words and faces in the middle.
 
 You can use JPEG, PNG or WebP under 25 MB.

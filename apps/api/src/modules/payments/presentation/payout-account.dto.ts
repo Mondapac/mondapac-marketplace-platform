@@ -97,6 +97,16 @@ export class PayoutAccountBody {
   payoutsPaused!: boolean;
 
   @ApiProperty({
+    type: String,
+    enum: ['available', 'under-review'],
+    nullable: true,
+    description:
+      'Set when the account is closed at Stripe: the owner can connect a new one, or waits until an ' +
+      'open report is settled.',
+  })
+  replacement!: string | null;
+
+  @ApiProperty({
     type: [PayoutChangeBody],
     description: 'Newest first: the last 10, and older ones with an open report.',
   })
@@ -140,6 +150,13 @@ export class ConnectedAccountRowBody {
   @ApiProperty()
   payoutsPaused!: boolean;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'When the account was closed at Stripe; null too for one Stripe only rejected.',
+  })
+  closedAt!: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   lastReadAt!: string | null;
 
@@ -148,6 +165,12 @@ export class ConnectedAccountRowBody {
 }
 
 export class ConnectedAccountDetailBody extends ConnectedAccountRowBody {
+  @ApiProperty({ description: '1, and one more for each account that replaced a closed one.' })
+  accountNumber!: number;
+
+  @ApiProperty({ description: 'There is an account at Stripe that can be closed.' })
+  closable!: boolean;
+
   @ApiProperty({
     type: [PayoutChangeBody],
     description: 'Newest first: the last 10, and older ones with an open report.',
@@ -261,6 +284,7 @@ export const payoutAccountBody = (view: PayoutAccountView): PayoutAccountBody =>
   secondFactorActive: view.secondFactorActive,
   coolingOffUntil: optionalText(view.coolingOffUntil),
   payoutsPaused: view.payoutsPaused,
+  replacement: view.replacement,
   changes: view.changes.map(changeBody),
 });
 
@@ -278,6 +302,7 @@ export const connectedAccountRowBody = (row: ConnectedAccountRow): ConnectedAcco
   requirementsPastDue: row.requirementsPastDue,
   coolingOffUntil: optionalText(row.coolingOffUntil),
   payoutsPaused: row.payoutsPaused,
+  closedAt: optionalText(row.closedAt),
   lastReadAt: optionalText(row.lastReadAt),
   createdAt: text(row.createdAt),
 });
@@ -286,6 +311,8 @@ export const connectedAccountDetailBody = (
   detail: ConnectedAccountDetail,
 ): ConnectedAccountDetailBody => ({
   ...connectedAccountRowBody(detail),
+  accountNumber: detail.accountNumber,
+  closable: detail.closable,
   changes: detail.changes.map(changeBody),
 });
 

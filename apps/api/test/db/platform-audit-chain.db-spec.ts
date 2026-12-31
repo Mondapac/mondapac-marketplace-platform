@@ -16,6 +16,10 @@ import {
   type SealRecord,
 } from '../../src/platform/audit/audit-chain-store';
 import { chainHashOf, genesisPrev, hashAuditRow } from '../../src/platform/audit/audit-hash';
+import { AuditCheckRunner } from '../../src/platform/audit/audit-check-runner';
+import { AuditModule } from '../../src/platform/audit/audit.module';
+import { AuditRecovery } from '../../src/platform/audit/audit-recovery';
+import { AUDIT_FINDING_EVENTS } from '../../src/platform/audit/audit-finding-events';
 import { AuditSealer } from '../../src/platform/audit/audit-sealer';
 import { AuditVerifier } from '../../src/platform/audit/audit-verifier';
 import {
@@ -32,10 +36,16 @@ import {
 } from '../../src/platform/audit/audit-writer';
 import { CLOCK } from '../../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../../src/platform/market-context/tenant';
+import { PrismaAuditChecks } from '../../src/platform/persistence/audit/prisma-audit-checks';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
-import { RecordingAnchor } from '../support/in-memory-audit-chain';
+import { RecordingAnchor, RecordingSealerFindings } from '../support/in-memory-audit-chain';
 import { testAppConfig, TEST_MARKETS } from '../support/test-config';
-import { asWorkerLogin, auditOwnerTestDatabaseUrl, auditTestDatabaseUrl } from './test-database';
+import {
+  asOperatorLogin,
+  asWorkerLogin,
+  auditOwnerTestDatabaseUrl,
+  auditTestDatabaseUrl,
+} from './test-database';
 
 // Identity slice 6b, database half of docs/design/domain/platform-audit.md 16 ("Database"): the
 // sealer and the verifier on the real tables of docs/design/data/platform.md 11, through the
@@ -50,6 +60,7 @@ const SEAL_FOREIGN_KEY = 'audit_log_seal_market_id_audit_occurred_at_audit_log_i
 const CHAIN_TABLES = [
   'platform.audit_log_seal',
   'platform.audit_chain_checkpoint',
+  'platform.audit_chain_epochs',
   'platform.audit_log',
 ];
 
@@ -165,7 +176,7 @@ describe('the audit chain on the database (slice 6b)', () => {
   }
 
   const sealerOf = (anchor = new RecordingAnchor()) =>
-    new AuditSealer(unitOfWork, store, anchor, clock);
+    new AuditSealer(unitOfWork, store, anchor, clock, new RecordingSealerFindings());
   const verifierOf = (anchor: RecordingAnchor | null = null) =>
     new AuditVerifier(unitOfWork, store, clock, anchor);
 
@@ -229,6 +240,191 @@ describe('the audit chain on the database (slice 6b)', () => {
       });
     });
 
+    it('opens a new epoch through the login of the operator, and seals and verifies on in it', async () => {
+      const operator = await (
+        await Test.createTestingModule({
+          imports: [
+            AppModule.register({
+              config: testAppConfig({ DATABASE_URL: asOperatorLogin(auditTestDatabaseUrl()) }),
+              logDestination: pino.destination(devNull),
+            }),
+          ],
+        })
+          .overrideProvider(CLOCK)
+          .useValue(clock)
+          .compile()
+      ).init();
+      try {
+        const [first] = await rows(market, 3);
+        await rows(other, 2);
+        const anchor = new RecordingAnchor();
+        await sealerOf(anchor).run(context);
+        await sealerOf(anchor).run(otherContext);
+        const genuine = await headOf(market);
+        clock.advance(Temporal.Duration.from({ hours: 2 }));
+        await rowAt(market, clock.now().subtract({ minutes: 10 }));
+        await sealerOf(anchor).run(context);
+        // Somebody rewrote the last seal: the anchor at position 3 is the last one that holds.
+        await asOwnerWithoutTriggers(async () => {
+          await owner.query(
+            `UPDATE platform.audit_log_seal SET chain_hash = $2 WHERE market_id = $1 AND chain_seq = 4`,
+            [code, Buffer.alloc(32, 7)],
+          );
+        });
+
+        const recoveryOf = (from: INestApplicationContext) =>
+          new AuditRecovery(
+            from.get(UNIT_OF_WORK),
+            from.get(AUDIT_CHAIN_STORE),
+            new AuditVerifier(from.get(UNIT_OF_WORK), from.get(AUDIT_CHAIN_STORE), clock, anchor),
+            anchor,
+            anchor,
+            from.select(AuditModule).get<AuditWriter>(AUDIT_WRITER, { strict: true }),
+            from.get(AUDIT_FINDING_EVENTS),
+            clock,
+          );
+        // The worker's login may add checkpoints, but no epoch; nothing of its unit stays.
+        await expect(
+          recoveryOf(app).open(context, { reason: 'broken-link', backupHead: null }),
+        ).rejects.toThrow();
+        await expect(
+          recoveryOf(operator).open(context, { reason: 'broken-link', backupHead: null }),
+        ).resolves.toMatchObject({
+          ok: true,
+          value: { epoch: 2, genesis: { chainSeq: 3n, chainHash: genuine.chainHash } },
+        });
+
+        const { rows: opened } = await owner.query(
+          `SELECT e.epoch, e.reason_code, e.genesis_chain_seq, c.chain_seq, c.chain_hash = e.genesis_prev_hash AS same,
+                  a.action, a.after->>'reason' AS reason
+             FROM platform.audit_chain_epochs e
+             JOIN platform.audit_chain_checkpoint c USING (market_id, epoch)
+             JOIN platform.audit_log a USING (market_id, correlation_id)
+            WHERE e.market_id = $1`,
+          [code],
+        );
+        expect(opened).toEqual([
+          {
+            epoch: 2,
+            reason_code: 'broken-link',
+            genesis_chain_seq: '3',
+            chain_seq: '0',
+            same: true,
+            action: 'platform.audit.epoch-opened',
+            reason: 'broken-link',
+          },
+        ]);
+
+        // The row of the rejected seal and the audit row of the command itself.
+        clock.advance(Temporal.Duration.from({ minutes: 10 }));
+        await expect(sealerOf(anchor).run(context)).resolves.toMatchObject({ sealed: 2 });
+        const verifier = verifierOf(anchor);
+        await expect(verifier.verify(context, 'full')).resolves.toMatchObject({
+          epoch: 2,
+          pinnedHead: 2n,
+          findings: [],
+          complete: true,
+          closedEpochs: [{ epoch: 1, reason: 'broken-link', upTo: 3n, rejected: 1 }],
+        });
+        await expect(verifier.verify(context, 'incremental')).resolves.toMatchObject({
+          findings: [],
+        });
+        await expect(verifier.verify(otherContext, 'full')).resolves.toMatchObject({
+          epoch: 1,
+          findings: [],
+        });
+
+        // The closed epoch is still watched: a change below the genesis is found.
+        await asOwnerWithoutTriggers(async () => {
+          await owner.query(`UPDATE platform.audit_log SET after = '{"n": 9}' WHERE id = $1`, [
+            first,
+          ]);
+        });
+        await expect(verifier.verify(context, 'full')).resolves.toMatchObject({
+          findings: [{ code: 'audit.row.mismatch', epoch: 1, chainSeq: 1n }],
+        });
+      } finally {
+        await operator.close();
+      }
+    });
+
+    it('the Integrity page reads the sealing of the opened epoch, above where it started', async () => {
+      const sealing = async () => {
+        const result = await unitOfWork.run(
+          market,
+          async () => ok((await new PrismaAuditChecks().read(market, clock.now())).sealing),
+          { readOnly: true },
+        );
+        if (!result.ok) throw new Error('unreachable');
+        return result.value;
+      };
+      const [id] = await rows(market, 1);
+      await sealerOf().run(context);
+      await rowAt(market, START.subtract({ minutes: 9 }));
+      await expect(sealing()).resolves.toMatchObject({ lastSealedAt: START, waiting: 1 });
+
+      // Epoch 2 starts above both rows: the seal of epoch 1 and the row below count no more.
+      const above = START.subtract({ minutes: 8 });
+      await owner.query(
+        `INSERT INTO platform.audit_chain_epochs
+           (market_id, tenant_id, epoch, reason_code, genesis_epoch, genesis_chain_seq,
+            genesis_prev_hash, genesis_hash_version, start_occurred_at, start_audit_log_id,
+            closed_chain_seq, opened_at, correlation_id)
+         VALUES ($1, $2, 2, 'restore', 1, 1, $3, 1, $4, $5, 1, $4, 'operator-0001')`,
+        [code, market.tenantId, (await headOf(market)).chainHash, above.toString(), id],
+      );
+      await expect(sealing()).resolves.toEqual({
+        lastSealedAt: null,
+        waiting: 0,
+        oldestWaitingAt: null,
+      });
+      const later = START.subtract({ minutes: 7 });
+      await rowAt(market, later);
+      await expect(sealing()).resolves.toEqual({
+        lastSealedAt: null,
+        waiting: 1,
+        oldestWaitingAt: later,
+      });
+    });
+
+    it('keeps a changed row as a finding with one alert, from the sealer to the security event', async () => {
+      const ids = await rows(market, 3);
+      await app.get(AuditSealer).run(context);
+      const runner = app.get(AuditCheckRunner);
+      await runner.scheduled(context);
+      await asOwnerWithoutTriggers(async () => {
+        await owner.query(`UPDATE platform.audit_log SET after = '{"n": 9}' WHERE id = $1`, [
+          ids[1],
+        ]);
+      });
+      // A day later the check is full again; it stays one finding with one alert the second time.
+      for (const wait of ['PT25H', 'PT1H']) {
+        clock.advance(Temporal.Duration.from(wait));
+        await runner.scheduled(context);
+      }
+
+      const { rows: found } = await owner.query(
+        `SELECT f.code, f.chain_seq, f.audit_log_id, octet_length(f.observed_hash) AS hash,
+                f.state, e.payload, r.state AS run
+           FROM platform.audit_check_findings f
+           JOIN platform.security_events e ON e.id = f.alert_event_id AND e.market_id = f.market_id
+           JOIN platform.audit_check_runs r ON r.id = f.first_run_id
+          WHERE f.market_id = $1`,
+        [code],
+      );
+      expect(found).toEqual([
+        {
+          code: 'audit.row.mismatch',
+          chain_seq: '2',
+          audit_log_id: ids[1],
+          hash: 32,
+          state: 'open',
+          payload: { code: 'row-mismatch', count: 1, severity: 's1' },
+          run: 'complete',
+        },
+      ]);
+    });
+
     it('lets two sealers race without a fork: every row is sealed once and the chain verifies', async () => {
       await rows(market, 1200);
       const infos = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
@@ -236,8 +432,20 @@ describe('the audit chain on the database (slice 6b)', () => {
       // the contention (Sajad L2).
       const racing = barrierStore(2);
       const outcomes = await Promise.all([
-        new AuditSealer(unitOfWork, racing, new RecordingAnchor(), clock).run(context),
-        new AuditSealer(unitOfWork, racing, new RecordingAnchor(), clock).run(context),
+        new AuditSealer(
+          unitOfWork,
+          racing,
+          new RecordingAnchor(),
+          clock,
+          new RecordingSealerFindings(),
+        ).run(context),
+        new AuditSealer(
+          unitOfWork,
+          racing,
+          new RecordingAnchor(),
+          clock,
+          new RecordingSealerFindings(),
+        ).run(context),
       ]);
       for (;;) {
         const run = await sealerOf().run(context);

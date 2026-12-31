@@ -23,7 +23,12 @@ import { PrismaRoot } from '../../src/platform/persistence/prisma-root';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { testAppConfig, TEST_MARKETS } from '../support/test-config';
 import { EXPECTED_PRIVILEGES } from './expected-privileges';
-import { asWorkerLogin, ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import {
+  asOperatorLogin,
+  asWorkerLogin,
+  ownerTestDatabaseUrl,
+  testDatabaseUrl,
+} from './test-database';
 
 const RESTRICT_VIOLATION = '23001';
 const FEATURE_NOT_SUPPORTED = '0A000';
@@ -414,6 +419,7 @@ describe('platform persistence (database integration)', () => {
       const codes = new Set((await run(owner)).map((problem) => problem.code));
 
       expect([...codes].sort()).toEqual([
+        'audit_epoch_insert',
         'audit_log_privilege',
         'audit_seal_insert',
         'create_on_database',
@@ -442,19 +448,30 @@ describe('platform persistence (database integration)', () => {
       }
     });
 
-    it('gives the operator login the rights of the application and no more, and no process yet', async () => {
-      const url = new URL(testDatabaseUrl());
-      url.username = 'mondapac_operator_login';
-      url.password = 'mondapac_operator_login';
-      const operator = new Client({ connectionString: url.toString() });
+    it('passes the operator login as the operator, and refuses it as anything else', async () => {
+      const operator = new Client({ connectionString: asOperatorLogin(testDatabaseUrl()) });
       await operator.connect();
       try {
+        await expect(run(operator, 'operator')).resolves.toEqual([]);
         await expect(run(operator)).resolves.toEqual([
+          { code: 'audit_epoch_insert', subject: 'platform.audit_chain_epochs' },
+          { code: 'audit_seal_insert', subject: 'platform.audit_chain_checkpoint' },
           { code: 'role_membership', subject: 'mondapac_operator' },
+        ]);
+        await expect(run(operator, 'worker')).resolves.toEqual([
+          { code: 'audit_epoch_insert', subject: 'platform.audit_chain_epochs' },
+          { code: 'role_membership', subject: 'mondapac_operator' },
+          { code: 'worker_group_missing', subject: 'mondapac_worker' },
         ]);
       } finally {
         await operator.end();
       }
+    });
+
+    it('refuses the application login as the operator: it could not open an epoch', async () => {
+      await expect(run(sql, 'operator')).resolves.toEqual([
+        { code: 'operator_group_missing', subject: 'mondapac_operator' },
+      ]);
     });
 
     it('refuses the application login as the worker: it could not seal', async () => {
@@ -472,11 +489,12 @@ describe('platform persistence (database integration)', () => {
       ]);
     });
 
-    it('names each of the three audit tables the owner may change (11.6)', async () => {
+    it('names each of the audit tables the owner may change (11.6)', async () => {
       const problems = await run(owner);
 
       expect(problems.filter((problem) => problem.code === 'audit_log_privilege')).toEqual([
         { code: 'audit_log_privilege', subject: 'platform.audit_chain_checkpoint' },
+        { code: 'audit_log_privilege', subject: 'platform.audit_chain_epochs' },
         { code: 'audit_log_privilege', subject: 'platform.audit_log' },
         { code: 'audit_log_privilege', subject: 'platform.audit_log_seal' },
       ]);

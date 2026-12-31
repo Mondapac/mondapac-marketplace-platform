@@ -36,6 +36,11 @@ export interface AnchorSink {
    * in silence.
    */
   verified(chain: VerifiedChain): Promise<void>;
+  /**
+   * Copies the genesis of an opened epoch (`genesisText`) outside. Only the operator command calls
+   * it: were the worker to send one that is missing, it would vouch for a forged epoch row.
+   */
+  genesis(marketId: MarketId, epoch: number, text: string): Promise<void>;
 }
 
 /** A chain that a full verification found clean, up to `chainSeq`. */
@@ -81,7 +86,28 @@ export interface AnchorSource {
    * The anchors of `epoch`, at most one per `chain_seq`, each with every version stored. It never
    * rejects for an object it cannot read: what was read is compared, whatever is missing.
    */
-  anchors(marketId: MarketId, epoch: number, scope: AnchorScope): Promise<AnchorReading>;
+  anchors(marketId: MarketId, epoch: ReadEpoch, scope: AnchorScope): Promise<AnchorReading>;
+  /** The genesis of every epoch opened outside, by epoch. Rejects when they cannot be read. */
+  geneses(marketId: MarketId): Promise<StoredGeneses>;
+}
+
+/** The epoch whose anchors are read, and the newest one there is: an anchor above it is not the sealer's. */
+export interface ReadEpoch {
+  readonly number: number;
+  readonly newest: number;
+}
+
+export interface StoredGeneses {
+  readonly byEpoch: ReadonlyMap<number, StoredGenesis>;
+  /** Something lies there that no operator command writes, or far more than they do. */
+  readonly stray: boolean;
+}
+
+export interface StoredGenesis {
+  /** Every version of it. */
+  readonly texts: readonly string[];
+  /** It was deleted, or is not something the operator command writes. */
+  readonly damaged: boolean;
 }
 
 export interface AnchorReading {
@@ -101,6 +127,11 @@ export interface StoredAnchor {
    * versions stay; the delete marker tells).
    */
   readonly damaged?: boolean;
+  /**
+   * When the store first took something here, by its own clock: whoever holds the write key cannot
+   * date an object back. Absent when it does not say, which counts as before everything else.
+   */
+  readonly writtenAt?: Temporal.Instant;
 }
 
 /** Nest token of the {@link AnchorSource}, or null when the anchors cannot be read back. */
@@ -128,6 +159,11 @@ export class LogAnchorSink implements AnchorSink {
   /** Never called: nothing can be compared with log lines. */
   verified(): Promise<void> {
     return Promise.resolve();
+  }
+
+  /** Never called: an epoch is opened only where the outside copy can be read. */
+  genesis(): Promise<void> {
+    return Promise.reject(new AnchorStoreUnavailableError('NotSetUp'));
   }
 }
 

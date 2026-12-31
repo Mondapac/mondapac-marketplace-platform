@@ -190,9 +190,11 @@ attack: stopping the copy is the first thing somebody does who wants to rewrite 
    | Word | It means |
    | --- | --- |
    | `audit.anchor.failed` with a `reason` | The bucket did not answer. `AccessDenied`: the key, the address of the server or the policy. `TimeoutError`: the network |
+   | `audit.anchor.unreadable` with a `reason` | The check could not read the copies to the end; the reasons are the same, or `NoAnchors`: the bucket holds none |
    | `audit.anchor.mismatch` | Another object is where the copy belongs. An attack until proven otherwise |
    | `audit.chain.broken`, `audit.seal.watermark-future` | The sealer stopped on purpose, because the chain is damaged |
    | `audit.seal.failed`, `audit.seal.stalled` | The sealer runs but cannot write |
+   | `audit.seal.catching-up`, a warning | Rows waited while no worker ran, and are being sealed. Once after a start is normal. At every start again: the worker dies in its first run, and that is an incident |
    | `audit.verify.incomplete` | The check did not get to its end, so there is no `verified` |
    | Any other `audit.` with `"alert":true` | The check found something. Section 7, and [incident-response.md](../incident-response.md) |
    | `job.starved` with `platform.audit-seal` or `platform.audit-verify` | Somebody else holds the lock of this job: step 4 |
@@ -216,7 +218,7 @@ attack: stopping the copy is the first thing somebody does who wants to rewrite 
    have no proof from outside. Write the first and last time of it into the incident log.
 
 `audit.anchor.failed` of the sealer comes once when an outage starts and once a day while it lasts, not each minute. In between the log has
-`audit.anchor.retry`, and at the end `audit.anchor.recovered`. With `"anchor":"read"` or `"anchor":"verified"` it is the check's, which runs once an hour and says so each time.
+`audit.anchor.retry`, and at the end `audit.anchor.recovered`. With `"anchor":"verified"` it is the check's, which could not tell the monitor that all is well, and tries again each hour. A check that could not read the copy says `audit.anchor.unreadable`, each hour.
 
 ## 7. A finding against the copy
 
@@ -250,8 +252,12 @@ When the address of the server changes, update the stack with the new `ServerAdd
 ## 9. Later
 
 - Never move these objects to an archive class; the policy of the bucket refuses such a rule. The daily check reads them all.
-- After a restore of the database, the copy is ahead of the chain. The worker stays stopped until the new epoch is open
-  (platform-audit.md 9.1; the command is part of audit log PR 3.3).
+- After a new bucket (section 8), once an epoch was ever opened: put the start of every epoch into it with
+  `audit-chain-copy-epoch`, one command for each ([audit-recovery.md](audit-recovery.md) 4), before the next full check. The correlation ids are
+  in the operator log of the old bucket.
+- After a restore of the database, the copy is ahead of the chain. The worker stays stopped until the new epoch is open:
+  [audit-recovery.md](audit-recovery.md). The same after a broken chain.
+- The bucket also holds the operator log, under `audit-anchors/operator-log/`: [operator-commands.md](operator-commands.md).
 - Look at the subscribers of the topic once every three months: two, both confirmed.
 - A **second Market** needs an alarm of its own first: there is one for all, and while it rings for one Market, a second one is not told
   (FE-20261231-audit-anchor-alarm-per-market). Then update the stack with the new `Markets` on the day its first change is sealed.

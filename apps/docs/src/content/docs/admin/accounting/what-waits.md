@@ -22,7 +22,7 @@ You do not have to open each accounting page to know whether there is work. The 
 | **Held money** | Active holds. A blocked seller is not counted | One is older than the limit of the work queue |
 | **Disputes** | Disputes with a reply due within 24 hours, and those past their deadline | A deadline has passed |
 | **Money checks** | Differences that nobody has closed yet, see [Check that the money agrees](/admin/accounting/money-checks/) | One has waited longer than the limit of the work queue |
-| **Stripe events** | Events that failed in the last 7 days, and those that wait for more than an hour, see [Run a failed Stripe event again](/admin/accounting/stripe-events/) | One has waited longer than the limit of the work queue |
+| **Stripe events** | Events that failed in the last 7 days, those that wait for more than an hour, and refused card payments that nobody has reviewed, see [Run a failed Stripe event again](/admin/accounting/stripe-events/) | One has waited longer than the limit of the work queue |
 | **Store credit** | Credit requests that wait for a second admin | One has waited longer than the limit of the work queue |
 
 **Seller accounts** has no number: a restricted account waits for the seller, not for you.

@@ -4,11 +4,8 @@ import type { PagedFilterField, PagedQuery, SuperColumn } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import {
-  useAuditActionWords,
-  useAuditFieldWords,
-  useAuditTargetWords,
-} from '../audit/audit-words.ts';
+import { useAuditFieldWords } from '../audit/audit-field-words.ts';
+import { useAuditActionWords, useAuditTargetWords } from '../audit/audit-words.ts';
 import { DATE_PRESETS, isDatePreset } from '../sales/date-presets.ts';
 import { startOfDay } from '../sales/day-start.ts';
 import { dayInZone, shortInstantInZone } from '../shared/format.ts';
@@ -18,15 +15,10 @@ import type { ListPagingMode, PagedListConfig } from '../shared/paged-list/types
 import { storeReads } from '../shared/picker/store-picker-field.tsx';
 import { useRowLookup } from '../shared/picker/picker-lookup.ts';
 import { shortId } from '../shared/short-id.ts';
+import { ACTIVITY_EXPORT, LIST_QUERY, useAuditExport } from './activity-export.tsx';
 import { daysOf, REQUEST, START_WHEN, TARGET, whenRange, type ActivityQuery } from './address.ts';
 import { ChoiceControl, IdControl, SellerControl, WhenControl } from './filter-controls.tsx';
-import {
-  LOG_ENDPOINT,
-  VIEWS,
-  type ActivityChoices,
-  type ActivityRow,
-  type Person,
-} from './types.ts';
+import { LOG_ENDPOINT, type ActivityChoices, type ActivityRow, type Person } from './types.ts';
 import { recordName, useActorWords, useCodeName } from './use-activity-words.ts';
 
 /** The changed fields a row names; the rest are a number, and all of them stand in the drawer. */
@@ -46,6 +38,8 @@ export interface ActivityListProps {
   readonly people: readonly Person[];
   /** The Sellers list may be searched for the seller filter. */
   readonly canPickSellers: boolean;
+  /** The admin may take records out as a file. */
+  readonly canExport: boolean;
   readonly onOpen: (row: ActivityRow) => void;
   readonly onQuery: (query: ActivityQuery) => void;
 }
@@ -60,6 +54,7 @@ export function ActivityList({
   csrfToken,
   people,
   canPickSellers,
+  canExport,
   onOpen,
   onQuery,
 }: ActivityListProps) {
@@ -67,12 +62,19 @@ export function ActivityList({
   const tw = useTranslations('activity-log.when');
   const tp = useTranslations('sales-lists.date-preset');
   const ts = useTranslations('sales-lists');
+  const te = useTranslations('sales-lists.export');
   const locale = useLocale();
   const actionWords = useAuditActionWords();
   const targetWords = useAuditTargetWords();
   const fieldWords = useAuditFieldWords();
   const actorWords = useActorWords();
   const codeName = useCodeName();
+  const { start: startExport, dialog } = useAuditExport({
+    of: ACTIVITY_EXPORT,
+    zone,
+    paging,
+    csrfToken,
+  });
   const [choices, setChoices] = useState<ActivityChoices | null>(null);
   const [filters, setFilters] = useState(start.filters);
   /** Names the rows brought along: the person and the shop of a filter chosen from a record. */
@@ -190,9 +192,7 @@ export function ActivityList({
           action: actionWords(row.action),
           when: shortInstantInZone(row.occurredAt, locale, zone, true),
         }),
-      tabs: VIEWS,
-      tabParam: 'view',
-      search: { max: 80, saved: false },
+      ...LIST_QUERY,
       sorts: [
         {
           id: 'occurred',
@@ -208,12 +208,15 @@ export function ActivityList({
       columnDefs,
       rowActions: () => [],
       hideEmptyActions: true,
+      ...(canExport
+        ? { bulk: [{ id: 'export', label: te('menu'), runSelection: startExport }] }
+        : {}),
       rowLink: { open: (row) => () => onOpen(row) },
       icon: 'search',
       savedKey: 'admin.security.audit-log',
       savedViews: true,
     }),
-    [actionWords, columnDefs, locale, onOpen, t, zone],
+    [actionWords, canExport, columnDefs, locale, onOpen, startExport, t, te, zone],
   );
 
   const fields = useMemo((): readonly PagedFilterField[] => {
@@ -354,29 +357,32 @@ export function ActivityList({
   ]);
 
   return (
-    <PagedSuperList
-      config={config}
-      paging={paging}
-      accountId={accountId}
-      marketId={marketId}
-      fields={fields}
-      dateRange={(when) => whenRange(when, zone, new Date())}
-      csrfToken={csrfToken}
-      initial={{ tab: start.tab, filters: start.filters }}
-      onQuery={(query: PagedQuery) => {
-        setFilters(query.filters);
-        onQuery(query);
-      }}
-      onAnswer={({ items }) => {
-        const names: Record<string, string> = {};
-        for (const { actor, target } of items) {
-          if (actor.id !== null && actor.name !== null) names[actor.id] = actor.name;
-          if (target.type === 'sellers.seller' && target.name !== null)
-            names[target.id] = target.name;
-        }
-        setSeen((before) => ({ ...before, ...names }));
-      }}
-    />
+    <>
+      <PagedSuperList
+        config={config}
+        paging={paging}
+        accountId={accountId}
+        marketId={marketId}
+        fields={fields}
+        dateRange={(when) => whenRange(when, zone, new Date())}
+        csrfToken={csrfToken}
+        initial={{ tab: start.tab, filters: start.filters }}
+        onQuery={(query: PagedQuery) => {
+          setFilters(query.filters);
+          onQuery(query);
+        }}
+        onAnswer={({ items }) => {
+          const names: Record<string, string> = {};
+          for (const { actor, target } of items) {
+            if (actor.id !== null && actor.name !== null) names[actor.id] = actor.name;
+            if (target.type === 'sellers.seller' && target.name !== null)
+              names[target.id] = target.name;
+          }
+          setSeen((before) => ({ ...before, ...names }));
+        }}
+      />
+      {dialog}
+    </>
   );
 }
 

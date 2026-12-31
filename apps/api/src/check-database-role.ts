@@ -8,9 +8,9 @@ type LoginKind = Parameters<DatabaseProbe['roleProblems']>[0];
 /**
  * The start-up self-check (docs/design/data/platform.md 10.8): `main.ts` runs it once,
  * before the server listens. It logs each reason code with its role or schema name, never
- * the URL, and answers whether the process may go on. The worker has a database login of its own
- * (`login` is `worker` there); every other process runs as the application's, the operator commands
- * included.
+ * the URL, and answers whether the process may go on. The worker and, on a
+ * server, the operator commands have a database login of their own (`login` is `worker` or `operator`
+ * there); every other process runs as the application's.
  */
 export async function databaseRoleAccepted(
   probe: RoleProblems,

@@ -3,7 +3,7 @@ import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, MarketContext } from '@mondapac/shared-kernel';
 import { TransactionConflictError } from '../unit-of-work/errors';
 import type { UnitOfWork } from '../unit-of-work/unit-of-work';
-import { logAuditAlert } from './audit-alerts';
+import { logAuditAlert, type AuditAlertCode } from './audit-alerts';
 import {
   ANCHOR_ALERT_AGAIN_AFTER,
   ANCHOR_ALERT_EVERY,
@@ -11,7 +11,6 @@ import {
   ANCHOR_SEND_MS,
   CHECKPOINT_EVERY,
   CHECKPOINT_ROWS,
-  CURRENT_EPOCH,
   LAG_ALERT_AFTER,
   LATE_SCAN_EVERY,
   LATE_SCAN_WINDOW,
@@ -20,8 +19,10 @@ import {
   SETTLE_WINDOW,
   STALL_RUNS,
 } from './audit-chain-policy';
+import { chainEpochs, coverageOf, currentEpoch, type ChainEpoch } from './audit-chain-epochs';
 import {
   CheckpointConflictError,
+  compareKeys,
   keyOf,
   SealInsertConflictError,
   type AuditChainStore,
@@ -29,11 +30,12 @@ import {
   type SealRecord,
   type Watermark,
 } from './audit-chain-store';
+import { NO_PLACE, type SealerFinding, type SealerFindings } from './audit-check-recorder';
+import { SEALER_CONDITIONS } from './audit-finding-policy';
 import {
   AUDIT_HASH_VERSION,
   chainHashOf,
   chainHashText,
-  genesisPrev,
   hashAuditRow,
   KNOWN_HASH_VERSIONS,
   sameHash,
@@ -83,8 +85,17 @@ type AnchoredHead = Pick<SealRecord, 'epoch' | 'chainSeq' | 'chainHash' | 'hashV
 
 /** What the sealer remembers of a Market between runs: in memory, per worker process. */
 interface MarketState {
+  /**
+   * Set while this process seals what waited before it started: until a run ends that left nothing
+   * for the next one, and no longer than this. Null after that.
+   */
+  catchUpUntil: Temporal.Instant | null;
+  /** The epoch the rest of this is about; null until the first batch read it. */
+  epoch: number | null;
   /** The last late-row scan; null until the first run of this process (F3). */
   lateScanAt: Temporal.Instant | null;
+  /** Whether the rows just below the starting watermark of this epoch were all scanned. */
+  startScanned: boolean;
   /** The UTC date of the last heartbeat this process sent. */
   heartbeatDate: string | null;
   /**
@@ -102,6 +113,10 @@ interface MarketState {
    * checkpoint that cannot be sent must not hold back the heartbeat.
    */
   readonly retryAt: Record<AnchorKind, Temporal.Instant | null>;
+  /** Whether the store took an anchor of this process at all; with nothing `failing`, it works. */
+  anchorSent: boolean;
+  /** What the run under way found, for {@link SealerFindings}. */
+  found: SealerFinding[];
   /** The kinds of anchor whose last send failed: an outage of the store while there is one. */
   readonly failing: Set<AnchorKind>;
   /** When `audit.anchor.failed` was last alerted, and whether that was in this outage. */
@@ -109,6 +124,20 @@ interface MarketState {
   /** The head seen at the end of the previous run; undefined before the first run. */
   lastHeadSeq: bigint | null | undefined;
   stalledRuns: number;
+}
+
+/** What a process knows of a chain it has not met yet. */
+function freshChain() {
+  return {
+    lateScanAt: null,
+    startScanned: false,
+    heartbeatDate: null,
+    checkpoint: null,
+    quietAnchor: null,
+    unsent: null,
+    lastHeadSeq: undefined,
+    stalledRuns: 0,
+  } satisfies Partial<MarketState>;
 }
 
 /** What a batch unit read, kept outside it for the conflict path. */
@@ -125,7 +154,12 @@ type BatchOutcome =
       readonly head: SealRecord | null;
       readonly watermark: Watermark;
     }
-  | { readonly kind: 'idle'; readonly head: SealRecord | null; readonly scanned: boolean }
+  | {
+      readonly kind: 'idle';
+      readonly head: SealRecord | null;
+      readonly scanned: boolean;
+      readonly startDone: boolean;
+    }
   | {
       readonly kind: 'sealed';
       readonly seals: readonly SealRecord[];
@@ -133,6 +167,8 @@ type BatchOutcome =
       readonly flagged: readonly SealRecord[];
       readonly checkpoint: CheckpointRecord | null;
       readonly scanned: boolean;
+      /** The rows just below the starting watermark were all looked at. */
+      readonly startDone: boolean;
       readonly full: boolean;
     };
 
@@ -144,22 +180,25 @@ type BatchOutcome =
  *
  * One run, per Market (PA 7.1):
  * 1. **Head.** Each batch is one read-write unit (READ COMMITTED) that reads the head and its
- *    predecessor of the current epoch (a constant, never read from the seals; F12) and
- *    recomputes the head's link. A broken link stops this Market: `audit.chain.broken`. The
+ *    predecessor of the current epoch (the last one an operator opened, never read from the
+ *    seals; F12) and recomputes the head's link. A broken link stops this Market: `audit.chain.broken`. The
  *    sealer never repairs anything.
  * 2. **Watermark,** the greatest sealed `(occurred_at, id)` of the epoch, from the seal's
- *    unique key, never from the head. One later than `now - S` stops this Market:
+ *    unique key, never from the head, or where the epoch started when that is later (9.1). One later than `now - S` stops this Market:
  *    `audit.seal.watermark-future` (Hassan N1 a).
  * 3. **Batch:** up to 500 settled rows above the watermark (`occurred_at <= now - S`, `now`
  *    from the Clock), hashed as read back, given `chain_seq` head + 1, ..., inserted together.
  * 4. **Late rows,** on the first run of the process and then at most every 5 minutes: unsealed
  *    rows in `[watermark - 24 h, watermark]`, sealed in the same batch with `late = true`, each
- *    alerting `audit.seal.late-row`.
+ *    alerting `audit.seal.late-row`. A process that enters a later epoch looks below the starting
+ *    watermark first, at the rows whose seal the new epoch does not accept.
  * 5. **Checkpoint,** in the unit of a batch that moved the head, when 1 hour or 10 000 seals
  *    passed since the last one of this process (or it wrote none yet); sent to the `AnchorSink` after commit.
  *    A head that then stays quiet is anchored too, an hour after that checkpoint, with no row.
  * 6. **Heartbeat** of the current head to the `AnchorSink` once per UTC date, with no checkpoint row.
- * 7. **Lag:** `audit.seal.lagging` when the oldest settled unsealed row is older than 15 min.
+ * 7. **Lag:** `audit.seal.lagging` when the oldest settled unsealed row is older than 15 min. Rows
+ *    that waited while no worker ran are no alert for the process that seals them now: a warning
+ *    line, for as long as its runs get through and for 15 minutes at most.
  * 8. **Stalled:** `audit.seal.stalled` when rows wait (on either side of the watermark) and the
  *    head has not moved for 3 consecutive runs.
  *
@@ -177,6 +216,8 @@ export class AuditSealer {
     private readonly store: AuditChainStore,
     private readonly anchors: AnchorSink,
     private readonly clock: Clock,
+    /** Keeps what a run found and alerts (PA 8.1). */
+    private readonly findings: SealerFindings,
   ) {}
 
   /**
@@ -188,22 +229,34 @@ export class AuditSealer {
   async run(context: CallContext): Promise<SealRun> {
     const marketId = context.market.marketId;
     const state = this.stateOf(marketId);
+    state.found = [];
+    const over: AuditAlertCode[] = [];
     try {
-      return await this.runOnce(context, state);
+      const run = await this.runOnce(context, state);
+      // More to seal, or another sealer at the same work: the next run may still be catching up.
+      if (run.ended !== 'time-spent' && run.ended !== 'lost-race') state.catchUpUntil = null;
+      if (run.ended === 'idle' || run.ended === 'time-spent') over.push(...SEALER_CONDITIONS);
+      if (state.anchorSent && state.failing.size === 0) over.push('audit.anchor.failed');
+      return run;
     } catch (error) {
       state.stalledRuns += 1;
-      logAuditAlert(this.logger, 'audit.seal.failed', { marketId, epoch: CURRENT_EPOCH });
+      state.catchUpUntil = null;
+      logAuditAlert(this.logger, 'audit.seal.failed', { marketId, epoch: state.epoch });
+      // One failed run is a log line; the third in a row is `audit.seal.stalled`, which is kept.
       this.alertStalled(marketId, state, state.lastHeadSeq ?? null);
       throw error;
+    } finally {
+      await this.findings.sealerRan(context, state.found, over);
     }
   }
 
   private alertStalled(marketId: string, state: MarketState, headSeq: bigint | null): void {
     if (state.stalledRuns >= STALL_RUNS) {
+      state.found.push({ code: 'audit.seal.stalled', ...NO_PLACE });
       logAuditAlert(
         this.logger,
         'audit.seal.stalled',
-        { marketId, epoch: CURRENT_EPOCH, chainSeq: headSeq },
+        { marketId, epoch: state.epoch, chainSeq: headSeq },
         { runs: state.stalledRuns },
       );
     }
@@ -225,9 +278,6 @@ export class AuditSealer {
     for (;;) {
       const now = this.clock.now();
       const settledUntil = now.subtract(SETTLE_WINDOW);
-      const scan =
-        state.lateScanAt === null ||
-        Temporal.Instant.compare(now, state.lateScanAt.add(LATE_SCAN_EVERY)) >= 0;
       const checkLag = first;
       first = false;
       let outcome: BatchOutcome;
@@ -235,12 +285,12 @@ export class AuditSealer {
       const seen: BatchSeen = { head: null, selected: [] };
       try {
         const result = await this.unitOfWork.run(market, async () =>
-          ok(await this.batch(market, state, now, settledUntil, scan, checkLag, seen)),
+          ok(await this.batch(market, state, now, settledUntil, checkLag, seen)),
         );
         if (!result.ok) throw new Error('AuditSealer: a batch unit returned err');
         outcome = result.value;
       } catch (error) {
-        const conflict = await this.conflictOf(error, market, seen.head, seen.selected);
+        const conflict = await this.conflictOf(error, market, state, seen.head, seen.selected);
         if (conflict === null) throw error;
         pending = true;
         ended = conflict.ended;
@@ -250,11 +300,11 @@ export class AuditSealer {
 
       if (outcome.kind === 'broken') {
         head = outcome.head;
-        logAuditAlert(this.logger, 'audit.chain.broken', {
-          marketId,
-          epoch: CURRENT_EPOCH,
+        this.alertPlace(marketId, state, 'audit.chain.broken', {
+          epoch: outcome.head.epoch,
           chainSeq: outcome.head.chainSeq,
           auditLogId: outcome.head.auditLogId,
+          observed: outcome.head.chainHash,
         });
         ended = 'chain-broken';
         pending = await this.rowsWait(market, settledUntil);
@@ -262,43 +312,37 @@ export class AuditSealer {
       }
       if (outcome.kind === 'watermark-future') {
         head = outcome.head;
-        logAuditAlert(this.logger, 'audit.seal.watermark-future', {
-          marketId,
-          epoch: CURRENT_EPOCH,
+        this.alertPlace(marketId, state, 'audit.seal.watermark-future', {
+          epoch: state.epoch,
           chainSeq: outcome.watermark.chainSeq,
           auditLogId: outcome.watermark.auditLogId,
+          observed: null,
         });
         ended = 'watermark-future';
         pending = await this.rowsWait(market, settledUntil);
         break;
       }
+      if (outcome.scanned) state.lateScanAt = now;
+      if (outcome.startDone) state.startScanned = true;
       if (outcome.kind === 'idle') {
         head = outcome.head;
-        if (outcome.scanned) state.lateScanAt = now;
+        if (outcome.startDone) continue;
         ended = 'idle';
         break;
       }
 
       // Sealed and committed.
       pending = true;
-      if (outcome.scanned) state.lateScanAt = now;
       sealed += outcome.seals.length;
       late += outcome.lateCount;
       head = outcome.seals[outcome.seals.length - 1]!;
       for (const seal of outcome.seals.slice(0, outcome.lateCount)) {
-        logAuditAlert(this.logger, 'audit.seal.late-row', {
-          marketId,
-          epoch: seal.epoch,
-          chainSeq: seal.chainSeq,
-          auditLogId: seal.auditLogId,
-        });
+        this.alertPlace(marketId, state, 'audit.seal.late-row', { ...seal, observed: null });
       }
       for (const seal of outcome.flagged) {
-        logAuditAlert(this.logger, 'audit.row.noncanonical', {
-          marketId,
-          epoch: seal.epoch,
-          chainSeq: seal.chainSeq,
-          auditLogId: seal.auditLogId,
+        this.alertPlace(marketId, state, 'audit.row.noncanonical', {
+          ...seal,
+          observed: seal.rowHash,
         });
       }
       if (outcome.checkpoint !== null) {
@@ -308,7 +352,7 @@ export class AuditSealer {
         state.unsent = outcome.checkpoint;
         await this.sendCheckpoint(market, state);
       }
-      if (!outcome.full) {
+      if (!outcome.full && !outcome.startDone) {
         ended = 'idle';
         break;
       }
@@ -372,52 +416,72 @@ export class AuditSealer {
     state: MarketState,
     now: Temporal.Instant,
     settledUntil: Temporal.Instant,
-    scan: boolean,
     checkLag: boolean,
     seen: BatchSeen,
   ): Promise<BatchOutcome> {
-    const epoch = CURRENT_EPOCH;
+    const epochs = chainEpochs(await this.store.openedEpochs(market));
+    const current = currentEpoch(epochs);
+    const epoch = current.number;
+    this.enter(state, epoch);
+    const scan =
+      state.lateScanAt === null ||
+      Temporal.Instant.compare(now, state.lateScanAt.add(LATE_SCAN_EVERY)) >= 0;
     const [head, predecessor] = await this.store.lastSeals(market, epoch, 2);
     seen.head = head ?? null;
     seen.selected = [];
-    if (head !== undefined && !this.linkHolds(head, predecessor ?? null)) {
+    if (head !== undefined && !this.linkHolds(current, head, predecessor ?? null)) {
       return { kind: 'broken', head };
     }
-    const watermark = await this.store.watermark(market, epoch);
+    const watermark = await this.watermarkOf(market, current);
     if (watermark !== null && Temporal.Instant.compare(watermark.occurredAt, settledUntil) > 0) {
       return { kind: 'watermark-future', head: head ?? null, watermark };
     }
 
+    // Where the epoch started first: a seal that does not count leaves its row just below it.
+    const startScan = scan && !state.startScanned ? current.start : null;
+    const lateUpTo = startScan ?? watermark;
     const lateRows =
-      scan && watermark !== null
+      scan && lateUpTo !== null
         ? await this.store.unsealedRows(
             market,
-            epoch,
-            watermark.occurredAt.subtract(LATE_SCAN_WINDOW),
-            watermark,
+            coverageOf(epochs),
+            lateUpTo.occurredAt.subtract(LATE_SCAN_WINDOW),
+            lateUpTo,
             SEAL_BATCH_SIZE,
           )
         : [];
+    const scanned = scan && startScan === null;
+    const startDone = startScan !== null && lateRows.length < SEAL_BATCH_SIZE;
     const room = SEAL_BATCH_SIZE - lateRows.length;
     const rows = room > 0 ? await this.store.rowsAbove(market, watermark, settledUntil, room) : [];
     if (checkLag && rows.length > 0) {
       const oldest = rows[0]!;
       if (Temporal.Instant.compare(oldest.occurredAt.add(LAG_ALERT_AFTER), now) < 0) {
-        logAuditAlert(this.logger, 'audit.seal.lagging', {
-          marketId: market.marketId,
-          epoch,
-          auditLogId: oldest.id,
-        });
+        const { marketId } = market;
+        const { catchUpUntil } = state;
+        if (catchUpUntil !== null && Temporal.Instant.compare(now, catchUpUntil) < 0) {
+          const oldestAt = oldest.occurredAt.toString();
+          this.logger.warn({ msg: 'audit.seal.catching-up', marketId, epoch, oldestAt });
+        } else {
+          logAuditAlert(this.logger, 'audit.seal.lagging', {
+            marketId,
+            epoch,
+            auditLogId: oldest.id,
+          });
+          state.found.push({ code: 'audit.seal.lagging', ...NO_PLACE });
+        }
       }
     }
     const selected = [...lateRows, ...rows];
     seen.selected = selected;
-    if (selected.length === 0) return { kind: 'idle', head: head ?? null, scanned: scan };
+    if (selected.length === 0) {
+      return { kind: 'idle', head: head ?? null, scanned, startDone };
+    }
 
     // Chain positions head + 1, head + 2, ... in (occurred_at, id) order: the late rows are all
     // below the watermark and the batch rows above it (DP 11.8).
     const sealedAt = this.clock.now();
-    let prev = head?.chainHash ?? genesisPrev();
+    let prev = head?.chainHash ?? current.prev;
     let chainSeq = head?.chainSeq ?? 0n;
     const seals: SealRecord[] = [];
     const flagged: SealRecord[] = [];
@@ -474,23 +538,49 @@ export class AuditSealer {
       lateCount: lateRows.length,
       flagged,
       checkpoint,
-      scanned: scan,
+      scanned,
+      startDone,
       full: selected.length === SEAL_BATCH_SIZE,
     };
   }
 
+  /** Forgets what was about another epoch, when the first batch in this one starts. */
+  private enter(state: MarketState, epoch: number): void {
+    if (state.epoch !== null && state.epoch !== epoch) {
+      this.logger.log({ msg: 'audit.seal.new-epoch', epoch });
+      // Also a checkpoint of the closed epoch that is still unsent: it proves nothing any more.
+      Object.assign(state, freshChain());
+      // What the closed epoch left unsealed waited before this one began, as at a first start.
+      state.catchUpUntil = this.clock.now().add(LAG_ALERT_AFTER);
+    }
+    state.epoch = epoch;
+  }
+
+  /** The later of the greatest key sealed in the epoch and where the epoch started (9.1). */
+  private async watermarkOf(market: MarketContext, epoch: ChainEpoch): Promise<Watermark | null> {
+    const sealed = await this.store.watermark(market, epoch.number);
+    const { start } = epoch;
+    if (start === null || (sealed !== null && compareKeys(sealed, start) > 0)) return sealed;
+    return { ...start, chainSeq: 0n };
+  }
+
   /** Step 1: the head's link recomputes from its predecessor's stored chain hash. */
-  private linkHolds(head: SealRecord, predecessor: SealRecord | null): boolean {
+  private linkHolds(
+    current: ChainEpoch,
+    head: SealRecord,
+    predecessor: SealRecord | null,
+  ): boolean {
     if (!KNOWN_HASH_VERSIONS.includes(head.hashVersion)) return false;
     let prev: Uint8Array;
     if (head.chainSeq === 1n) {
-      prev = genesisPrev();
+      prev = current.prev;
     } else if (predecessor !== null && predecessor.chainSeq === head.chainSeq - 1n) {
       prev = predecessor.chainHash;
     } else {
       return false;
     }
-    if (head.chainSeq === 1n && head.late) return false;
+    // The first seal of all cannot be late: there is no watermark below it.
+    if (head.chainSeq === 1n && head.late && current.start === null) return false;
     const recomputed = chainHashOf({
       hashVersion: head.hashVersion,
       epoch: head.epoch,
@@ -509,6 +599,7 @@ export class AuditSealer {
   private async conflictOf(
     error: unknown,
     market: MarketContext,
+    state: MarketState,
     before: SealRecord | null,
     selected: readonly AuditRowRecord[],
   ): Promise<{
@@ -519,9 +610,10 @@ export class AuditSealer {
       // An integrity alert: the batch rolled back; the next run meets it again and stalls.
       logAuditAlert(this.logger, 'audit.checkpoint.conflict', {
         marketId: market.marketId,
-        epoch: CURRENT_EPOCH,
+        epoch: state.epoch,
         chainSeq: before === null ? null : before.chainSeq,
       });
+      state.found.push({ code: 'audit.checkpoint.conflict', ...NO_PLACE });
       return { ended: 'checkpoint-conflict', head: before };
     }
     const lostRace =
@@ -536,9 +628,10 @@ export class AuditSealer {
     const reread = await this.unitOfWork.run(
       market,
       async () => {
-        const [head] = await this.store.lastSeals(market, CURRENT_EPOCH, 1);
+        const epoch = currentEpoch(chainEpochs(await this.store.openedEpochs(market))).number;
+        const [head] = await this.store.lastSeals(market, epoch, 1);
         const already = rowSealed
-          ? await this.store.sealsOfRows(market, CURRENT_EPOCH, selected.map(keyOf))
+          ? await this.store.sealsOfRows(market, epoch, selected.map(keyOf))
           : [];
         return ok({ head: head ?? null, already });
       },
@@ -550,7 +643,7 @@ export class AuditSealer {
       this.logger.log({
         msg: 'audit.seal.lost-race',
         marketId: market.marketId,
-        epoch: CURRENT_EPOCH,
+        epoch: state.epoch,
         sqlState,
         constraint: rowSealed
           ? 'row-sealed'
@@ -560,6 +653,7 @@ export class AuditSealer {
       });
       return { ended: 'lost-race', head };
     }
+    state.found.push({ code: 'audit.seal.duplicate-row', ...NO_PLACE });
     for (const seal of reread.ok ? reread.value.already : []) {
       logAuditAlert(this.logger, 'audit.seal.duplicate-row', {
         marketId: market.marketId,
@@ -571,7 +665,7 @@ export class AuditSealer {
     if (!reread.ok || reread.value.already.length === 0) {
       logAuditAlert(this.logger, 'audit.seal.duplicate-row', {
         marketId: market.marketId,
-        epoch: CURRENT_EPOCH,
+        epoch: state.epoch,
       });
     }
     return { ended: 'duplicate-row', head };
@@ -587,12 +681,13 @@ export class AuditSealer {
     const result = await this.unitOfWork.run(
       market,
       async () => {
-        const watermark = await this.store.watermark(market, CURRENT_EPOCH);
+        const epochs = chainEpochs(await this.store.openedEpochs(market));
+        const watermark = await this.watermarkOf(market, currentEpoch(epochs));
         const above = await this.store.rowsAbove(market, watermark, settledUntil, 1);
         if (above.length > 0) return ok(true);
         const below = await this.store.unsealedRows(
           market,
-          CURRENT_EPOCH,
+          coverageOf(epochs),
           settledUntil.subtract(LATE_SCAN_WINDOW),
           { occurredAt: settledUntil, auditLogId: MAX_UUID },
           1,
@@ -649,6 +744,13 @@ export class AuditSealer {
     } catch (error) {
       if (error instanceof AnchorConflictError) {
         logAuditAlert(this.logger, 'audit.anchor.mismatch', anchor, { anchor: kind });
+        state.found.push({
+          code: 'audit.anchor.mismatch',
+          epoch: head.epoch,
+          chainSeq: head.chainSeq,
+          auditLogId: null,
+          observed: null,
+        });
         this.sendAnswered(kind, state, anchor);
         return true;
       }
@@ -661,6 +763,7 @@ export class AuditSealer {
   /** The store answered. When nothing else fails, an outage is over. */
   private sendAnswered(kind: AnchorKind, state: MarketState, { marketId }: ChainAnchor): void {
     state.retryAt[kind] = null;
+    state.anchorSent = true;
     if (!state.failing.delete(kind) || state.failing.size > 0) return;
     this.logger.log({ msg: 'audit.anchor.recovered', marketId });
     if (state.outageAlert !== null) {
@@ -682,6 +785,8 @@ export class AuditSealer {
     const now = this.clock.now();
     state.retryAt[kind] = now.add(ANCHOR_RETRY_EVERY);
     state.failing.add(kind);
+    // Kept each time: one finding with one alert while it lasts (PA 8.1).
+    state.found.push({ code: 'audit.anchor.failed', ...NO_PLACE });
     const last = state.outageAlert;
     const wait = last?.current === true ? ANCHOR_ALERT_AGAIN_AFTER : ANCHOR_ALERT_EVERY;
     const detail = { anchor: kind, ...(reason === null ? {} : { reason }) };
@@ -693,20 +798,30 @@ export class AuditSealer {
     logAuditAlert(this.logger, 'audit.anchor.failed', anchor, detail);
   }
 
+  /** One alert line about a place in the chain, kept for {@link SealerFindings} too. */
+  private alertPlace(
+    marketId: string,
+    state: MarketState,
+    code: AuditAlertCode,
+    place: Omit<SealerFinding, 'code'>,
+  ): void {
+    const { epoch, chainSeq, auditLogId, observed } = place;
+    logAuditAlert(this.logger, code, { marketId, epoch, chainSeq, auditLogId });
+    state.found.push({ code, epoch, chainSeq, auditLogId, observed });
+  }
+
   private stateOf(marketId: string): MarketState {
     let state = this.markets.get(marketId);
     if (state === undefined) {
       state = {
-        lateScanAt: null,
-        heartbeatDate: null,
-        checkpoint: null,
-        quietAnchor: null,
-        unsent: null,
+        catchUpUntil: this.clock.now().add(LAG_ALERT_AFTER),
+        epoch: null,
+        ...freshChain(),
         retryAt: { checkpoint: null, heartbeat: null },
+        anchorSent: false,
+        found: [],
         failing: new Set(),
         outageAlert: null,
-        lastHeadSeq: undefined,
-        stalledRuns: 0,
       };
       this.markets.set(marketId, state);
     }

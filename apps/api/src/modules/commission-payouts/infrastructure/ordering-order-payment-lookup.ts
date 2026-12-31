@@ -11,7 +11,10 @@ export class OrderingOrderPaymentLookup implements OrderPaymentLookup {
     orderId: string,
   ): Promise<OrderPaymentAnswer | 'unavailable'> {
     const result = await this.ordering.orderPaymentRef(context, orderId);
-    if (result.ok) return { known: true, paymentIntentId: result.value.paymentIntentId };
+    if (result.ok) {
+      const { paymentIntentId, confirmed } = result.value;
+      return { known: true, paymentIntentId, confirmed };
+    }
     return result.error.code === 'ordering.order-not-found' ? { known: false } : 'unavailable';
   }
 }

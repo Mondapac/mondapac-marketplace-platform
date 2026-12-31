@@ -1,6 +1,20 @@
 import { Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+} from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import { CultureDemoteApprovals } from '../../src/modules/sellers/application/use-cases/culture-demote-approvals.use-case';
+import { SELLERS_AUDIT_ACTIONS } from '../../src/modules/sellers/domain/audit';
+import { AuditActionCatalogue } from '../../src/platform/audit/audit-action-catalogue';
+import type { AuditWriter } from '../../src/platform/audit/audit-writer';
+import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
+import { NO_PERMISSION_KEYS } from '../../src/platform/events/outbox-writer';
+import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
+import { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import { PrismaSellerCultureRepository } from '../../src/modules/sellers/infrastructure/prisma-seller-culture.repository';
 import {
   approveAtSignup,
@@ -8,7 +22,7 @@ import {
   demoteMembership,
   requestMembership,
 } from '../../src/modules/sellers/domain/seller-culture';
-import { TEST_MARKETS } from '../support/test-config';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
   marketOf,
@@ -329,6 +343,73 @@ describe.each(TEST_MARKETS)('seller cultures in market %s (database integration)
     expect(await inUnit(() => repository.hasApproved(market, culture))).toBe(false);
     expect(await inUnit(() => repository.forSeller(market, sellerId))).toMatchObject([
       { status: 'requested', reason: null, decidedBy: null, decidedAt: null, version: 3 },
+    ]);
+  });
+
+  it('takes an approval back through the gate with the real audit writer, for an admin caller', async () => {
+    const sellerId = await insertSeller();
+    const culture = newCulture();
+    await inUnit(() =>
+      repository.insert(
+        market,
+        approveAtSignup({
+          sellerId,
+          cultureId: culture,
+          cultureCode: 'a-culture',
+          by: null,
+          at: T0,
+        }),
+      ),
+    );
+    const catalogue = new AuditActionCatalogue();
+    catalogue.register('sellers', SELLERS_AUDIT_ACTIONS);
+    catalogue.seal();
+    const clock = new FixedClock(T1);
+    const demote = new CultureDemoteApprovals(
+      createUseCaseGate(
+        new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS)),
+        { check: () => Promise.resolve({ allowed: true }) },
+      ),
+      {
+        unitOfWork: persistence.unitOfWork,
+        sellerCultures: repository,
+        outbox: { append: () => Promise.resolve() },
+        audit: PersistenceModule.auditWriterFor('sellers').useFactory(
+          catalogue,
+          { next: <K extends string>() => uuid7() as Id<K> },
+          clock,
+          NO_PERMISSION_KEYS,
+        ) as AuditWriter,
+        clock,
+      },
+    );
+    // Catalog calls with the admin's context; the gate makes the caller of this rule ANONYMOUS.
+    const admin = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'admin',
+        accountId: uuid7() as Id<'Account'>,
+        sessionId: uuid7() as Id<'Session'>,
+        sellerId: null,
+      }),
+    );
+    expect(await demote.execute(admin, { cultureId: culture })).toEqual({
+      ok: true,
+      value: { demoted: 1, remaining: false },
+    });
+    expect(await inUnit(() => repository.hasApproved(market, culture))).toBe(false);
+    const rows = await sql.query(
+      `SELECT actor_type, actor_id, after, correlation_id FROM platform.audit_log
+        WHERE market_id = $1 AND target_id = $2`,
+      [market.marketId, sellerId],
+    );
+    expect(rows.rows).toEqual([
+      {
+        actor_type: 'ANONYMOUS',
+        actor_id: null,
+        after: { cultureId: culture, status: 'requested', boundSubjectId: sellerId },
+        correlation_id: admin.correlationId,
+      },
     ]);
   });
 

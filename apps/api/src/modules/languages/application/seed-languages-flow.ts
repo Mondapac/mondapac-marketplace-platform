@@ -1,4 +1,3 @@
-import { setImmediate } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
@@ -31,6 +30,7 @@ import type {
   TranslationRevision,
 } from './ports/translation.repository';
 import type { TranslationsDependencies } from './translations-dependencies';
+import { takeTurns } from './take-turns';
 import { noteTextChange, type SaveTarget } from './translations-flow';
 
 // The languages a Market starts with (ADR-0068 decision 5, amended 30 Dec 2026). Their texts come with the
@@ -46,8 +46,6 @@ export type SeedLanguagesDependencies = PanelLanguagesDependencies &
 
 /** Texts of one unit of work. */
 export const SEED_UNIT_TEXTS = 200;
-/** The checks run on the event loop: after so long another request gets its turn. */
-const CHECK_MS = 25;
 /** Keys read in one statement. */
 const READ_KEYS = 1000;
 
@@ -316,7 +314,7 @@ async function fill(
     texts ??= deps.seed.texts(part.language, part.kind);
 
     const passed: SeedText[] = [];
-    let since = performance.now();
+    const turn = takeTurns();
     for (const key of open) {
       const seeded = texts.find(key.key, key.fingerprint);
       if (seeded === null) {
@@ -325,10 +323,7 @@ async function fill(
       }
       const row = rows.get(key.key);
       if (row !== undefined && !mayTake(key, row, seeded, part.firstTime)) continue;
-      if (performance.now() - since >= CHECK_MS) {
-        await setImmediate();
-        since = performance.now();
-      }
+      await turn();
       const judged = judgeSave({
         language: target.language,
         key: key.key,

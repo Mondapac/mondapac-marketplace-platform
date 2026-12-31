@@ -15,8 +15,9 @@ Nothing here is for the online demo: it stays in test mode.
    only for the finance admin. Look at Stripe's team list and security history every three months, and write it down.
 4. **Rehearse** steps 1 to 5 below with test keys on another server, with a restricted test key. That a restricted key is enough for
    every call below was not tried yet. If Stripe refuses one, add only the right its answer names.
-5. **Decide the open points** of the register that say "before live payments", above all
-   FE-20261227-money-check-dispute-principal and FE-20261128-payments-card-real-token-contract-test.
+5. **Look at the open points** of the register that still say "before live payments", and at the last run of the workflow
+   Storefront E2E: it pays with the real card form and Stripe's test cards. Give the permission to mark a refused card
+   payment as reviewed (`payments.stripe-event.review`) to the finance role; no role has it by itself.
 
 ## The restricted key
 
@@ -68,14 +69,14 @@ panel says that payouts to stores are not open yet. Before `LIVE_SELLER_PAYOUTS_
 
 - done on 31 December 2026: the mail about a changed payout account (HP-2) and the seller's "this wasn't me" report. Try both once on the
   live endpoint, with a bank change and a closed test account;
-- FE-20261231-payout-account-close-and-replace, FE-20261231-payout-account-closed-check-now, FE-20261231-payout-report-edge-answers and
-  FE-20261231-payout-report-warn-before-pause-ends (reviews of HP-2);
+- done on 31 December 2026, too: closing a payout account from the admin panel and connecting a new one (HP-3), and the open points of the
+  HP-2 reviews. Give `payments.connected-account.close` to at most two people. Close one empty test account on the live key first;
 - a working ABN register and the monthly check, and Mondapac's own tax status ("Before live payouts in Australia" in
   `docs/modules/commission-payouts/notes.md`);
 - done on 31 December 2026, too: the recheck of a changed account before a late transfer is taken off (with
   FE-20261227-reconcile-first-call-fenced-check, FE-20261227-pay-out-seller-credit and FE-20261230-owed-money-no-run-pays from before), the nightly check
   against the amounts of the payout day, the notice about a large payout that waits for money, the seller's own words for closed payouts, the
   check of the Stripe account at start, and Stripe's own bills beside net revenue;
-- still open with the trigger "before live payouts", besides the four of HP-2 above: FE-20261227-seller-wording-late-transfer,
+- still open with the trigger "before live payouts": FE-20261227-seller-wording-late-transfer,
   FE-20261226-approval-names-bank-account, FE-20261227-payout-name-mismatch-alert and FE-20261227-payout-wait-after-factor-reset. Before many
   sellers are paid, or at the first confirmed theft: FE-20261227-forgive-debt-after-account-takeover. After the first real payout look whether its Connect fee shows in `payments.account_fees`.

@@ -11,6 +11,7 @@ export const MONEY_CHECKS = [
   'buyer-payments',
   'refunds',
   'stripe-fees',
+  'disputes',
 ] as const;
 export type MoneyCheckName = (typeof MONEY_CHECKS)[number];
 
@@ -36,7 +37,7 @@ export const MONEY_DIFFERENCE_KINDS = [
 export type MoneyDifferenceKind = (typeof MONEY_DIFFERENCE_KINDS)[number];
 
 /** `stripe-object`: nothing of ours matches it, so Stripe's own id names it. */
-export type MoneySubjectType = 'order' | 'refund' | 'payout' | 'fee' | 'stripe-object';
+export type MoneySubjectType = 'order' | 'refund' | 'payout' | 'fee' | 'dispute' | 'stripe-object';
 
 /** What one of the two books says. */
 export interface MoneySide {
@@ -94,6 +95,20 @@ export interface StripeTransferFact extends ProviderTransfer {
   readonly amountReversedMinor: bigint;
 }
 
+/** The money of one dispute, summed over the balance movements Stripe lists on it. */
+export interface StripeDisputeFact {
+  readonly id: string;
+  readonly marketTag: string | null;
+  /** The disputed amount, in the currency of the payment. */
+  readonly amountMinor: bigint;
+  readonly currency: string;
+  /** What the bank took from the platform, and what it gave back; both zero for an inquiry. */
+  readonly withdrawnMinor: bigint;
+  readonly returnedMinor: bigint;
+  /** The movements are in the currency of the payment, so their amounts can be compared with ours. */
+  readonly sameCurrency: boolean;
+}
+
 /** The fee inside one movement of the Stripe balance; often zero. */
 export interface StripeFeeFact {
   /** txn_... */
@@ -128,6 +143,15 @@ export interface TransferRow {
   readonly state: TransferState;
   readonly providerTransferRef: string | null;
   readonly reversedMinor: bigint;
+}
+
+export interface DisputeRow {
+  readonly id: string;
+  readonly orderId: string;
+  readonly amountMinor: bigint;
+  readonly currency: string;
+  readonly fundsWithdrawn: boolean;
+  readonly fundsReinstated: boolean;
 }
 
 type Subject = Pick<
@@ -366,6 +390,78 @@ export function judgeTransfer(
     });
   }
   return found;
+}
+
+/** Where the disputed money is: with us still, at the bank, or back with us. */
+type DisputeMoney = 'not-taken' | 'taken' | 'part-returned' | 'returned';
+
+/**
+ * Compares where the money is, and how much moved. A dispute whose money never moved is not
+ * compared: its status is not money. `returned` only when all that was taken came back.
+ */
+export function judgeDispute(
+  dispute: StripeDisputeFact | null,
+  row: DisputeRow | null,
+  tags: MarketTags,
+): Judgement {
+  const check = 'disputes';
+  const ourState: DisputeMoney =
+    row === null || !row.fundsWithdrawn ? 'not-taken' : row.fundsReinstated ? 'returned' : 'taken';
+  const ours =
+    row === null
+      ? null
+      : { amountMinor: row.amountMinor, currency: row.currency, state: ourState as string };
+  if (dispute === null) {
+    if (row === null || ourState === 'not-taken') return [];
+    return [
+      {
+        check,
+        kind: 'only-here',
+        subjectType: 'dispute',
+        subjectRef: row.id,
+        providerRef: null,
+        sellerIds: [],
+        orderId: row.orderId,
+        ours,
+        stripe: null,
+      },
+    ];
+  }
+  const { withdrawnMinor, returnedMinor } = dispute;
+  const state: DisputeMoney =
+    withdrawnMinor === 0n
+      ? 'not-taken'
+      : returnedMinor >= withdrawnMinor
+        ? 'returned'
+        : // Our books know no part of it, so this is always a difference.
+          returnedMinor > 0n
+          ? 'part-returned'
+          : 'taken';
+  const moved = state === 'returned' ? returnedMinor : withdrawnMinor;
+  const stripe = {
+    amountMinor: state === 'not-taken' || !dispute.sameCurrency ? dispute.amountMinor : moved,
+    currency: dispute.currency,
+    state: state as string,
+  };
+  if (row === null) {
+    return state === 'not-taken' || isForeign(dispute.marketTag, tags)
+      ? []
+      : [onlyAtStripe(check, dispute.id, stripe)];
+  }
+  return sidesDiffer(
+    {
+      check,
+      subjectType: 'dispute',
+      subjectRef: row.id,
+      providerRef: dispute.id,
+      sellerIds: [],
+      orderId: row.orderId,
+    },
+    { amountMinor: row.amountMinor, currency: row.currency, state: ourState },
+    stripe,
+    dispute.marketTag,
+    tags,
+  );
 }
 
 export function judgeFee(

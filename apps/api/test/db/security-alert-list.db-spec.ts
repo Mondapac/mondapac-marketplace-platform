@@ -220,4 +220,16 @@ describe.each(TEST_MARKETS)('security alert list in market %s (database)', (code
     );
     expect(await inUnit(market, () => repository.findByIds(market, []))).toEqual(ok([]));
   });
+
+  it('finds the alert of an event for the given rules, in its Market only', async () => {
+    const rule = 'audit-chain-tampering';
+    const [event, other, away] = [randomUUID(), randomUUID(), randomUUID()];
+    const mine = await open(market, { day: 8, rule, keyType: 'event', keyValue: event });
+    await open(market, { day: 8, rule: 'audit-record-unusual', keyType: 'event', keyValue: other });
+    await open(foreign, { day: 8, rule, keyType: 'event', keyValue: away });
+    const read = (rules: string[], events: string[]) =>
+      inUnit(market, async () => [...(await repository.idsByEvent(market, rules, events))]);
+    expect(await read([rule], [event, other, away])).toEqual(ok([[event, mine.id]]));
+    expect(await read([rule], [])).toEqual(ok([]));
+  });
 });

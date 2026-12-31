@@ -106,15 +106,16 @@ const hostedMarkets = z
  * The process roles (platform persistence design 8; ADR-0006 decision 4, ADR-0008 decision 1):
  * `api` serves HTTP, `worker` runs the relay and the scheduler, `photo-worker` runs the photo
  * studio jobs and nothing else (photo studio phase 1b; its own deployment unit of the same image).
+ * `operator` runs one operator command on a server, with a database login of its own, and ends.
  */
-export const APP_ROLES = ['api', 'worker', 'photo-worker'] as const;
+export const APP_ROLES = ['api', 'worker', 'photo-worker', 'operator'] as const;
 export type AppRole = (typeof APP_ROLES)[number];
 
 const envSchema = z.object({
   // Required, no default (PA7): a worker that silently started as `api` would relay nothing.
   APP_ROLE: z.enum(APP_ROLES, {
     error:
-      'APP_ROLE is required and must be "api", "worker" or "photo-worker"; there is no default',
+      'APP_ROLE is required and must be "api", "worker", "photo-worker" or "operator"; there is no default',
   }),
   // Photo worker (photo studio phase 1b): photos processed at once (1 or 2) and the most time one
   // photo may take. Read only by the `photo-worker` role.
@@ -250,6 +251,9 @@ const envSchema = z.object({
   AUDIT_ANCHOR_WRITE_SECRET_ACCESS_KEY: z.string().min(1).max(512).optional(),
   AUDIT_ANCHOR_READ_ACCESS_KEY_ID: z.string().min(1).max(256).optional(),
   AUDIT_ANCHOR_READ_SECRET_ACCESS_KEY: z.string().min(1).max(512).optional(),
+  // Where the operator log goes on a production server without that copy: `stderr`, only while it
+  // holds no real data. Unset there, an operator command refuses (platform-audit.md 9.2).
+  OPERATOR_LOG: z.enum(['stderr']).optional(),
   // Subject keys' regional wrapping key (platform-foundations design 4 row 10). `local` (the
   // default) is the stand-in of development and CI and refuses any other NODE_ENV; `kms` wraps
   // with an AWS KMS symmetric key, named by its full key ARN (never an alias), with the AWS
@@ -694,6 +698,8 @@ export const MIGRATION_DATABASE_URL = 'MIGRATION_DATABASE_URL';
  * own, as `DATABASE_URL`; under this name it would hand the worker's login to another role.
  */
 export const WORKER_DATABASE_URL = 'WORKER_DATABASE_URL';
+/** The same for the login of the operator commands. */
+export const OPERATOR_DATABASE_URL = 'OPERATOR_DATABASE_URL';
 
 /**
  * The scheduled jobs `CATALOG_SEED_JOBS_OFF` may switch off: the catalog's starter seeds and
@@ -858,6 +864,8 @@ export interface AppConfig {
   readonly objectStore: ObjectStoreConfig | null;
   /** The audit log's copy outside the server; null: not set up, anchors are log lines. */
   readonly auditAnchor: AuditAnchorConfig | null;
+  /** Without that copy: whether the operator log may go to standard error. Else the commands refuse. */
+  readonly operatorLogToStderr: boolean;
   /**
    * The regional wrapping key of subject keys (`SUBJECT_KEY_WRAPPER`, default `local`), read by
    * `platform/subject-keys/` alone.
@@ -1485,8 +1493,8 @@ const AUDIT_ANCHOR_VARIABLES = [
 const ANCHOR_REFUSED_AWS_VARIABLES = ['AWS_ENDPOINT_URL', 'AWS_ENDPOINT_URL_S3'] as const;
 
 /**
- * The outside copy of the audit chain. Only the worker may hold its keys: an API that somebody
- * took over must not reach the evidence, so another role refuses to start with one of them.
+ * The outside copy of the audit chain. Only the worker and the operator commands may hold its keys: an
+ * API that somebody took over must not reach the evidence, so another role refuses to start with one.
  */
 function auditAnchorSettings(
   data: { readonly APP_ROLE: AppRole; readonly OBJECT_STORE_S3_BUCKET?: string | undefined } & {
@@ -1496,10 +1504,13 @@ function auditAnchorSettings(
 ): { config: AuditAnchorConfig | null; issues: string[] } {
   const given = AUDIT_ANCHOR_VARIABLES.filter((name) => data[name] !== undefined);
   if (given.length === 0) return { config: null, issues: [] };
-  if (data.APP_ROLE !== 'worker') {
+  if (data.APP_ROLE !== 'worker' && data.APP_ROLE !== 'operator') {
     return {
       config: null,
-      issues: given.map((name) => `${name}: only the worker may have it (APP_ROLE=worker)`),
+      issues: given.map(
+        (name) =>
+          `${name}: only the worker and the operator commands may have it (APP_ROLE=worker, operator)`,
+      ),
     };
   }
   const {
@@ -1532,6 +1543,11 @@ function auditAnchorSettings(
   if (writeId === readId) {
     issues.push(
       'AUDIT_ANCHOR_READ_ACCESS_KEY_ID: must differ from AUDIT_ANCHOR_WRITE_ACCESS_KEY_ID (two users: one may only put, one may only read)',
+    );
+  }
+  if (env.OPERATOR_LOG !== undefined) {
+    issues.push(
+      'OPERATOR_LOG: must be unset with AUDIT_ANCHOR_BUCKET, which holds the operator log',
     );
   }
   if (bucket === data.OBJECT_STORE_S3_BUCKET) {
@@ -1718,9 +1734,13 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
         'the variable in the shell (README, Operator commands)',
     );
   }
-  if (WORKER_DATABASE_URL in env) {
+  for (const [variable, owner] of [
+    [WORKER_DATABASE_URL, 'the worker'],
+    [OPERATOR_DATABASE_URL, 'the operator command'],
+  ] as const) {
+    if (!(variable in env)) continue;
     issues.push(
-      `${WORKER_DATABASE_URL}: must not be set for the application; give the worker its own login ` +
+      `${variable}: must not be set for the application; give ${owner} its own login ` +
         'as DATABASE_URL. Only the local .env holds this variable, and the application reads that ' +
         'file itself, so unset the variable in the shell',
     );
@@ -2053,6 +2073,8 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     mailSes: mailSes.config === null ? null : Object.freeze(mailSes.config),
     objectStore: objectStore.config,
     auditAnchor: auditAnchor.config,
+    operatorLogToStderr:
+      parsed.data.NODE_ENV !== 'production' || parsed.data.OPERATOR_LOG === 'stderr',
     keyWrapper: Object.freeze(keyWrapper.config),
     connectionKeyWrapper: Object.freeze(connectionKeyWrapper.config),
     malwareScanner:
