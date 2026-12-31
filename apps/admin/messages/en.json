@@ -49046,10 +49046,10 @@
       },
       "blog": {
         "category": {
-          "archive": "Archived a blog category",
+          "archive": "Archived or restored a blog category",
           "delete": "Deleted a blog category",
           "merge": "Merged a blog category into another",
-          "move": "Changed the order of a blog category",
+          "move": "Moved a blog category",
           "save": "Saved a blog category",
           "show": "Changed whether a blog category is shown",
           "unmerge": "Undid a merge of blog categories"
@@ -49071,7 +49071,7 @@
           "request-changes": "Asked for changes to a blog post",
           "resume": "Resumed a blog post",
           "save-draft": "Saved a draft of a blog post",
-          "schedule": "Scheduled a blog post",
+          "schedule": "Changed the schedule of a blog post",
           "submit": "Sent a blog post for review"
         },
         "tag": {
@@ -49146,7 +49146,7 @@
         },
         "category": {
           "offer-review-changed": "Changed whether a category's offers are always reviewed",
-          "review-stop-changed": "Switched the emergency stop of a category's offers"
+          "review-stop-changed": "Turned the emergency stop of a category's offers on or off"
         },
         "culture": {
           "category-mark-changed": "Changed how a culture marks a category",
@@ -49328,7 +49328,7 @@
           "changed": "Changed who approves certificate types"
         },
         "type": {
-          "created": "Created a certificate type",
+          "created": "Approved a new certificate type",
           "deactivated": "Deactivated a certificate type",
           "language-added": "Added a language to a certificate type",
           "proposal-revised": "Edited a proposed certificate type",
@@ -49505,7 +49505,7 @@
           "revoked": "Revoked an invitation"
         },
         "role": {
-          "additions-seeded": "Offered new permissions to a seller role",
+          "additions-seeded": "Changed the permissions offered to a seller role",
           "created": "Created a role",
           "creation-reverted": "Deleted a new role after a review",
           "deleted": "Deleted a role",
@@ -49621,7 +49621,7 @@
           "renamed": "Renamed the points program"
         },
         "redemption": {
-          "switched": "Switched the use of points for rewards"
+          "switched": "Turned the use of points for rewards on or off"
         },
         "shop-points": {
           "priced": "Changed the price sellers pay for extra points",
@@ -49634,7 +49634,7 @@
           "created": "Created a campaign email",
           "deleted": "Deleted a campaign email",
           "edited": "Edited a campaign email",
-          "moved": "Moved a campaign email to its next step",
+          "moved": "Changed the status of a campaign email",
           "sample-sent": "Sent a sample of a campaign email",
           "scheduled": "Scheduled a campaign email",
           "stopped": "Stopped a campaign email",
@@ -49735,7 +49735,7 @@
       },
       "notifications": {
         "automatic-mail": {
-          "switched": "Switched an automatic email",
+          "switched": "Turned an automatic email on or off",
           "times-changed": "Changed the times of an automatic email"
         },
         "email-sending": {
@@ -49784,7 +49784,7 @@
         },
         "refund": {
           "requested": "Requested a refund",
-          "settled": "Settled a refund"
+          "settled": "Recorded the result of a refund"
         },
         "saved-filter": {
           "changed": "Changed a shared filter of an orders list",
@@ -49866,7 +49866,7 @@
           "accepted": "Set a special price",
           "held": "Held a special price for review",
           "superseded": "Set aside a special price that was waiting",
-          "withdrawn": "Ended a special price early"
+          "withdrawn": "Withdrew a special price"
         }
       },
       "promotions": {
@@ -50027,7 +50027,7 @@
           "changed": "Changed whether all of a seller's offers are reviewed"
         },
         "offer-review-stop": {
-          "changed": "Switched the emergency stop of a seller's offers"
+          "changed": "Turned the emergency stop of a seller's offers on or off"
         },
         "offer-review-trust": {
           "changed": "Changed whether a seller's offers are trusted"
@@ -50066,7 +50066,7 @@
           "edited": "Edited a service area",
           "fleets-seeded": "Added the starting couriers of a service area",
           "seeded": "Added a starting service area",
-          "switched": "Switched sign-up or delivery in a service area"
+          "switched": "Turned sign-up or delivery in a service area on or off"
         },
         "store-hours": {
           "changed": "Changed a store's opening hours"
@@ -50128,7 +50128,7 @@
           "drafted": "Entered new values for an outside service"
         },
         "law-rule-hold": {
-          "decided": "Changed the legal hold of a law rule"
+          "decided": "Started or ended a legal hold on a law rule"
         },
         "law-rule-proposal": {
           "made": "Proposed a change of a law rule",
@@ -50319,7 +50319,7 @@
           "renamed": "Renamed a slider",
           "restored": "Restored an earlier version of a slider",
           "resumed": "Resumed a slider",
-          "slide-switched": "Switched a slide of a slider",
+          "slide-switched": "Turned a slide of a slider on or off",
           "slides-moved": "Moved the old slides into a slider",
           "submitted": "Sent a slider for review"
         }
@@ -51075,7 +51075,7 @@
       "action": "Action",
       "activities-budget": "Points budget for activities",
       "activities-month-cap": "Monthly points limit for activities",
-      "activities-on": "Activities switched on",
+      "activities-on": "Number of activities switched on",
       "activities-relinked": "Business activities moved",
       "activities-unlinked": "Business activities unlinked",
       "added": "Added",
@@ -51549,7 +51549,7 @@
       "reward-amount": "Discount amount",
       "reward-bps": "Discount rate",
       "reward-kind": "Kind of discount",
-      "rewards-on": "Rewards switched on",
+      "rewards-on": "Number of rewards switched on",
       "risk": "Risk",
       "rows": "Rows",
       "rows-per-file": "Rows per file",
@@ -51738,6 +51738,7 @@
       "money": "Money",
       "tax": "Tax",
       "marketing": "Marketing",
+      "memberships": "Memberships",
       "content": "Site content",
       "languages": "Languages",
       "ai": "AI",

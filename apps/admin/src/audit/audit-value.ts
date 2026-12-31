@@ -5,6 +5,7 @@ import {
   formatDateTime,
   formatMoney,
   formatTime,
+  isolate,
   numberFormat,
 } from '@mondapac/ui/format';
 import { humanCode } from '@mondapac/ui';
@@ -22,10 +23,16 @@ export interface AuditSide {
   readonly kind: string;
   /** Undefined: this side of the row does not hold the field. Null: it was recorded as empty. */
   readonly value?: unknown;
-  /** The other fields of the row; the unit of a few numbers follows from one of them. */
+  /**
+   * The other fields of the row, of both sides together: the unit of a few numbers follows from one
+   * of them, which may stand on the other side only (`setting` of a store credit limit).
+   */
   readonly beside?: AuditFieldsBeside;
-  /** The currency of the Market, for a number of minor units; without it the number stands alone. */
-  readonly currency?: string;
+  /**
+   * The currency of the Market, for a number of minor units. Undefined only when it could not be read:
+   * the number then stands alone, in minor units.
+   */
+  readonly currency: string | undefined;
 }
 
 /** Ids that would help someone to take over a session or a two-step code: never written out. */
@@ -158,7 +165,7 @@ function numberText(
         : partsText([day, hoursText(value, locale)], locale, ', ');
     }
     case 'colour':
-      return `#${value.toString(16).padStart(6, '0').toUpperCase()}`;
+      return isolate(`#${value.toString(16).padStart(6, '0').toUpperCase()}`, locale);
     case 'plain':
     case 'beside':
       return numberFormat(locale, { useGrouping: false }).format(value);
@@ -203,7 +210,7 @@ export function useAuditValueText(): (side: AuditSide) => string {
           if (field === 'language' || field === 'languages') return languageName(item, locale);
           return wordOf(item) ?? humanCode(item);
         }
-        return item;
+        return isolate(item, locale);
       };
       if (!Array.isArray(value)) return one(value);
       return value.length === 0 ? t('none') : listText(value.map(one), locale);

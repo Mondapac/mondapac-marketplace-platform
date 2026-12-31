@@ -30,8 +30,8 @@ const hook = <T,>(use: () => T, locale = 'en-AU'): T =>
   }).result.current;
 
 /** Narrow and no-break spaces of the formatters, as a reader sees them. */
-const text = (side: AuditSide, locale?: string) =>
-  hook(useAuditValueText, locale)(side).replace(/[\u00a0\u202f]/g, ' ');
+const text = (side: Omit<AuditSide, 'currency'> & Partial<AuditSide>, locale?: string) =>
+  hook(useAuditValueText, locale)({ currency: undefined, ...side }).replace(/[\u00a0\u202f]/g, ' ');
 const whole = (field: string, value: number, more: Partial<AuditSide> = {}) =>
   text({ field, kind: 'optional(integer)', value, currency: 'AUD', ...more });
 
@@ -124,6 +124,14 @@ describe('a value of the audit log', () => {
       }),
     ).toMatch(/^[A-Z][^.]*: Edit$/);
     expect(text({ field: 'planId', kind: 'id', value: id })).toBe(id);
+  });
+
+  it('keeps an id and a colour in one piece on a right-to-left page', () => {
+    const id = '0190f0c2-7b8e-7c3a-9d1e-000000000001';
+    expect(text({ field: 'planId', kind: 'id', value: id }, 'fa')).toBe(`\u2068${id}\u2069`);
+    expect(text({ field: 'backgroundRgb', kind: 'integer', value: 255 }, 'fa')).toMatch(
+      /^\u2068#0{4}FF\u2069$/,
+    );
   });
 
   it('never writes the id of a session or of a two-step code', () => {
