@@ -6,6 +6,7 @@ import {
   FakeUnitOfWork,
   InMemoryAuditChainStore,
   RecordingAnchor,
+  RecordingSealerFindings,
 } from '../../../test/support/in-memory-audit-chain';
 import { TEST_MARKETS } from '../../../test/support/test-config';
 import { PLATFORM_TENANT_ID } from '../market-context/tenant';
@@ -58,7 +59,7 @@ async function sealedChain(count: number, markets: readonly MarketContext[]) {
   const store = new InMemoryAuditChainStore();
   const units = new FakeUnitOfWork();
   const anchor = new RecordingAnchor();
-  const sealer = new AuditSealer(units, store, anchor, clock);
+  const sealer = new AuditSealer(units, store, anchor, clock, new RecordingSealerFindings());
   const rows = new Map<string, AuditRowRecord[]>();
   for (const market of markets) {
     const own: AuditRowRecord[] = [];
@@ -453,6 +454,29 @@ describe.each(TEST_MARKETS)('AuditVerifier (PA 8) for market %s', (code) => {
       }
     });
 
+    it('says what of the outside copy it compared, and does not call an empty copy a comparison (f)', async () => {
+      const s = await sealedChain(3, [market]);
+      await expect(s.verifier.verify(context, 'full')).resolves.toMatchObject({
+        outsideCopy: 'read',
+        newestAnchor: 3n,
+      });
+      await expect(s.verifier.verify(context, 'incremental')).resolves.toMatchObject({
+        outsideCopy: 'recent',
+      });
+
+      s.anchor.checkpoints.length = 0;
+      s.anchor.heartbeats.length = 0;
+      await expect(s.verifier.verify(context, 'full')).resolves.toMatchObject({
+        outsideCopy: 'incomplete',
+        complete: false,
+        anchorsRead: 0,
+        newestAnchor: null,
+      });
+      expect(errors).toHaveBeenCalledWith(
+        expect.objectContaining({ msg: 'audit.anchor.unreadable', reason: 'NoAnchors' }),
+      );
+    });
+
     it('an anchor store that does not answer hides no finding, and the run is not complete (f)', async () => {
       const s = await sealedChain(3, [market]);
       s.store.rows[1] = { ...s.store.rows[1]!, after: { n: 9 } };
@@ -461,13 +485,14 @@ describe.each(TEST_MARKETS)('AuditVerifier (PA 8) for market %s', (code) => {
       const report = await s.verifier.verify(context, 'full');
 
       expect(codesOf(report)).toEqual([['audit.row.mismatch', 2n]]);
+      // The hash found, so a second change of the same row is another finding.
+      expect(report.findings[0]!.observed).toEqual(hashAuditRow(s.store.rows[1]).hash);
       expect(report.sealsChecked).toBe(3);
-      expect(report.complete).toBe(false);
+      expect(report).toMatchObject({ complete: false, anchorsMissing: 'TimeoutError' });
       expect(errors).toHaveBeenCalledWith(
         expect.objectContaining({
-          msg: 'audit.anchor.failed',
+          msg: 'audit.anchor.unreadable',
           marketId: code,
-          anchor: 'read',
           reason: 'TimeoutError',
         }),
       );

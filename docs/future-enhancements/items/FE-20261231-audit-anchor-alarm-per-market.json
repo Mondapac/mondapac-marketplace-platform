@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-audit-anchor-alarm-per-market",
+  "area": "infra",
+  "title": "One alarm per Market for the outside copy of the audit log",
+  "desc": "The monitor of the outside copy has one metric and one alarm for all Markets, and an email goes out only when the alarm changes. While it rings for one Market, a second Market that goes silent sends no email. Give each Market a metric and an alarm of its own in scripts/deploy/audit-anchor.template.yaml.",
+  "src": "Security review of audit log PR 3.2 part B, 31 Dec 2026; docs/security/runbooks/audit-anchor.md 9",
+  "date": "2026-12-31",
+  "trig": "Before a second Market is hosted in production",
+  "prio": "پایین",
+  "status": "موکول"
+}

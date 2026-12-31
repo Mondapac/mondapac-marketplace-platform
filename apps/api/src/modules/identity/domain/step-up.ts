@@ -84,6 +84,7 @@ export const STEP_UP_ACTION_KEYS = [
   'promotions.promotion-limit.change',
   'promotions.referral.reopen',
   'reviews.review.moderate',
+  'security.audit-log.export',
   'sellers.business-activity.change',
   'sellers.minimum-order-limit.cancel',
   'sellers.minimum-order-limit.change',

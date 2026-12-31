@@ -1111,6 +1111,8 @@ svg {
 }
 .pl-col {
   display: grid;
+  /* Never wider than the page: a showcase row in it slides, the page does not. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 28px;
   align-content: start;
   min-width: 0;
@@ -1122,6 +1124,10 @@ svg {
   }
   .pl-col {
     gap: 24px;
+  }
+  /* Showcases placed under each other in a column keep the distance they have on the page. */
+  .pl-col:has(.sc) {
+    gap: 36px;
   }
   .pl-grid[data-columns='1'] {
     grid-template-columns: minmax(0, 1fr);
@@ -1142,6 +1148,27 @@ svg {
     display: none;
   }
 }
+/* A row that slides sideways never shows a scrollbar (owner, 31 Dec 2026): Windows draws a grey
+   bar under every one of them. Each has its own way on for a mouse: arrow or Previous and Next
+   buttons, or a view that holds all of it. A wide table keeps its bar. */
+.pl-swipe-row,
+.cats,
+.gzoom-ths,
+.sc-row,
+.rv-strip-list,
+.sld-tabs,
+.sr-tabs {
+  scrollbar-width: none;
+}
+.pl-swipe-row::-webkit-scrollbar,
+.cats::-webkit-scrollbar,
+.gzoom-ths::-webkit-scrollbar,
+.sc-row::-webkit-scrollbar,
+.rv-strip-list::-webkit-scrollbar,
+.sld-tabs::-webkit-scrollbar,
+.sr-tabs::-webkit-scrollbar {
+  display: none;
+}
 /* A swiping section: one scrolling row on a phone, the next column partly visible. */
 .pl-swipe-nav {
   display: none;
@@ -1150,7 +1177,6 @@ svg {
   .pl-swipe-row {
     overflow-x: auto;
     scroll-snap-type: x mandatory;
-    scrollbar-width: thin;
     overscroll-behavior-x: contain;
   }
   .pl-swipe-row:focus-visible {
@@ -1973,7 +1999,6 @@ svg {
   flex: 1;
   gap: 4px;
   overflow-x: auto;
-  scrollbar-width: none;
 }
 .sld[data-indicator='titles'] .sld-tab {
   flex: 1 0 auto;
@@ -2053,7 +2078,10 @@ svg {
   .sld[data-height='high'] {
     --sld-height: 360px;
   }
-  /* A phone swipes: the arrows are only for a keyboard and a screen reader. */
+}
+/* A phone swipes: the arrows are only for a keyboard and a screen reader. A mouse in a narrow
+   window cannot swipe and keeps them. */
+@media (max-width: 699.98px) and (hover: none) {
   .sld-arrow:not(:focus-visible) {
     position: absolute;
     width: 1px;
@@ -2141,8 +2169,9 @@ svg {
   outline: 3px solid var(--sf-teal);
   outline-offset: 2px;
 }
-/* A phone swipes the row: its buttons are only for a keyboard and a screen reader. */
-@media (max-width: 699.98px) {
+/* A phone swipes the row: its buttons are only for a keyboard and a screen reader. A narrow window
+   with a mouse keeps them. */
+@media (max-width: 699.98px) and (hover: none) {
   .slrow-arrow:not(:focus-visible) {
     position: absolute;
     width: 1px;
@@ -2190,7 +2219,7 @@ svg {
 .sld[data-view='peek'] .sld-next {
   inset-inline-end: 8px;
 }
-@media (max-width: 699.98px) {
+@media (max-width: 699.98px) and (hover: none) {
   /* A phone swipes, as for Hero: the arrows are only for a keyboard and a screen reader. */
   .sld[data-view='peek'] .sld-arrow:not(:focus-visible) {
     width: 1px;
@@ -2390,7 +2419,6 @@ a.scard-inner:hover h3 {
   /* Room for the hover/focus ring, which overflow-x: auto would otherwise clip. */
   padding: 3px 3px 4px;
   margin: -3px;
-  scrollbar-width: thin;
 }
 .cats a {
   flex: 0 0 78px;
@@ -4912,8 +4940,8 @@ html[data-tile-bg] .tile .photo {
 }
 .gth {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
   padding: 4px;
 }
 .gth button {
@@ -9594,7 +9622,7 @@ button.login {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
-  /* No visible scrollbar: the arrows (900px and wider) and swiping move the row. */
+  /* No visible scrollbar: the arrows (with a mouse, or 900px and wider) and swiping move the row. */
   scrollbar-width: none;
   list-style: none;
   /* The row is the containing block of its cards' .sr-only spans (position: absolute): without
@@ -9698,7 +9726,7 @@ button.login {
 .you-start p {
   color: var(--sf-slate);
 }
-@media (min-width: 900px) {
+@media (min-width: 900px), (hover: hover) {
   .you-arrows {
     display: inline-flex;
     gap: 6px;
@@ -12061,7 +12089,6 @@ button.login {
   gap: 4px;
   border-bottom: 1px solid var(--sf-line);
   overflow-x: auto;
-  scrollbar-width: none;
 }
 .sr-tabs button {
   min-height: 44px;
@@ -14452,6 +14479,13 @@ button.login {
 .gzoom-next {
   justify-self: end;
 }
+/* A touch screen swipes; a mouse in a narrow window needs the arrows. */
+@media (hover: hover) {
+  .gzoom-prev,
+  .gzoom-next {
+    display: grid;
+  }
+}
 /* Zoom in, the percentage, Zoom out. */
 .gzoom-scale {
   z-index: 1;
@@ -14570,7 +14604,6 @@ button.login {
   padding: 12px 16px;
   overflow-x: auto;
   scroll-padding-inline: 16px;
-  scrollbar-width: thin;
 }
 .gzoom-ths button {
   flex: none;
@@ -18021,7 +18054,12 @@ button.login {
   --sc-fg: var(--sf-ink);
   --sc-gap: 12px;
   color: var(--sc-fg);
-  margin-block: 24px;
+  /* No margin of its own: the parent's gap (.main, .page-showcases, .pl-col) spaces it like every
+     other section, 36px and 28px on a phone (owner, 31 Dec 2026). */
+}
+/* A personal showcase with nothing to show leaves no second gap. */
+.sc-track:empty {
+  display: none;
 }
 /* A personal showcase being read for the buyer (phase 5): its place is kept at about the height
    of one row of cards, so the page does not jump when the cards arrive. */
@@ -18193,9 +18231,14 @@ button.login {
   box-shadow: 0 2px 8px var(--sf-shadow-soft);
   cursor: pointer;
 }
+/* An arrow that leads nowhere leaves the first or last card free (the + button is under it). It
+   stays in the tab order, so the focus is not lost, and shows while it has the focus. */
 .sc-arrow[aria-disabled='true'] {
-  opacity: 0.45;
   cursor: default;
+}
+.sc-arrow[aria-disabled='true']:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
 }
 .sc-arrow:focus-visible,
 .sc-all:focus-visible {
@@ -18213,7 +18256,17 @@ button.login {
 .sc-next {
   inset-inline-end: -8px;
 }
-@media (hover: hover) and (min-width: 700px) {
+/* The category strip: the arrows sit on the circles, not on the names. */
+.sc-row-wrap:has(> .cats) > .sc-arrow {
+  inset-block-start: 15px;
+}
+@media (min-width: 900px) {
+  .sc-row-wrap:has(> .cats) > .sc-arrow {
+    inset-block-start: 21px;
+  }
+}
+/* At every width: a mouse has no other way along the row in a narrow window. A touch screen swipes. */
+@media (hover: hover) {
   .sc-arrow {
     display: grid;
   }
@@ -18814,7 +18867,6 @@ button.login {
 .tile-swipe .pl-swipe-row {
   overflow-x: auto;
   scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
   overscroll-behavior-x: contain;
   padding-bottom: 4px;
 }

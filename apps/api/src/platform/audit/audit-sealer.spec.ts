@@ -6,6 +6,7 @@ import {
   FakeUnitOfWork,
   InMemoryAuditChainStore,
   RecordingAnchor,
+  RecordingSealerFindings,
 } from '../../../test/support/in-memory-audit-chain';
 import { TEST_MARKETS } from '../../../test/support/test-config';
 import { PLATFORM_TENANT_ID } from '../market-context/tenant';
@@ -14,6 +15,7 @@ import { SEAL_BATCH_SIZE } from './audit-chain-policy';
 import { SealInsertConflictError, type SealRecord } from './audit-chain-store';
 import {
   chainHashOf,
+  chainHashText,
   genesisPrev,
   hashAuditRow,
   sameHash,
@@ -59,8 +61,9 @@ function setUp() {
   const store = new InMemoryAuditChainStore();
   const units = new FakeUnitOfWork();
   const anchor = new RecordingAnchor();
-  const sealer = new AuditSealer(units, store, anchor, clock);
-  return { clock, store, units, anchor, sealer };
+  const findings = new RecordingSealerFindings();
+  const sealer = new AuditSealer(units, store, anchor, clock, findings);
+  return { clock, store, units, anchor, findings, sealer };
 }
 
 /** Every alert line of a code, as the sealer logged it. */
@@ -118,6 +121,7 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
   beforeEach(() => {
     errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     infos = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -351,7 +355,7 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
       s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
       for (let hour = 0; hour < 96; hour += 7) {
         // A new process remembers no heartbeat.
-        const restarted = new AuditSealer(s.units, s.store, s.anchor, s.clock);
+        const restarted = new AuditSealer(s.units, s.store, s.anchor, s.clock, s.findings);
         for (let step = 0; step < 7; step += 1) {
           await restarted.run(context);
           s.clock.advance(Temporal.Duration.from({ hours: 1 }));
@@ -412,6 +416,87 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
       expect(s.store.checkpoints).toHaveLength(1);
     });
 
+    it('anchors rows followed by silence once, an hour after the last checkpoint, with no row', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+      await s.sealer.run(context);
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 9 })));
+      s.clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      await s.sealer.run(context);
+      s.clock.advance(Temporal.Duration.from({ minutes: 58, seconds: 59 }));
+      await s.sealer.run(context);
+      expect(s.anchor.checkpoints.map((a) => a.chainSeq)).toEqual([1n]);
+
+      s.clock.advance(Temporal.Duration.from({ seconds: 1 }));
+      await s.sealer.run(context);
+      s.clock.advance(Temporal.Duration.from({ hours: 3 }));
+      await s.sealer.run(context);
+      expect(s.anchor.checkpoints.map((a) => a.chainSeq)).toEqual([1n, 2n]);
+      expect(s.anchor.checkpoints[1]!.chainHash).toBe(
+        chainHashText(sealsOf(s.store, market)[1]!.chainHash),
+      );
+      expect(s.store.checkpoints).toHaveLength(1);
+    });
+
+    it('anchors the head at once after a restart, whatever the process before it still owed', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+      await s.sealer.run(context);
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 9 })));
+      s.clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      await s.sealer.run(context);
+      expect(s.anchor.checkpoints.map((a) => a.chainSeq)).toEqual([1n]);
+
+      const restarted = new AuditSealer(s.units, s.store, s.anchor, s.clock, s.findings);
+      await restarted.run(context);
+      await restarted.run(context);
+      expect(s.anchor.checkpoints.map((a) => a.chainSeq)).toEqual([1n, 2n]);
+      expect(s.store.checkpoints).toHaveLength(1);
+    });
+
+    it('sends no anchor in the last 10 seconds of a run; the next run does', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+      // The checkpoint's send takes the run past the last moment for another one.
+      const checkpoint = s.anchor.checkpoint.bind(s.anchor);
+      s.anchor.checkpoint = (anchor) => {
+        s.clock.advance(Temporal.Duration.from({ seconds: 50 }));
+        return checkpoint(anchor);
+      };
+      await s.sealer.run(context);
+      expect(s.anchor.heartbeats).toEqual([]);
+      await s.sealer.run(context);
+      expect(s.anchor.heartbeats).toHaveLength(1);
+    });
+
+    it('alerts an outage once, then daily, and a new one at most once an hour', async () => {
+      const s = setUp();
+      const failed = () => alertsOf(errors, 'audit.anchor.failed').length;
+      const runAfter = async (duration: Temporal.DurationLike) => {
+        s.clock.advance(Temporal.Duration.from(duration));
+        await s.sealer.run(context);
+      };
+      s.anchor.down = true;
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+      await s.sealer.run(context); // the checkpoint and the heartbeat both fail
+      for (let minute = 0; minute < 10; minute += 1) await runAfter({ minutes: 1 });
+      await runAfter({ hours: 23 });
+      expect(failed()).toBe(1);
+      await runAfter({ hours: 1 });
+      expect(failed()).toBe(2);
+
+      // It answers for a moment and is gone again: a new outage, within the hour.
+      s.anchor.down = false;
+      await runAfter({ minutes: 1 });
+      expect(s.anchor.checkpoints).toHaveLength(1);
+      s.anchor.down = true;
+      s.store.addRow(rowAt(market, s.clock.now().subtract({ minutes: 6 })));
+      await runAfter({ minutes: 1 });
+      expect(failed()).toBe(2);
+      await runAfter({ hours: 1 });
+      expect(failed()).toBe(3);
+    });
+
     it('sends the heartbeat of the date also while a checkpoint cannot be sent', async () => {
       const s = setUp();
       s.anchor.checkpointsDown = true;
@@ -470,7 +555,7 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
       await s.sealer.run(context);
       s.store.addRow(rowAt(market, START.subtract({ minutes: 30 })));
       // A new process: a new sealer on the same tables.
-      const restarted = new AuditSealer(s.units, s.store, s.anchor, s.clock);
+      const restarted = new AuditSealer(s.units, s.store, s.anchor, s.clock, s.findings);
 
       await expect(restarted.run(context)).resolves.toMatchObject({ late: 1 });
     });
@@ -689,6 +774,56 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
         epoch: 1,
       });
       expect(alertsOf(errors, 'audit.seal.stalled')).toHaveLength(1);
+    });
+
+    it('tells what a run found and which conditions a good run ends (PA 8.1)', async () => {
+      const s = setUp();
+      s.anchor.down = true;
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 20 })));
+      await s.sealer.run(context);
+      s.anchor.down = false;
+      s.clock.advance(Temporal.Duration.from({ hours: 1 }));
+      await s.sealer.run(context);
+
+      const [first, second] = s.findings.runs;
+      const codes = first!.found.map(({ code: found }) => found);
+      expect(codes).toContain('audit.seal.lagging');
+      expect(codes).toContain('audit.anchor.failed');
+      expect(first!.over).toContain('audit.seal.stalled');
+      expect(first!.over).not.toContain('audit.anchor.failed');
+      expect(second).toMatchObject({ found: [] });
+      expect(second!.over).toContain('audit.anchor.failed');
+
+      // A changed head stops the Market: a place, with the hash found there, and nothing is over.
+      const head = s.store.seals[0]!;
+      s.store.seals[0] = { ...head, chainHash: new Uint8Array(32).fill(5) };
+      await s.sealer.run(context);
+      expect(s.findings.runs[2]).toEqual({
+        found: [
+          {
+            code: 'audit.chain.broken',
+            epoch: 1,
+            chainSeq: 1n,
+            auditLogId: head.auditLogId,
+            observed: new Uint8Array(32).fill(5),
+          },
+        ],
+        over: ['audit.anchor.failed'],
+      });
+    });
+
+    it('tells of a stalled Market after three failed runs, not after one', async () => {
+      const s = setUp();
+      s.store.failReads = new Error('database gone');
+      for (let index = 0; index < 3; index += 1) {
+        await expect(s.sealer.run(context)).rejects.toThrow('database gone');
+      }
+      expect(s.findings.runs.map(({ found }) => found.map(({ code: found }) => found))).toEqual([
+        [],
+        [],
+        ['audit.seal.stalled'],
+      ]);
+      expect(s.findings.runs.every(({ over }) => over.length === 0)).toBe(true);
     });
   });
 });

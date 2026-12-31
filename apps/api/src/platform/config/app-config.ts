@@ -236,6 +236,20 @@ const envSchema = z.object({
   // Both or neither: with neither, the AWS default credential chain applies (an instance role).
   OBJECT_STORE_S3_ACCESS_KEY_ID: z.string().min(1).max(256).optional(),
   OBJECT_STORE_S3_SECRET_ACCESS_KEY: z.string().min(1).max(512).optional(),
+  // The audit log's copy outside the server (platform-audit.md 8), for the worker only; how to make
+  // it: docs/security/runbooks/audit-anchor.md. All six or none; none: anchors are log lines.
+  AUDIT_ANCHOR_BUCKET: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'must be a valid S3 bucket name')
+    .optional(),
+  AUDIT_ANCHOR_REGION: z
+    .string()
+    .regex(/^[a-z]{2}(-[a-z]+)+-\d$/, 'must be an AWS region such as ap-southeast-2')
+    .optional(),
+  AUDIT_ANCHOR_WRITE_ACCESS_KEY_ID: z.string().min(1).max(256).optional(),
+  AUDIT_ANCHOR_WRITE_SECRET_ACCESS_KEY: z.string().min(1).max(512).optional(),
+  AUDIT_ANCHOR_READ_ACCESS_KEY_ID: z.string().min(1).max(256).optional(),
+  AUDIT_ANCHOR_READ_SECRET_ACCESS_KEY: z.string().min(1).max(512).optional(),
   // Subject keys' regional wrapping key (platform-foundations design 4 row 10). `local` (the
   // default) is the stand-in of development and CI and refuses any other NODE_ENV; `kms` wraps
   // with an AWS KMS symmetric key, named by its full key ARN (never an alias), with the AWS
@@ -842,6 +856,8 @@ export interface AppConfig {
    * whole; read by `platform/storage/` alone.
    */
   readonly objectStore: ObjectStoreConfig | null;
+  /** The audit log's copy outside the server; null: not set up, anchors are log lines. */
+  readonly auditAnchor: AuditAnchorConfig | null;
   /**
    * The regional wrapping key of subject keys (`SUBJECT_KEY_WRAPPER`, default `local`), read by
    * `platform/subject-keys/` alone.
@@ -1440,6 +1456,101 @@ function objectStoreSettings(data: {
   };
 }
 
+/** An access key of an AWS user. The secret is never printed. */
+export interface AwsKeyPair {
+  readonly accessKeyId: string;
+  readonly secretAccessKey: string;
+}
+
+/** The bucket of the audit chain's anchors and its two users (platform-audit.md 8). */
+export interface AuditAnchorConfig {
+  readonly bucket: string;
+  readonly region: string;
+  /** May only put. */
+  readonly write: AwsKeyPair;
+  /** May only list and get versions. */
+  readonly read: AwsKeyPair;
+}
+
+const AUDIT_ANCHOR_VARIABLES = [
+  'AUDIT_ANCHOR_BUCKET',
+  'AUDIT_ANCHOR_REGION',
+  'AUDIT_ANCHOR_WRITE_ACCESS_KEY_ID',
+  'AUDIT_ANCHOR_WRITE_SECRET_ACCESS_KEY',
+  'AUDIT_ANCHOR_READ_ACCESS_KEY_ID',
+  'AUDIT_ANCHOR_READ_SECRET_ACCESS_KEY',
+] as const;
+
+/** Would send the anchors, and the keys' signatures, to another server than Amazon S3. */
+const ANCHOR_REFUSED_AWS_VARIABLES = ['AWS_ENDPOINT_URL', 'AWS_ENDPOINT_URL_S3'] as const;
+
+/**
+ * The outside copy of the audit chain. Only the worker may hold its keys: an API that somebody
+ * took over must not reach the evidence, so another role refuses to start with one of them.
+ */
+function auditAnchorSettings(
+  data: { readonly APP_ROLE: AppRole; readonly OBJECT_STORE_S3_BUCKET?: string | undefined } & {
+    readonly [K in (typeof AUDIT_ANCHOR_VARIABLES)[number]]?: string | undefined;
+  },
+  env: Record<string, string | undefined>,
+): { config: AuditAnchorConfig | null; issues: string[] } {
+  const given = AUDIT_ANCHOR_VARIABLES.filter((name) => data[name] !== undefined);
+  if (given.length === 0) return { config: null, issues: [] };
+  if (data.APP_ROLE !== 'worker') {
+    return {
+      config: null,
+      issues: given.map((name) => `${name}: only the worker may have it (APP_ROLE=worker)`),
+    };
+  }
+  const {
+    AUDIT_ANCHOR_BUCKET: bucket,
+    AUDIT_ANCHOR_REGION: region,
+    AUDIT_ANCHOR_WRITE_ACCESS_KEY_ID: writeId,
+    AUDIT_ANCHOR_WRITE_SECRET_ACCESS_KEY: writeSecret,
+    AUDIT_ANCHOR_READ_ACCESS_KEY_ID: readId,
+    AUDIT_ANCHOR_READ_SECRET_ACCESS_KEY: readSecret,
+  } = data;
+  if (
+    bucket === undefined ||
+    region === undefined ||
+    writeId === undefined ||
+    writeSecret === undefined ||
+    readId === undefined ||
+    readSecret === undefined
+  ) {
+    return {
+      config: null,
+      issues: AUDIT_ANCHOR_VARIABLES.filter((name) => data[name] === undefined).map(
+        (name) => `${name}: required when another AUDIT_ANCHOR_ variable is set`,
+      ),
+    };
+  }
+  const issues = ANCHOR_REFUSED_AWS_VARIABLES.filter((name) => env[name] !== undefined).map(
+    (name) =>
+      `${name}: must be unset when the audit log has its outside copy (AUDIT_ANCHOR_BUCKET)`,
+  );
+  if (writeId === readId) {
+    issues.push(
+      'AUDIT_ANCHOR_READ_ACCESS_KEY_ID: must differ from AUDIT_ANCHOR_WRITE_ACCESS_KEY_ID (two users: one may only put, one may only read)',
+    );
+  }
+  if (bucket === data.OBJECT_STORE_S3_BUCKET) {
+    issues.push('AUDIT_ANCHOR_BUCKET: must differ from OBJECT_STORE_S3_BUCKET');
+  }
+  return {
+    config:
+      issues.length > 0
+        ? null
+        : {
+            bucket,
+            region,
+            write: { accessKeyId: writeId, secretAccessKey: writeSecret },
+            read: { accessKeyId: readId, secretAccessKey: readSecret },
+          },
+    issues,
+  };
+}
+
 /** The log levels a worker may run at: every one that still writes info lines. */
 const WORKER_LOG_LEVELS: ReadonlySet<string> = new Set(['info', 'debug', 'trace']);
 
@@ -1814,6 +1925,10 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     ? objectStoreSettings(parsed.data)
     : { config: null, issues: [] };
   issues.push(...objectStore.issues);
+  const auditAnchor = parsed.success
+    ? auditAnchorSettings(parsed.data, env)
+    : { config: null, issues: [] };
+  issues.push(...auditAnchor.issues);
   const keyWrapper = parsed.success
     ? keyWrapperSettings(parsed.data, env)
     : { config: { driver: 'local' } as const, issues: [] };
@@ -1937,6 +2052,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     mailCatcherUrl: parsed.data.MAIL_CATCHER_URL ?? null,
     mailSes: mailSes.config === null ? null : Object.freeze(mailSes.config),
     objectStore: objectStore.config,
+    auditAnchor: auditAnchor.config,
     keyWrapper: Object.freeze(keyWrapper.config),
     connectionKeyWrapper: Object.freeze(connectionKeyWrapper.config),
     malwareScanner:

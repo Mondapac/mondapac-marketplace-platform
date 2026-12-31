@@ -36,6 +36,8 @@ const shots = [
   ['filter', ''],
   ['days', '?when=2026-12-01..2026-12-31'],
   ['selected', ''],
+  ['menu', ''],
+  ['export', ''],
   ['record', ''],
   ['gone', `?entry=${missing}`],
   ['rtl', '?dir=rtl'],
@@ -43,7 +45,7 @@ const shots = [
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
     for (const [name, query] of shots) {
-      if (scheme === 'dark' && !['list', 'record'].includes(name)) continue;
+      if (scheme === 'dark' && !['list', 'record', 'export'].includes(name)) continue;
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
@@ -69,11 +71,17 @@ for (const scheme of ['light', 'dark']) {
         await page.getByRole('option', { name: /Green Valley/ }).click();
         await page.getByRole('button', { name: 'Apply' }).waitFor();
       }
-      if (name === 'selected')
+      if (name === 'selected' || name === 'menu' || name === 'export')
         await page
           .getByRole('checkbox', { name: /Select all/ })
           .first()
           .check({ force: true });
+      if (name === 'menu' || name === 'export')
+        await page.getByRole('button', { name: /Bulk action/ }).click();
+      if (name === 'export') {
+        await page.getByRole('menuitem', { name: 'Export' }).click();
+        await page.getByRole('radio', { name: /XLSX/ }).waitFor();
+      }
       if (name === 'record') {
         await page
           .getByRole('button', { name: /store credit.*limit|limit.*store credit/i })

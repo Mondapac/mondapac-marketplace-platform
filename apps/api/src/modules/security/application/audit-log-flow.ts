@@ -122,7 +122,8 @@ export interface AuditLogEntryView extends Omit<AuditLogItem, 'fields'> {
 export const AUDIT_LOG_PAGE_SIZE = 25;
 export const AUDIT_LOG_MAX_PAGE_SIZE = 100;
 
-const FILTER_KEYS = [
+/** The keys that pick the rows, shared by the list and the export. */
+export const AUDIT_LOG_FILTER_KEYS = [
   'view',
   'q',
   'from',
@@ -138,7 +139,7 @@ const FILTER_KEYS = [
   'request',
 ] as const;
 const LIST_KEYS: ReadonlySet<string> = new Set([
-  ...FILTER_KEYS,
+  ...AUDIT_LOG_FILTER_KEYS,
   'sort',
   'direction',
   'paging',
@@ -146,7 +147,7 @@ const LIST_KEYS: ReadonlySet<string> = new Set([
   'pageSize',
   'after',
 ]);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const REQUEST = /^[A-Za-z0-9._-]{8,128}$/;
 const CURSOR = /^(\d{12,15})_([0-9a-f-]{36})$/;
 const MAX_TARGET = 128;
@@ -183,7 +184,7 @@ interface ParsedFilter extends AuditLogFilter {
   };
 }
 
-function parseFilter(
+export function parseFilter(
   directory: AuditLogDirectory,
   input: AuditLogInput,
 ): Result<ParsedFilter, ListQueryFailure> {
@@ -251,7 +252,7 @@ const plain = (value: string): boolean => !/[\p{Cc}\p{Cf}]/u.test(value);
  * rows about that record, when its module shows it to this admin; anything else the actions whose
  * name holds every word. The text itself never reaches the audit.
  */
-async function resolved(
+export async function resolved(
   deps: AuditLogDependencies,
   context: CallContext,
   parsed: ParsedFilter,
@@ -297,7 +298,7 @@ async function recordView(
   if (!written.ok) throw new Error('security.audit-log: the view could not be recorded');
 }
 
-function itemOf(
+export function itemOf(
   deps: AuditLogDependencies,
   row: AuditLogRow,
   staff: ReadonlyMap<string, string>,
@@ -465,7 +466,12 @@ export async function viewAuditLogEntry(
       deps.directory.kindsOf(entry.action),
       entry,
       hasGuardedValue(definition, entry.targetId) &&
-        (await holds(deps, context, auditValueKeysOf(entry.action))),
+        (await holds(
+          deps,
+          context,
+          'security.view-audit-log-entry',
+          auditValueKeysOf(entry.action),
+        )) === true,
     ),
     twoStep: hasTwoStepProof(entry.before, entry.after),
     seal: entry.seal,
@@ -474,20 +480,22 @@ export async function viewAuditLogEntry(
   });
 }
 
-/** Whether the caller also holds the owning module's keys; no key, a refusal or a failure is no. */
-async function holds(
+/** Whether the caller also holds the owning module's keys: no key is no, a failed check is null. */
+export async function holds(
   deps: AuditLogDependencies,
   context: CallContext,
+  /** The use case that asks. */
+  name: string,
   keys: readonly string[] | null,
-): Promise<boolean> {
+): Promise<boolean | null> {
   if (keys === null) return false;
   try {
     const decision = await deps.authorisation.check(context, {
-      name: 'security.view-audit-log-entry',
+      name,
       rule: { kind: 'permissions', allOf: keys as readonly [PermissionKey, ...PermissionKey[]] },
     });
     return decision.allowed;
   } catch {
-    return false;
+    return null;
   }
 }

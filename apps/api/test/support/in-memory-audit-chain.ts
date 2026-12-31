@@ -1,5 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import type { ContentHash, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, ContentHash, MarketContext, Result } from '@mondapac/shared-kernel';
 import { inAuditTimeRange } from '../../src/platform/audit/audit-chain-policy';
 import {
   CheckpointConflictError,
@@ -15,6 +15,8 @@ import {
   type SealWithRow,
   type Watermark,
 } from '../../src/platform/audit/audit-chain-store';
+import type { AuditAlertCode } from '../../src/platform/audit/audit-alerts';
+import type { SealerFinding, SealerFindings } from '../../src/platform/audit/audit-check-recorder';
 import type { AuditRowRecord } from '../../src/platform/audit/audit-hash';
 import {
   AnchorConflictError,
@@ -24,6 +26,7 @@ import {
   type AnchorSource,
   type ChainAnchor,
   type StoredAnchor,
+  type VerifiedChain,
 } from '../../src/platform/audit/anchor-sink';
 import type { UnitOfWork, UnitOfWorkOptions } from '../../src/platform/unit-of-work/unit-of-work';
 
@@ -389,6 +392,20 @@ export class FakeUnitOfWork implements UnitOfWork {
   }
 }
 
+/** Keeps what the sealer tells about its runs. */
+export class RecordingSealerFindings implements SealerFindings {
+  readonly runs: { found: readonly SealerFinding[]; over: readonly AuditAlertCode[] }[] = [];
+
+  sealerRan(
+    _context: CallContext,
+    found: readonly SealerFinding[],
+    over: readonly AuditAlertCode[],
+  ): Promise<void> {
+    this.runs.push({ found, over });
+    return Promise.resolve();
+  }
+}
+
 /** An anchor that records what it is sent and can be read back, version by version. */
 export class RecordingAnchor implements AnchorSink, AnchorSource {
   readonly checkpoints: ChainAnchor[] = [];
@@ -420,6 +437,14 @@ export class RecordingAnchor implements AnchorSink, AnchorSource {
     if (this.conflict) return Promise.reject(new AnchorConflictError());
     if (this.down) return Promise.reject(new Error('anchor unreachable'));
     this.heartbeats.push(anchor);
+    return Promise.resolve();
+  }
+
+  readonly verifiedChains: VerifiedChain[] = [];
+
+  verified(chain: VerifiedChain): Promise<void> {
+    if (this.down) return Promise.reject(new Error('anchor unreachable'));
+    this.verifiedChains.push(chain);
     return Promise.resolve();
   }
 

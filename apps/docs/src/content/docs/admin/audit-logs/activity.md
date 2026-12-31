@@ -57,6 +57,26 @@ An amount or a rate is shown only when your role may also see it on its own page
 
 Looking is recorded too: once an hour for the list, and once an hour for each record you open.
 
+## Export records to a file
+
+You can take records out as a CSV or XLSX file, for example for an accountant or a lawyer. Your role needs `security.audit-log.export`. Only a Platform Administrator can give it to a role.
+
+1. Select the records you want. For everything the filters match, select all on the page, then **Select all matching**.
+2. Select **Bulk action**, then **Export**.
+3. Choose **CSV** or **XLSX**, then select **Export**.
+4. Enter the code from your authenticator app.
+
+- **What is in the file:** the columns you see, the values from before and after, whether a two-step code was given, and the IDs.
+- **Before** and **After** use the names of the log. For example, `rateBps: 1200` is a rate of 12%. Money is written as an amount, such as `20.00 AUD`.
+- **Times** are in UTC, so a file reads the same everywhere.
+- **Values your role can't see** stay out here too. The cell says so.
+- **On** can be empty when a name was not available. The record ID is always there.
+- **Limits:** up to 200 records that you select one by one, or up to 10,000 records that match the filters. If more match, you get no file. Choose a shorter time and export in parts.
+
+Every export is recorded with your name, the format and the number of records.
+
+The file no longer has the protection of the log: anybody who holds it can read or change it. Keep it in a safe place, and delete it when you are done.
+
 ## Example
 
 Green Valley Foods asks why its minimum order went from $20 to $30. Nadia opens **Activity**, adds the filter **Seller** and chooses the store. She finds "Changed a seller's minimum order" and selects it. The record says that Tom did it on Monday at 10:12, with both amounts. She asks Tom for the reason and answers the seller.
@@ -68,4 +88,7 @@ Green Valley Foods asks why its minimum order went from $20 to $30. Nadia opens 
 | **No records match** | The time or the filters are too narrow | Remove **When**, or select **Clear all** |
 | **This record was not found** | The link is wrong, or the record belongs to another market | Ask for the link again |
 | **You opened many records in the last hour.** | There is a limit of 300 records an hour for each admin | Wait a while. The list itself still works |
+| **Bulk action** is not there | Your role can't export records | Ask a Platform Administrator for `security.audit-log.export` |
+| **Too many records to export** | More than 10,000 records match | Choose a shorter time or add a filter |
+| **The file could not be made** | A part of the platform did not answer | Try again in a minute |
 | A reason is missing | The log says that a reason was given, not what it says | Open the page of the seller or the order and read it there |

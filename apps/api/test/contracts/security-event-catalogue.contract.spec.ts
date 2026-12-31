@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { FieldKind } from '@mondapac/shared-kernel';
+import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import {
   AUDITED_SECURITY_ACTIONS,
   RECORDED_SECURITY_EVENTS,
@@ -70,7 +71,12 @@ describe('the security event catalogue (contracts)', () => {
 
   it('binds each recording owner in its own Nest module, and no other recorder', () => {
     const owners = [...new Set([...RECORDED_SECURITY_EVENTS.values()].map((d) => d.owner))].sort();
-    for (const owner of owners) {
+    // The platform's one type has its own narrow recorder, bound by AuditModule only.
+    expect(owners).toContain('platform');
+    const audit = readFileSync(path.join(SRC, 'platform/audit/audit.module.ts'), 'utf8');
+    expect(audit).toContain('PersistenceModule.auditFindingEvents()');
+    expect(() => PersistenceModule.securityEventsFor('platform')).toThrow();
+    for (const owner of owners.filter((name) => name !== 'platform')) {
       const source = readFileSync(path.join(SRC, 'modules', owner, `${owner}.module.ts`), 'utf8');
       expect(source).toContain(`PersistenceModule.securityEventsFor('${owner}')`);
     }

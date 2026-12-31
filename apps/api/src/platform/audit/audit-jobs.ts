@@ -1,19 +1,18 @@
-import { Temporal } from '@mondapac/shared-kernel';
-import type { Clock } from '@mondapac/shared-kernel';
 import type { JobContext, JobDefinition } from '../scheduler/job-registry';
 import {
-  FULL_VERIFY_EVERY,
+  CHECK_REQUEST_JOB_EVERY,
   SEAL_JOB_EVERY,
   SEAL_JOB_MAX_RUN_MS,
   VERIFY_JOB_EVERY,
   VERIFY_JOB_MAX_RUN_MS,
 } from './audit-chain-policy';
+import type { AuditCheckRunner } from './audit-check-runner';
 import type { AuditSealer } from './audit-sealer';
-import type { AuditVerifier, VerifyMode } from './audit-verifier';
 
 /** The job names (docs/design/domain/platform-audit.md 7, 8; P 7 "Phase 2"). */
 export const AUDIT_SEAL_JOB = 'platform.audit-seal';
 export const AUDIT_VERIFY_JOB = 'platform.audit-verify';
+export const AUDIT_CHECK_REQUEST_JOB = 'platform.audit-check-request';
 
 /**
  * `platform.audit-seal` (PA 7): every 10 s, at most 60 s a run, per hosted Market with the
@@ -33,30 +32,25 @@ export function auditSealJob(sealer: AuditSealer): JobDefinition {
 }
 
 /**
- * `platform.audit-verify` (PA 8): every hour an incremental check from the last checkpoint,
- * and a full check when this process has not completed one for that Market in the last 24
- * hours, so the first run after the worker starts is full; a full run that did not complete
- * is not counted. Findings are alerts only.
+ * `platform.audit-verify` (PA 8): every hour a check from the last checkpoint, and a full one when
+ * the table of runs has no completed full check of that Market in the last 24 hours, whichever
+ * process made it (PA 8.1).
  */
-export function auditVerifyJob(verifier: AuditVerifier, clock: Clock): JobDefinition {
-  const lastFull = new Map<string, Temporal.Instant>();
+export function auditVerifyJob(runner: AuditCheckRunner): JobDefinition {
   return {
     name: AUDIT_VERIFY_JOB,
     every: VERIFY_JOB_EVERY,
     maxRunMs: VERIFY_JOB_MAX_RUN_MS,
-    async run(context: JobContext): Promise<void> {
-      const marketId = context.market.marketId;
-      const started = clock.now();
-      const previous = lastFull.get(marketId);
-      const mode: VerifyMode =
-        previous === undefined ||
-        Temporal.Instant.compare(started, previous.add(FULL_VERIFY_EVERY)) >= 0
-          ? 'full'
-          : 'incremental';
-      const report = await verifier.verify(context, mode);
-      // Only a completed full run counts: one that ran out of budget is retried full on the
-      // next tick (Mohammad, round 2 C1).
-      if (mode === 'full' && report.complete) lastFull.set(marketId, started);
-    },
+    run: (context: JobContext) => runner.scheduled(context),
+  };
+}
+
+/** `platform.audit-check-request` (PA 8.1): starts the check an admin asked for within seconds. */
+export function auditCheckRequestJob(runner: AuditCheckRunner): JobDefinition {
+  return {
+    name: AUDIT_CHECK_REQUEST_JOB,
+    every: CHECK_REQUEST_JOB_EVERY,
+    maxRunMs: VERIFY_JOB_MAX_RUN_MS,
+    run: (context: JobContext) => runner.requested(context),
   };
 }

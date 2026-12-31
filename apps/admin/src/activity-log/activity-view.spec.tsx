@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Toaster } from '@mondapac/ui';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
@@ -7,6 +8,9 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
+import { downloadMembers } from '../memberships/members/members-export.ts';
+import type { StepUpProof } from '../step-up/step-up.tsx';
+import { exportBody } from './activity-export.tsx';
 import { ActivityView } from './activity-view.tsx';
 import { recordHref, type ActivityEntry, type ActivityRow, type EntryField } from './types.ts';
 
@@ -123,6 +127,140 @@ const listed = () =>
     .map((path) => new URLSearchParams(path.split('?')[1]));
 const params = () => new URLSearchParams(window.location.search);
 const plain = (text: string | null) => (text ?? '').replace(/[\u00a0\u202f]/g, ' ');
+
+describe('the Activity export', () => {
+  const EXPORT = 'security/admin/audit-log/export';
+  const keys = ['security.audit-log.view', 'security.audit-log.export'];
+  const sent = vi.fn<(path: string, init: RequestInit) => Promise<Response>>();
+  const bodyOf = (call = 0) =>
+    JSON.parse(sent.mock.calls[call]![1].body as string) as Record<string, unknown>;
+  const answer = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    });
+  const file = () =>
+    new Response('\uFEFFWhen (UTC),After\r\n2026,"a: 1\nb: 2"\r\n2026,\r\n', {
+      headers: {
+        'content-type': 'text/csv; charset=utf-8',
+        'content-disposition': 'attachment; filename="activity-2026-12-31.csv"',
+      },
+    });
+
+  beforeEach(() => {
+    sent.mockReset();
+    sent.mockImplementation(() => Promise.resolve(file()));
+    vi.stubGlobal('fetch', sent);
+    URL.createObjectURL = () => 'blob:x';
+    URL.revokeObjectURL = () => undefined;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const openExport = async (search = '', permissionKeys = keys) => {
+    open(search, permissionKeys);
+    render(<Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />);
+    await screen.findByText('Sara Ahmadi');
+  };
+  const choose = async () => {
+    fireEvent.click(screen.getByRole('button', { name: /Bulk action/ }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Export/ }));
+    return screen.findByRole('dialog');
+  };
+
+  it('sends the ticked records and the columns on show, and says how many came', async () => {
+    await openExport();
+    fireEvent.click(screen.getAllByRole('checkbox', { name: /^Select Changed a seller/ })[0]!);
+    const dialog = await choose();
+    expect(within(dialog).getByText('Export 1 record')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+    expect(await screen.findByText('Exported 2 records.')).toBeTruthy();
+    expect(sent.mock.calls[0]![0]).toBe(`/api/${EXPORT}`);
+    expect(bodyOf()).toEqual({
+      format: 'csv',
+      columns: 'changed,area',
+      ids: [FIRST],
+      direction: 'desc',
+    });
+  });
+
+  it('sends the filters and the order of the list for all that match', async () => {
+    page = { ...page, total: 10_000, totalCapped: true, hasNext: true };
+    await openExport(`view=money&seller=${SHOP}`);
+    fireEvent.click(screen.getAllByRole('checkbox', { name: /Select all/ })[0]!);
+    fireEvent.click(await screen.findByRole('button', { name: /Select all matching/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Bulk action/ }));
+    expect(screen.getByText('All matching records selected')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Bulk action/ }));
+    const dialog = await choose();
+    // More than the list counts: no number that is not true.
+    expect(within(dialog).getByText('Export all matching records')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('radio', { name: /XLSX/ }));
+    sent.mockResolvedValue(answer(413, { code: 'batch.too-large', details: { max: 10_000 } }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+    expect(await screen.findByText(/one file holds up to 10,000\./)).toBeTruthy();
+    const { from, to, ...body } = bodyOf();
+    expect(body).toEqual({
+      format: 'xlsx',
+      columns: 'changed,area',
+      view: 'money',
+      seller: SHOP,
+      direction: 'desc',
+    });
+    expect(Date.parse(to as string) - Date.parse(from as string)).toBe(30 * 86_400_000);
+  });
+
+  it('asks for the two-step code, then sends the same request again', async () => {
+    const actionKey = 'security.audit-log.export';
+    sent.mockResolvedValueOnce(
+      answer(403, { code: 'second-factor.required', details: { actionKey } }),
+    );
+    const prove = vi.fn<StepUpProof>(() => Promise.resolve('verified'));
+    const body = exportBody(
+      { kind: 'ids', ids: [FIRST], direction: 'asc' },
+      [],
+      'csv',
+      'UTC',
+      'pages',
+    );
+    await expect(
+      downloadMembers(body, 't', prove, { path: EXPORT, fileName: 'activity' }),
+    ).resolves.toBe(2);
+    expect(prove.mock.calls[0]![0]).toMatchObject({ details: { actionKey } });
+    expect(bodyOf(0)).toEqual({ format: 'csv', ids: [FIRST], direction: 'asc' });
+    expect(bodyOf(1)).toEqual(bodyOf(0));
+  });
+
+  it('sends the search and two days of its own, on the clock of the zone', () => {
+    const query = {
+      tab: 'all',
+      q: 'refund',
+      filters: { when: '2026-12-01..2026-12-02' },
+      sort: 'occurred',
+      direction: 'asc',
+      page: 3,
+    } as const;
+    const all = { kind: 'all', query, total: 1 } as const;
+    const { from, to, ...body } = exportBody(
+      all,
+      ['request'],
+      'csv',
+      'Australia/Brisbane',
+      'pages',
+    );
+    expect(body).toEqual({ format: 'csv', columns: 'request', q: 'refund', direction: 'asc' });
+    expect(Date.parse(from as string)).toBe(Date.parse('2026-11-30T14:00:00Z'));
+    expect(Date.parse(to as string)).toBe(Date.parse('2026-12-02T14:00:00Z'));
+    // Previous and next: the route's own order applies.
+    expect(exportBody(all, [], 'csv', 'UTC', 'prev-next')).not.toHaveProperty('direction');
+  });
+
+  it('offers no export without its permission', async () => {
+    await openExport('', ['security.audit-log.view']);
+    expect(screen.queryByRole('button', { name: /Bulk action/ })).toBeNull();
+  });
+});
 
 describe('the Activity list', () => {
   it('opens with the last 30 days, newest first, and shows names and field names only', async () => {

@@ -1,7 +1,7 @@
 ---
 title: Security alerts
 description: Read a security alert, tell the others that you are on it, and close it when it is handled.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sidebar:
   order: 1
 covers:
@@ -30,6 +30,16 @@ The platform watches for unusual things, such as many failed sign-ins on one acc
 | **S4 · Low** | In the weekly report |
 
 The list renews itself every 30 seconds. **Rules ran** says when the rules last looked.
+
+## Alerts about the audit log itself
+
+The system checks every hour that nobody changed the audit log. Three alerts come from these checks:
+
+| Alert | What it means | What to do |
+| --- | --- | --- |
+| **The audit log may have been changed** (S1) | A record was changed, removed or added outside the system | Tell the technical team at once. Do not delete or repair anything. The alert comes again every day until a full check no longer finds the problem |
+| **Sealing or checking the audit log needs a person** (S2) | The protection of the log stands still, or a check could not finish | Tell the technical team the same day |
+| **An audit record arrived late or has an unusual form** (S3) | One record is unusual. Mostly it is harmless | Ask the technical team to look at it |
 
 ## Handle an alert
 

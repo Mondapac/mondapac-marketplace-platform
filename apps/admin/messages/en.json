@@ -18992,6 +18992,11 @@
           "cancel": "cancel a change of a delivery limit"
         }
       },
+      "security": {
+        "audit-log": {
+          "export": "export records from the audit log"
+        }
+      },
       "memberships": {
         "member": {
           "export": "export the club members",
@@ -33841,6 +33846,7 @@
       },
       "rule": {
         "admin-sign-in-after-failures": "Admin signed in after repeated failed attempts",
+        "audit-chain-tampering": "The audit log may have been changed",
         "payout-account-changes-burst": "Bank details changed on several seller accounts within an hour",
         "sign-in-failures-account": "Many failed sign-ins on one account",
         "sign-in-failures-ip": "Many failed sign-ins from one address",
@@ -33849,8 +33855,10 @@
         "admin-role-changes-burst": "Many admin role assignments within an hour",
         "money-movement-alert": "A payment, payout or dispute needs a person",
         "stripe-event-not-applied": "A Stripe event was not applied",
+        "audit-sealing-stopped": "Sealing or checking the audit log needs a person",
         "retired-category-relaxing-policy": "A relaxing certification policy was found on a retired category",
         "admin-bulk-pii-reveal": "An admin revealed a lot of customer personal data within an hour",
+        "audit-record-unusual": "An audit record arrived late or has an unusual form",
         "webhook-signature-failures": "Webhooks with bad signatures from one address",
         "sign-in-throttled-burst": "Many sign-in attempts hit the rate limit",
         "payout-live-check-failures": "The live check before payouts keeps failing",
@@ -34092,6 +34100,19 @@
         "all-open": "All matching records selected"
       },
       "no-access": "You don’t have access to Activity."
+    },
+    "export": {
+      "title": "Export {count, plural, one {# record} other {# records}}",
+      "title-all": "Export all matching records",
+      "body": "The file has the columns shown, plus IDs, whether a two-step code was given, and the values before and after that your role may see. One file holds up to 10,000 records. The export asks for your two-step code and is recorded.",
+      "done": "{count, plural, one {Exported # record.} other {Exported # records.}}",
+      "error": {
+        "too-large": "Too many records to export: one file holds up to {max, number}. Choose a shorter time, add a filter or select fewer records.",
+        "enrol": "Set up two-step verification on your profile to export records.",
+        "denied": "You don’t have access to export records.",
+        "cancelled": "Export cancelled.",
+        "unavailable": "The file could not be made. Try again."
+      }
     },
     "entry": {
       "title": "Record",
@@ -50599,8 +50620,12 @@
           "acknowledged": "Acknowledged a security alert",
           "resolved": "Resolved a security alert"
         },
+        "audit-integrity": {
+          "check-requested": "Asked for a check of the audit log"
+        },
         "audit-log": {
           "entry-viewed": "Viewed a record of the audit log",
+          "exported": "Exported records of the audit log",
           "viewed": "Viewed the audit log"
         },
         "backup": {
@@ -51301,6 +51326,7 @@
         "alerts-saved-filter": "Alerts saved filter",
         "audit-log-saved-filter": "Audit log saved filter",
         "alerts": "Alerts",
+        "audit-integrity": "Audit log checks",
         "audit-log": "Audit log",
         "backups-saved-filter": "Backups saved filter",
         "backups": "Backups",
@@ -51631,6 +51657,7 @@
       },
       "security": {
         "alert": "Security alert",
+        "audit-check": "Audit log check",
         "audit-log": "Audit log",
         "audit-log-entry": "Audit log record",
         "backup-run": "Backup run"

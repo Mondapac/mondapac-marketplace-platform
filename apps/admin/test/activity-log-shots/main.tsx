@@ -156,7 +156,11 @@ createRoot(document.getElementById('root')!).render(
       <PageHeader title="Activity" className="mb-4" />
       <ActivityView
         search={location.search.slice(1)}
-        permissionKeys={['security.audit-log.view', 'sellers.seller.view']}
+        permissionKeys={[
+          'security.audit-log.view',
+          'security.audit-log.export',
+          'sellers.seller.view',
+        ]}
         people={[
           { id: SARA, name: 'Sara Ahmadi' },
           { id: TOM, name: 'Tom Reed' },

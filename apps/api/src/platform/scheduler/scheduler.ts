@@ -50,6 +50,14 @@ export const LONG_JOB_MAX_RUN_MS = 120_000;
 /** The wait before the first retry of a failed `runAtStart` run; each further one doubles it. */
 export const FIRST_RETRY_MS = 15_000;
 
+/**
+ * After this many skipped runs in a row a job counts as starved: 15 minutes of ticks, at least 3.
+ * Somebody holds its lock without doing its work, or a second worker always wins; both need a look.
+ */
+export function starvedAfter(job: Pick<JobDefinition, 'every'>): number {
+  return Math.max(3, Math.ceil((15 * 60_000) / intervalMsOf(job)));
+}
+
 /** The lane of a job, from its declared `maxRunMs`. */
 export function laneOf(job: Pick<JobDefinition, 'maxRunMs'>): JobLane {
   return (job.maxRunMs ?? DEFAULT_MAX_RUN_MS) > LONG_JOB_MAX_RUN_MS ? 'long' : 'short';
@@ -102,6 +110,8 @@ export class Scheduler {
   private readonly waiting: Record<JobLane, string[]> = { short: [], long: [] };
   /** Per `runAtStart` job whose last run failed, the wait before its next retry. */
   private readonly retryIn = new Map<string, number>();
+  /** Per job, the runs skipped since the last one that got the lock. */
+  private readonly skips = new Map<string, number>();
   private stopping = false;
 
   constructor(
@@ -201,8 +211,10 @@ export class Scheduler {
       .then((result) => {
         if (result.outcome === 'skipped') {
           this.logger.debug({ msg: 'job.skipped', job: name });
+          this.countSkip(name);
           return;
         }
+        this.skips.delete(name);
         if (result.failedMarkets.length === 0) this.retryIn.delete(name);
         else this.retryLater(name);
       })
@@ -218,6 +230,16 @@ export class Scheduler {
         if (next !== undefined) this.tick(next);
       });
     this.inFlight.add(run);
+  }
+
+  /** `job.starved` at {@link starvedAfter} skips in a row, then each time their number doubles. */
+  private countSkip(name: string): void {
+    const skipped = (this.skips.get(name) ?? 0) + 1;
+    this.skips.set(name, skipped);
+    const doublings = Math.log2(skipped / starvedAfter(this.registry.get(name)!));
+    if (doublings >= 0 && Number.isInteger(doublings)) {
+      this.logger.error({ msg: 'job.starved', alert: true, job: name, skipped });
+    }
   }
 
   /** Ticks a failed `runAtStart` job again before its interval, each time after a longer wait. */

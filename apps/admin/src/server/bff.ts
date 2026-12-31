@@ -928,6 +928,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // An override for one seller (memberships, M1; protected key memberships.plan.manage, a fresh
     // two-step code). What a plan gives is published by the plan builder below.
     'memberships/admin/overrides',
+    // Records of the audit log as a file (security, Audit log PR 1.4; protected key
+    // security.audit-log.export, with a fresh two-step code).
+    'security/admin/audit-log/export',
     // The Members list as a file, and a level for many buyers: what it would do, then the change
     // (memberships, membership PR 1.2; protected keys memberships.member.export and .grant, each
     // with a fresh two-step code; the preview asks none).
