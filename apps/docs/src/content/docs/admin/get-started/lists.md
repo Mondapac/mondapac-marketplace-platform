@@ -57,7 +57,7 @@ Rows that cannot be changed are skipped, and the panel tells you how many and wh
 
 In the review queues of offers and products, the export takes the whole filtered list. Ticked rows do not change it.
 
-The file has the columns you see in the list, so choose the columns first. A file can hold personal details: keep it only as long as you need it. An export of shipments, invoices, refunds, delivery costs or customers is recorded on the page [Activity](/admin/audit-logs/activity/): your name, the list, the format and the number of rows, not what you searched for.
+The file has the columns you see in the list, so choose the columns first. A file can hold personal details: keep it only as long as you need it. An export that can hold the names or emails of buyers, such as shipments, order parts, invoices, refunds, delivery costs, customers or members, is recorded on the page [Activity](/admin/audit-logs/activity/): your name, the list, the format and the number of rows, not what you searched for.
 
 ## Turn pages
 

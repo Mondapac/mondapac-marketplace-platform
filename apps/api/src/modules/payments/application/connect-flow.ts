@@ -388,13 +388,9 @@ export async function openPayoutAccountLink(
     const linked = await deps.unitOfWork.run<string | null, PayoutAccountFailure>(
       market,
       async () => {
-        const first = await deps.accounts.linkRef(
-          market,
-          sellerId,
-          created.value.accountRef,
-          deps.clock.now(),
-        );
-        await recordPageRequested(deps, context, sellerId, first);
+        await deps.accounts.linkRef(market, sellerId, created.value.accountRef, deps.clock.now());
+        // True also when the webhook or a request at the same time stored the id first.
+        await recordPageRequested(deps, context, sellerId, true);
         return ok((await deps.accounts.find(market, sellerId))?.accountRef ?? null);
       },
     );

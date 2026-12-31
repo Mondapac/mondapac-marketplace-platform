@@ -318,6 +318,13 @@ describe.each(['AU', 'ZZ'] as const)('payout account in market %s', (code) => {
     });
 
     it('gives no page when the audit row cannot be written', async () => {
+      // A new account: the next request goes on with the same key at Stripe.
+      jest.spyOn(deps.audit, 'record').mockRejectedValueOnce(new Error('audit: down'));
+      await expect(
+        new ConnectPayoutAccount(gate, deps).execute(seller(SELLER), { code: CODE }),
+      ).rejects.toThrow('audit: down');
+      expect(connect.links).toEqual([]);
+
       await new ConnectPayoutAccount(gate, deps).execute(seller(SELLER), { code: CODE });
       const links = connect.links.length;
       jest.spyOn(deps.audit, 'record').mockRejectedValueOnce(new Error('audit: down'));

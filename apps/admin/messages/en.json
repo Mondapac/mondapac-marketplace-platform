@@ -52450,7 +52450,7 @@
       "yearly-limit": "Yearly limit",
       "zone-count": "Number of areas",
       "account-created": "New account at Stripe",
-      "with-customers": "Customer names and emails included"
+      "with-customers": "Customer column in the file"
     },
     "audit-area": {
       "access": "Access and security",
