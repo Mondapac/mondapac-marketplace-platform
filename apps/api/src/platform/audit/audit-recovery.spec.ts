@@ -275,6 +275,52 @@ describe.each(TEST_MARKETS)('AuditRecovery (PA 9.1) for market %s', (code) => {
     }
   });
 
+  it.each([
+    ['between two anchors', 5n, 'edited'],
+    ['at an anchor and a checkpoint', 6n, 'edited'],
+    ['deleted', 6n, 'deleted'],
+    ['moved to another time', 2n, 'moved'],
+  ])('refuses when only a row was changed: %s', async (_case, chainSeq, change) => {
+    const s = await setUp();
+    const { store } = s;
+    const at = store.rows.findIndex(({ id }) => id === s.sealAt(1, chainSeq).auditLogId);
+    const row = store.rows[at]!;
+    if (change === 'deleted') store.rows.splice(at, 1);
+    else if (change === 'edited') store.rows[at] = { ...row, after: { n: 2 } };
+    else store.rows[at] = { ...row, occurredAt: row.occurredAt.subtract({ seconds: 7 }) };
+    const before = await codesOf(s.verifier);
+    expect(before).not.toEqual([]);
+    if (change === 'edited' && chainSeq === 6n) {
+      expect(before).toEqual(
+        expect.arrayContaining(['audit.row.mismatch', 'audit.anchor.mismatch']),
+      );
+      expect(before).toContain('audit.checkpoint.mismatch');
+    }
+    await expect(s.open('broken-link')).resolves.toEqual({ ok: false, error: 'only-rows-changed' });
+    expect(store.epochs).toEqual([]);
+
+    // Beside a broken link it is no reason to refuse, nor when we say that we did it.
+    if (change === 'edited') {
+      const { store: other, ...rest } = await setUp();
+      const index = other.rows.findIndex(({ id }) => id === rest.sealAt(1, chainSeq).auditLogId);
+      other.rows[index] = { ...other.rows[index]!, after: { n: 2 } };
+      other.replaceSeal(1, 4n, { chainHash: Buffer.alloc(32, 7) }, code);
+      await expect(rest.open('broken-link')).resolves.toMatchObject({ ok: true });
+    }
+    await expect(s.open('operator-error')).resolves.toMatchObject({ ok: true });
+  });
+
+  it('opens one when the outside copy disagrees with the seal of a changed row', async () => {
+    const s = await setUp();
+    await rewriteFrom4(s);
+    const at = s.store.rows.findIndex(({ id }) => id === s.sealAt(1, 6n).auditLogId);
+    s.store.rows[at] = { ...s.store.rows[at]!, after: { n: 3 } };
+    await expect(s.open('broken-link')).resolves.toMatchObject({
+      ok: true,
+      value: { disputedFrom: 6n },
+    });
+  });
+
   /** What a database owner does: edits row 4 and makes every seal after it new. */
   async function rewriteFrom4(s: Awaited<ReturnType<typeof setUp>>) {
     const { store } = s;
