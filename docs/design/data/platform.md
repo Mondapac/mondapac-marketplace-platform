@@ -628,7 +628,7 @@ and 10 of this file; P (PM6, PH4, 7).
 `prisma/schema/platform.prisma` (11.10).
 "Measured" refers to 11.11. **The hardening trigger** (Ali, 2026-10-08), used below: any non-local
 environment, shared staging included, that holds non-synthetic data or is reachable by anyone outside
-the dev team.
+the dev team. The one exception is the online demo (ADR-0032, Amendment 2026-12-31).
 
 ### 11.1 Scope
 

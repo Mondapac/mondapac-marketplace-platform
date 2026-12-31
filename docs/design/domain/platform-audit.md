@@ -348,7 +348,7 @@ Notes:
   5. the kernel `ContentHash` and `canonicalJson` change announced on the board.
 - **Before 6b merges** (Hassan's re-review): the stall fixes of N1 (a) and (c) with their tests (7.1 steps 2 and 8, 6.2, 16); ADR-0032 merged, so the trigger is on record before the first audit row can exist (Ali).
 - **Exit criteria (Ali's binding input):** audit rows for the seeded system roles, the founding membership and the founding assignment (6b), plus everything in section 16. No environment of the hardening trigger opens before slice 6 is merged and the hardening set below exists.
-- **Hardening trigger** (one wording for every item below, decided by Ali 2026-10-08): **any non-local environment, shared staging included, that holds non-synthetic data or is reachable by anyone outside the dev team.** ADR-0015 decision 2 (database roles before any shared or deployed environment) is unchanged. **Hardening set**, due before that trigger, a release check for Bagher:
+- **Hardening trigger** (one wording for every item below, decided by Ali 2026-10-08): **any non-local environment, shared staging included, that holds non-synthetic data or is reachable by anyone outside the dev team.** ADR-0015 decision 2 (database roles before any shared or deployed environment) is unchanged. One exception (owner decision 2026-12-31): the online demo, under the conditions of ADR-0032, Amendment 2026-12-31. **Hardening set**, due before that trigger, a release check for Bagher:
   - Object Lock anchor with items (a) to (f) of 8 (M5; Kazem);
   - worker-only INSERT group (13; M4; Mojtaba, Kazem);
   - chain-epoch recovery: command, tests and runbook (9.1; M4, N1 b; Mohammad designs, Hossein builds, Mojtaba the genesis row shape; the `epoch` column itself is in 6a);

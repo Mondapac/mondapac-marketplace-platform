@@ -32,6 +32,22 @@ The program stops instead of guessing. `APP_ROLE` says what this process is. `HO
 
 Some values are refused on a server, for example a test route for AI, or the local way to protect personal keys. So a setting that is only for your computer cannot slip into production.
 
+## The server's own secret
+
+`STACK_SECRET` is a random value that belongs to one server. The program makes several keys from it: for the counters of attempts, for the links to unsubscribe, and to notice a business number or a certificate number that is used twice. A server does not start without it. On your computer you do not need it.
+
+Make it once with `openssl rand -hex 32`, before the first start. Give the API, the worker and the operator commands the same value. Keep a copy in the password manager, not beside a backup of the database.
+
+Do not change it without a reason. After a change:
+
+- the links in old emails stop working: to unsubscribe, to stop reminders, and to confirm or leave a waiting list. Until those emails no longer matter, somebody must take such wishes by hand.
+- a business number, a certificate or an address on a waiting list that is already known is not noticed as used twice.
+- a sign-in code or a set-up that is half done must be started again.
+
+If somebody saw the value, change it all the same.
+
+The example values that begin with `dev-only-` are public. A server refuses them.
+
 ## Keys of other services
 
 Stripe, couriers, maps, address search and email need keys. For these there are two ways:

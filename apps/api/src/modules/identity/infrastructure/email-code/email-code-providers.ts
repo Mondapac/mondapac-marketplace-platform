@@ -7,7 +7,7 @@ import {
   EMAIL_SIGN_IN_CODE_REPOSITORY,
   type EmailSignInCodeRepository,
 } from '../../application/ports/email-sign-in-code.repository';
-import { localThrottleSecret } from '../sessions/hmac-throttle-keys';
+import { identityThrottleSecret } from '../sessions/hmac-throttle-keys';
 import { HmacEmailCodes } from './hmac-email-codes';
 import { PrismaEmailSignInCodeRepository } from './prisma-email-sign-in-code.repository';
 
@@ -26,6 +26,7 @@ export const emailCodeProviders: Provider[] = [
   {
     provide: EMAIL_CODES,
     inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): EmailCodes => new HmacEmailCodes(localThrottleSecret(config)),
+    useFactory: (config: AppConfig): EmailCodes =>
+      new HmacEmailCodes(identityThrottleSecret(config)),
   },
 ];

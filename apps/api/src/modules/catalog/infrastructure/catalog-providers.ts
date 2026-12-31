@@ -399,7 +399,7 @@ import { CERTIFICATION_FACADE, type CertificationFacade } from '../../certificat
 import { FIXED_TEXT_FLAGS, type FixedTextFlags } from '../../languages';
 import { MARKET_LOCALES, type MarketLocales } from '../../../platform/languages/market-locales';
 import { ConfigCatalogMarketPolicy } from './config-catalog-market-policy';
-import { HmacRateCounterKeys, localCatalogSecret } from './hmac-rate-counter-keys';
+import { HmacRateCounterKeys, catalogStackSecret } from './hmac-rate-counter-keys';
 import { PrismaRateCounterRepository } from './prisma-rate-counter.repository';
 import { PrismaProductRevisionRepository } from './prisma-product-revision.repository';
 import { OBJECT_STORE, type ObjectStore } from '../../../platform/storage/object-store';
@@ -1744,7 +1744,7 @@ export const catalogProviders: readonly Provider[] = [
     // The local stand-in of the catalog stack secret refuses production (K1).
     provide: CATALOG_SECRET,
     inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): Uint8Array => localCatalogSecret(config),
+    useFactory: (config: AppConfig): Uint8Array => catalogStackSecret(config),
   },
   {
     provide: RATE_COUNTER_KEYS,

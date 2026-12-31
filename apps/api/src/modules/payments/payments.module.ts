@@ -111,6 +111,7 @@ import {
 } from './contracts/payments-transfer-permit.facade';
 import { PayoutAccountChangeOf } from './application/use-cases/payout-account-change.use-case';
 import { SamePayoutAccount } from './application/use-cases/same-payout-account.use-case';
+import { ReconcileCardPayments } from './application/use-cases/reconcile-card-payments.use-case';
 import { ReadFees } from './application/use-cases/read-fees.use-case';
 import { PlatformBalanceQuery } from './application/use-cases/platform-balance.use-case';
 import { ResolveTransfers } from './application/use-cases/resolve-transfers.use-case';
@@ -142,6 +143,7 @@ import { PAYMENTS_AUDIT_ACTIONS } from './domain/audit';
 import { PAYMENTS_EVENTS } from './domain/events';
 import { paymentsProviders } from './infrastructure/payments-providers';
 import { backfillFeesJob } from './presentation/jobs/backfill-fees.job';
+import { reconcileCardPaymentsJob } from './presentation/jobs/reconcile-card-payments.job';
 import { readFeesJob } from './presentation/jobs/read-fees.job';
 import { resolveTransfersJob } from './presentation/jobs/resolve-transfers.job';
 import { syncPayoutSchedulesJob } from './presentation/jobs/sync-payout-schedules.job';
@@ -401,6 +403,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(SyncPayoutSchedules),
     useCaseProvider(EnqueueFeeRead),
     useCaseProvider(ReadFees),
+    useCaseProvider(ReconcileCardPayments),
     useCaseProvider(BackfillFees),
     useCaseProvider(OrderFeeFactsQuery),
     useCaseProvider(OrderDisputeFactsQuery),
@@ -602,19 +605,28 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     },
     registerJobsFrom(
       'payments',
-      [ApplyStripeEvents, SyncPayoutSchedules, ResolveTransfers, ReadFees, BackfillFees],
+      [
+        ApplyStripeEvents,
+        SyncPayoutSchedules,
+        ResolveTransfers,
+        ReadFees,
+        BackfillFees,
+        ReconcileCardPayments,
+      ],
       (
         apply: ApplyStripeEvents,
         sync: SyncPayoutSchedules,
         resolve: ResolveTransfers,
         readFees: ReadFees,
         backfill: BackfillFees,
+        reconcile: ReconcileCardPayments,
       ) => [
         applyStripeEventsJob(apply),
         syncPayoutSchedulesJob(sync),
         resolveTransfersJob(resolve),
         readFeesJob(readFees),
         backfillFeesJob(backfill),
+        reconcileCardPaymentsJob(reconcile),
       ],
     ),
     registerSubscriptionsFrom('payments', [EnqueueFeeRead], (enqueue: EnqueueFeeRead) =>

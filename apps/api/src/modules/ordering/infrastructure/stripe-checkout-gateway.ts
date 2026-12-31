@@ -77,6 +77,26 @@ function takenState(received: unknown, charge: unknown): PaymentIntentState | nu
 }
 
 /**
+ * How much of a charge the bank took back for good, from the list of its disputes: the `lost` ones.
+ * Null while the bank can still decide (an open dispute, a status Stripe adds later), and for an answer
+ * that does not say it all: then a person or a later read decides. A won dispute took nothing.
+ */
+function lostToBank(list: Record<string, unknown>, intentId: string, currency: unknown) {
+  if (list.object !== 'list' || list.has_more !== false || !Array.isArray(list.data)) return null;
+  let lost = 0;
+  for (const dispute of list.data as unknown[]) {
+    if (typeof dispute !== 'object' || dispute === null) return null;
+    const row = dispute as Record<string, unknown>;
+    if (row.object !== 'dispute' || row.payment_intent !== intentId) return null;
+    if (row.status === 'won') continue;
+    if (row.status !== 'lost' || row.currency !== currency) return null;
+    if (!Number.isSafeInteger(row.amount) || (row.amount as number) <= 0) return null;
+    lost += row.amount as number;
+  }
+  return lost;
+}
+
+/**
  * Stripe's refund object as {@link RefundAnswer}. Only `succeeded` is money back (Hassan M1);
  * `pending` and `requires_action` are read again later; `failed` and `canceled` gave nothing
  * back. Anything else, or no refund id, is not an answer.
@@ -159,11 +179,32 @@ export class StripeCheckoutGateway implements CheckoutGateway {
       null,
     );
     if (!read.ok) return read;
-    const { object, id, status, amount_received: received, latest_charge: charge } = read.value;
+    const {
+      object,
+      id,
+      status,
+      currency,
+      amount_received: received,
+      latest_charge: charge,
+    } = read.value;
     if (object !== 'payment_intent' || id !== paymentIntentId) return err(UNAVAILABLE);
     if (status !== 'succeeded') return ok(intentState(status));
     const taken = takenState(received, charge);
-    return taken === null ? err(UNAVAILABLE) : ok(taken);
+    if (taken === null) return err(UNAVAILABLE);
+    const { disputed, amount_refunded: back } = charge as Record<string, unknown>;
+    if (taken !== 'part-returned' || disputed !== true) return ok(taken);
+    // A dispute the buyer won took the money back for good, though no refund says so: the order it
+    // paid for must not wait for ever. Any other dispute is left as it is.
+    const disputes = await this.post(
+      `/v1/disputes?payment_intent=${paymentIntentId}&limit=100`,
+      null,
+      null,
+    );
+    if (!disputes.ok) return disputes;
+    const lost = lostToBank(disputes.value, paymentIntentId, currency);
+    return ok(
+      lost !== null && lost + (back as number) >= (received as number) ? 'returned' : taken,
+    );
   }
 
   async voidAuthorisation(paymentIntentId: string, idempotencyKey: string) {

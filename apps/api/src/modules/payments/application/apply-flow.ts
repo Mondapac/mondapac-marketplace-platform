@@ -12,6 +12,7 @@ import { applyDisputeEvent } from './dispute-flow';
 import { storeAccountRead } from './store-account-read';
 import { applyTransferEvent } from './transfer-events';
 import type { PaymentsDependencies } from './payments-dependencies';
+import type { PaymentIntentSnapshot } from './ports/stripe-intent-reader';
 import {
   isAccountEventType,
   isCardPaymentEventType,
@@ -57,7 +58,7 @@ function nextAttemptAfter(now: Temporal.Instant, attempts: number): Temporal.Ins
   return now.add(Temporal.Duration.from({ seconds }));
 }
 
-type Applied = EventOutcome | 'retry';
+export type Applied = EventOutcome | 'retry';
 
 /** Maps ordering's answer: a temporary fault is a retry, any other refusal is final. */
 function outcomeOf<T extends EventOutcome>(result: Result<T, PaymentFailure>): Applied {
@@ -129,43 +130,63 @@ async function applyCardPaymentEvent(
   const orderId = ownCardPaymentOrder(intent, event.objectId, context.market, deps.liveMode);
   if (orderId === null) return 'rejected';
   switch (event.type) {
-    case 'payment_intent.amount_capturable_updated': {
-      // Held: what can be captured. Already captured (a confirm that took the money and then
-      // stopped, Hassan's finding): what was received, so ordering finds the same total and
-      // finishes the confirmation instead of the order waiting with the money taken. Any other
-      // state (cancelled since) is not a hold.
-      const amount =
-        intent.status === 'requires_capture'
-          ? intent.amountCapturable
-          : intent.status === 'succeeded'
-            ? intent.amountReceived
-            : null;
-      if (amount === null) return 'ignored';
-      if (!CURRENCY.test(intent.currency) || amount <= 0n) return 'rejected';
-      return outcomeOf(
-        await deps.ordering.confirmPayment(context, {
-          orderId,
-          paymentIntentId: intent.id,
-          amount: money(amount, intent.currency.toUpperCase()),
-          // Read from Stripe now: ordering voids a hold that is not an accepted card.
-          card: { methodType: intent.paymentMethodType ?? '', brand: intent.cardBrand },
-          captured: intent.status === 'succeeded',
-          attempt,
-        }),
-      );
-    }
+    case 'payment_intent.amount_capturable_updated':
+      return confirmHeld(deps, context, intent, orderId, attempt);
     case 'payment_intent.payment_failed':
     case 'payment_intent.canceled':
-      // Only a PaymentIntent that really holds nothing: never one that holds or took the money.
-      if (intent.status !== 'requires_payment_method' && intent.status !== 'canceled') {
-        return 'ignored';
-      }
-      return outcomeOf(
-        await deps.ordering.cancelPayment(context, { orderId, cause: 'payment-failed' }),
-      );
+      return cancelEmpty(deps, context, intent, orderId);
     default:
       return 'ignored';
   }
+}
+
+/** Has ordering confirm the order of a PaymentIntent, read now, that holds or took the money. */
+export async function confirmHeld(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  intent: PaymentIntentSnapshot,
+  orderId: string,
+  attempt: number,
+): Promise<Applied> {
+  // Held: what can be captured. Already captured (a confirm that took the money and then
+  // stopped, Hassan's finding): what was received, so ordering finds the same total and
+  // finishes the confirmation instead of the order waiting with the money taken. Any other
+  // state (cancelled since) is not a hold.
+  const amount =
+    intent.status === 'requires_capture'
+      ? intent.amountCapturable
+      : intent.status === 'succeeded'
+        ? intent.amountReceived
+        : null;
+  if (amount === null) return 'ignored';
+  if (!CURRENCY.test(intent.currency) || amount <= 0n) return 'rejected';
+  return outcomeOf(
+    await deps.ordering.confirmPayment(context, {
+      orderId,
+      paymentIntentId: intent.id,
+      amount: money(amount, intent.currency.toUpperCase()),
+      // Read from Stripe now: ordering voids a hold that is not an accepted card.
+      card: { methodType: intent.paymentMethodType ?? '', brand: intent.cardBrand },
+      captured: intent.status === 'succeeded',
+      attempt,
+    }),
+  );
+}
+
+/** Has ordering cancel the order of a PaymentIntent, read now, that failed or was cancelled. */
+export async function cancelEmpty(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  intent: PaymentIntentSnapshot,
+  orderId: string,
+): Promise<Applied> {
+  // Only a PaymentIntent that really holds nothing: never one that holds or took the money.
+  if (intent.status !== 'requires_payment_method' && intent.status !== 'canceled') {
+    return 'ignored';
+  }
+  return outcomeOf(
+    await deps.ordering.cancelPayment(context, { orderId, cause: 'payment-failed' }),
+  );
 }
 
 /**

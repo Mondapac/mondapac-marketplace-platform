@@ -2,7 +2,7 @@ import { createHmac, hkdfSync } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { AppConfig } from '../config/app-config';
 import { APP_CONFIG } from '../config/config.module';
-import { localRateLimitSecret } from './origin-keys';
+import { rateLimitStackSecret } from './origin-keys';
 import {
   RATE_LIMIT_COUNTERS,
   type RateLimitCounters,
@@ -40,7 +40,7 @@ export class SubjectRateLimits {
     this.#key = Buffer.from(
       hkdfSync(
         'sha256',
-        localRateLimitSecret(config),
+        rateLimitStackSecret(config),
         new Uint8Array(0),
         SUBJECT_KEY_INFO,
         SECRET_BYTES,

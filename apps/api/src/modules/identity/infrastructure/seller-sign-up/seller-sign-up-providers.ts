@@ -14,7 +14,7 @@ import {
   SELLER_SIGN_UP_SECRETS,
   type SellerSignUpSecrets,
 } from '../../application/ports/seller-sign-up-secrets';
-import { localThrottleSecret } from '../sessions/hmac-throttle-keys';
+import { identityThrottleSecret } from '../sessions/hmac-throttle-keys';
 import { HmacSellerSignUpSecrets } from './hmac-seller-sign-up-secrets';
 import { PrismaSellerSignUpJourneyRepository } from './prisma-seller-sign-up-journey.repository';
 import { PrismaSellerSignUpRequestRepository } from './prisma-seller-sign-up-request.repository';
@@ -37,6 +37,6 @@ export const sellerSignUpProviders: Provider[] = [
     provide: SELLER_SIGN_UP_SECRETS,
     inject: [APP_CONFIG],
     useFactory: (config: AppConfig): SellerSignUpSecrets =>
-      new HmacSellerSignUpSecrets(localThrottleSecret(config)),
+      new HmacSellerSignUpSecrets(identityThrottleSecret(config)),
   },
 ];

@@ -14,7 +14,7 @@ import { CheckedInCommonPasswords } from '../../src/modules/identity/infrastruct
 import { PrismaAccountRepository } from '../../src/modules/identity/infrastructure/prisma-account.repository';
 import {
   HmacThrottleKeys,
-  localThrottleSecret,
+  identityThrottleSecret,
 } from '../../src/modules/identity/infrastructure/sessions/hmac-throttle-keys';
 import { PrismaOneTimeLinkRepository } from '../../src/modules/identity/infrastructure/links/prisma-one-time-link.repository';
 import { PrismaThrottleRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-throttle.repository';
@@ -84,7 +84,7 @@ describe('customer sign-up (database integration)', () => {
       clock,
     );
     repository = new PrismaAccountRepository(db.service, subjectKeys);
-    keys = new HmacThrottleKeys(localThrottleSecret({ nodeEnv: 'test', nodeEnvExplicit: true }));
+    keys = new HmacThrottleKeys(identityThrottleSecret({ nodeEnv: 'test', nodeEnvExplicit: true }));
     useCase = new RegisterCustomer(createUseCaseGate(markets, null), {
       unitOfWork: db.unitOfWork,
       accounts: repository,
