@@ -9311,7 +9311,6 @@ button.login {
 .ac-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  overflow-wrap: anywhere;
   gap: 12px;
   min-width: 0;
   padding: 16px;
@@ -9392,6 +9391,11 @@ button.login {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+}
+/* On the name only: a card also holds the invoice's table, whose amounts must not break. */
+.ac-row h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .ac-grow {
   flex: 1 1 280px;

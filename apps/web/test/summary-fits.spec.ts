@@ -18,12 +18,16 @@ describe('order summary, order list and order page cards', () => {
     },
   );
 
-  it.each(['.cs', '.ac-card', '.ac-ob', '.dgh b'])(
+  it.each(['.cs', '.ac-row h2', '.ac-ob', '.dgh b'])(
     '%s breaks a word too long for it',
     (selector) => {
       expect(rule(selector)).toContain('overflow-wrap: anywhere;');
     },
   );
+
+  it('leaves the words of an account card whole: the amounts of an invoice are in one', () => {
+    expect(rule('.ac-card')).not.toContain('overflow-wrap');
+  });
 
   it('wraps a long seller name instead of keeping it on one line', () => {
     expect(rule('.sgh strong')).toContain('overflow-wrap: anywhere;');
