@@ -76,6 +76,24 @@ export const DatabaseRestored = defineAuditAction({
   },
 });
 
+/** The audit log itself, as something an admin looks at. */
+export const AUDIT_LOG_TARGET_ID = 'market';
+
+/** An admin opened the Activity list: once per admin, Market and hour (platform-audit.md 10). */
+export const AuditLogViewed = defineAuditAction({
+  action: 'security.audit-log.viewed',
+  targetType: 'security.audit-log',
+  targetId: auditField.enumOf([AUDIT_LOG_TARGET_ID] as const),
+  actors: ['authenticated'],
+});
+
+/** An admin opened one record: once per admin, record and hour. The target is the audit row. */
+export const AuditLogEntryViewed = defineAuditAction({
+  action: 'security.audit-log.entry-viewed',
+  targetType: 'security.audit-log-entry',
+  actors: ['authenticated'],
+});
+
 export const SECURITY_AUDIT_ACTIONS = [
   AlertAcknowledged,
   AlertResolved,
@@ -83,4 +101,6 @@ export const SECURITY_AUDIT_ACTIONS = [
   BackupTestPassed,
   BackupRunFailed,
   DatabaseRestored,
+  AuditLogEntryViewed,
+  AuditLogViewed,
 ] as const;

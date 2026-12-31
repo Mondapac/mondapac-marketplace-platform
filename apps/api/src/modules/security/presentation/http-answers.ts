@@ -10,6 +10,7 @@ export const SECURITY_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'validation.failed': 400,
   'security.alert-not-found': 404,
   'security.backup-run-not-found': 404,
+  'security.audit-entry-not-found': 404,
   'security.conflict': 409,
   'security.alert-state': 409,
   'security.s1-resolver-only': 403,
@@ -65,7 +66,7 @@ export function refusal(
   return fail(status, error.code);
 }
 
-/** The page numbers of a query string as numbers; anything else becomes one that is refused. */
+/** `page` and `pageSize` as numbers; anything else becomes -1, which the list refuses. */
 export function numbersOf(query: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { ...query };
   for (const key of ['page', 'pageSize']) {

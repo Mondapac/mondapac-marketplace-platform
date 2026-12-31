@@ -134,3 +134,10 @@ not acting as a seller, with the expected version. An s1 alert is resolved only 
 commander or the security owner (D2). Each transition writes an audit entry
 (`security.alert.acknowledged`, `security.alert.resolved`) with codes and integers only; the
 note stays on the alert. Viewing needs `security.centre.view`; the list masks an address key.
+
+## 7. The activity log
+
+The admin Activity list (`GET security/admin/audit-log`) and one record (`GET .../{entryId}`) read
+`platform.audit_log` through the platform's `AuditLogReader`; the module adds no table. The rules
+(who, which values, names, viewed rows, limits) are in docs/design/domain/platform-audit.md section 10,
+the indexes and measurements in docs/design/data/platform.md section 11.7.

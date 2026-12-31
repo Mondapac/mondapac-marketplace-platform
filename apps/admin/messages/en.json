@@ -49648,6 +49648,7 @@
       "security": {
         "alerts-saved-filter": "Alerts saved filter",
         "alerts": "Alerts",
+        "audit-log": "Audit log",
         "backups-saved-filter": "Backups saved filter",
         "backups": "Backups",
         "centre": "Centre"

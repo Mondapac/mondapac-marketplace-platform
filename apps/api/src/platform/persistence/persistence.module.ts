@@ -9,6 +9,12 @@ import {
   SUBJECT_ACTIVITY_READER,
   type SubjectActivityReader,
 } from '../audit/subject-activity-reader';
+import { createAuditLogReader } from './audit/prisma-audit-log-reader';
+import {
+  AUDIT_LOG_CONSUMERS,
+  AUDIT_LOG_READER,
+  type AuditLogReader,
+} from '../audit/audit-log-reader';
 import { createSubjectActivityReader } from './audit/prisma-subject-activity-reader';
 import { AUDIT_WRITER, type AuditWriter } from '../audit/audit-writer';
 import { CLOCK } from '../clock/clock.module';
@@ -388,6 +394,23 @@ export class PersistenceModule {
       provide: SUBJECT_ACTIVITY_READER,
       inject: [AuditActionCatalogue],
       useFactory: (catalogue: AuditActionCatalogue) => createSubjectActivityReader(catalogue),
+    };
+  }
+
+  /**
+   * The reader of the whole audit of a Market (docs/design/domain/platform-audit.md 10, Q4), bound
+   * by a consumer listed in `AUDIT_LOG_CONSUMERS` only: `providers:
+   * [PersistenceModule.auditLogReaderFor('security')]`. A module never exports the token.
+   */
+  static auditLogReaderFor(consumer: string): FactoryProvider<AuditLogReader> {
+    if (!AUDIT_LOG_CONSUMERS.includes(consumer)) {
+      throw new Error(`"${consumer}" may not read the audit log of the Market`);
+    }
+    return {
+      provide: AUDIT_LOG_READER,
+      inject: [AuditActionCatalogue, RAW_READ_BASE],
+      useFactory: (catalogue: AuditActionCatalogue, raw: RawReadBinder) =>
+        createAuditLogReader(catalogue, raw[BIND_RAW_READ]('platform')),
     };
   }
 
