@@ -614,6 +614,8 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
         await expect(
           u.reset.execute(anonymous, { population, token, password: NEW_PASSWORD, client: CLIENT }),
         ).resolves.toEqual({ ok: false, error: { code: 'link.rejected' } });
+        // The refused second use wrote no row.
+        expect(fakes.audits).toHaveLength(population === 'customer' ? 0 : 1);
       },
     );
 

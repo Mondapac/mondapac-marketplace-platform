@@ -172,7 +172,7 @@ function setUp(code: string) {
       const { kind } = context.actor;
       const definition = SELLERS_AUDIT_ACTIONS.find(({ action }) => action === entry.action);
       if (definition?.actors.includes(kind) !== true) throw new Error('actor-not-allowed');
-      if (kind === 'anonymous' && entry.after?.['boundSubjectId'] === undefined) {
+      if (kind === 'anonymous' && !Object.hasOwn(entry.after ?? {}, 'boundSubjectId')) {
         throw new Error('bound-subject-missing');
       }
       audits.push(entry);
@@ -547,6 +547,15 @@ describe.each([
         cultureId: plain.id,
         body: { decision: 'reject', reason: 'Wrong standard' },
       });
+      // The row says what was decided, never the reviewer's words.
+      expect(t.audits).toMatchObject([
+        {
+          action: 'sellers.seller-culture.decided',
+          targetId: sellerId,
+          after: { cultureId: plain.id, status: 'rejected' },
+        },
+      ]);
+      expect(JSON.stringify(t.audits)).not.toContain('Wrong standard');
       const mine = await t.own.execute(t.seller(sellerId), {});
       expect(mine.ok && mine.value.cultures).toMatchObject([
         {
@@ -960,6 +969,14 @@ describe.each([
         'approved',
       );
       const before = t.events.length;
+
+      // Another writer won the row: nothing was taken back here, so nothing is written.
+      const rowsBefore = t.audits.length;
+      t.rows.loseNextTransition = true;
+      expect(await t.demoteApprovals.execute(t.anonymous, { cultureId: plain.id })).toEqual(
+        ok({ demoted: 0, remaining: true }),
+      );
+      expect(t.audits).toHaveLength(rowsBefore);
 
       expect(await t.demoteApprovals.execute(t.anonymous, { cultureId: plain.id })).toEqual(
         ok({ demoted: 1, remaining: false }),

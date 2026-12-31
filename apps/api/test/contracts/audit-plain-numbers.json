@@ -139,6 +139,7 @@
   "identity.revision",
   "identity.revokedSessions",
   "identity.seedVersion",
+  "inventory.locations",
   "languages.approved",
   "languages.count",
   "languages.doubtful",

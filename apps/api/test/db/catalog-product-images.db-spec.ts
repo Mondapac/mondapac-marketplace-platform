@@ -107,6 +107,7 @@ describe.each(TEST_MARKETS)(
     let adminList: PlatformProductImageList;
     let adminRemove: PlatformProductImageDelete;
     let adminAudit: unknown[];
+    let takeDownAudit: unknown[];
     let list: OwnProductImageList;
     let read: OwnProductImageRead;
     let remove: OwnProductImageDelete;
@@ -284,6 +285,7 @@ describe.each(TEST_MARKETS)(
         images,
       });
       adminAudit = [];
+      takeDownAudit = [];
       adminRemove = new PlatformProductImageDelete(gate, {
         ...common,
         audit: {
@@ -304,7 +306,7 @@ describe.each(TEST_MARKETS)(
       takeDown = new ProductImageTakeDown(gate, {
         audit: {
           record: (_c, entry) => {
-            adminAudit.push(entry);
+            takeDownAudit.push(entry);
             return Promise.resolve();
           },
         },
@@ -818,6 +820,14 @@ describe.each(TEST_MARKETS)(
       expect(again.ok).toBe(true);
       expect(events).toHaveLength(1);
       expect((await stateOf(view.imageId))?.takedown_reason_code).toBe('certification-mark');
+      // One row for the takedown, none for the second try.
+      expect(takeDownAudit).toEqual([
+        expect.objectContaining({
+          action: 'catalog.product.image-taken-down',
+          targetId: product.state.id,
+          after: { imageId: view.imageId, reasonCode: 'certification-mark' },
+        }),
+      ]);
 
       const served = await adminRead.execute(adminContext(), {
         productId: product.state.id,

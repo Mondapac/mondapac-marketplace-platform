@@ -2,7 +2,6 @@ import { Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
-  SequenceIdGenerator,
   testAuthenticatedActor,
   testCallContext,
 } from '@mondapac/shared-kernel/testing';
@@ -353,7 +352,13 @@ describe.each(TEST_MARKETS)('seller cultures in market %s (database integration)
     await inUnit(() =>
       repository.insert(
         market,
-        approveAtSignup({ sellerId, cultureId: culture, cultureCode: 'a-culture', at: T0 }),
+        approveAtSignup({
+          sellerId,
+          cultureId: culture,
+          cultureCode: 'a-culture',
+          by: null,
+          at: T0,
+        }),
       ),
     );
     const catalogue = new AuditActionCatalogue();
@@ -361,14 +366,17 @@ describe.each(TEST_MARKETS)('seller cultures in market %s (database integration)
     catalogue.seal();
     const clock = new FixedClock(T1);
     const demote = new CultureDemoteApprovals(
-      createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) }),
+      createUseCaseGate(
+        new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS)),
+        { check: () => Promise.resolve({ allowed: true }) },
+      ),
       {
         unitOfWork: persistence.unitOfWork,
         sellerCultures: repository,
         outbox: { append: () => Promise.resolve() },
         audit: PersistenceModule.auditWriterFor('sellers').useFactory(
           catalogue,
-          new SequenceIdGenerator(clock),
+          { next: <K extends string>() => uuid7() as Id<K> },
           clock,
           NO_PERMISSION_KEYS,
         ) as AuditWriter,
@@ -382,6 +390,7 @@ describe.each(TEST_MARKETS)('seller cultures in market %s (database integration)
         population: 'admin',
         accountId: uuid7() as Id<'Account'>,
         sessionId: uuid7() as Id<'Session'>,
+        sellerId: null,
       }),
     );
     expect(await demote.execute(admin, { cultureId: culture })).toEqual({
