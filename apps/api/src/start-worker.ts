@@ -3,6 +3,7 @@ import { ModulesContainer, NestFactory } from '@nestjs/core';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { databaseAccepted } from './check-database-role';
+import { stripeModeAccepted } from './check-stripe-mode';
 import type { AppConfig } from './platform/config/app-config';
 import { DatabaseProbe } from './platform/persistence/database-probe';
 import {
@@ -43,7 +44,8 @@ export async function startWorker(
   // ADR-0031 decision 4: a production start with a placeholder binding bound is refused.
   if (
     !placeholdersAccepted(boundPlaceholders(context.get(ModulesContainer)), config, logger) ||
-    !(await databaseAccepted(context.get(DatabaseProbe), logger))
+    !(await databaseAccepted(context.get(DatabaseProbe), logger)) ||
+    !(await stripeModeAccepted(context.get(DatabaseProbe), config, logger))
   ) {
     await context.close();
     return undefined;

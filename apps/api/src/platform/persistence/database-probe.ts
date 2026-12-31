@@ -1,6 +1,12 @@
 import { findRoleProblems, type RoleProblem } from './database-role-check';
 import type { PrismaRoot } from './prisma-root';
 
+/** Which mode of Stripe a database belongs to, and in live mode the platform's own account there. */
+export interface StripeServerMode {
+  readonly mode: 'test' | 'live';
+  readonly accountId: string | null;
+}
+
 /**
  * The only database access offered to code outside the persistence layer: a connectivity
  * check and the start-up checks. Everything else goes through a module's own
@@ -33,5 +39,20 @@ export class DatabaseProbe {
       { default_transaction_isolation: string }[]
     >`SHOW default_transaction_isolation`;
     return rows[0]?.default_transaction_isolation ?? '';
+  }
+
+  /** The mode of Stripe this database belongs to; null before the first start (ADR-0086 decision 5). */
+  async stripeServerMode(): Promise<StripeServerMode | null> {
+    const rows = await this.root.$queryRaw<
+      StripeServerMode[]
+    >`SELECT mode, account_id AS "accountId" FROM platform.stripe_server_mode`;
+    return rows[0] ?? null;
+  }
+
+  /** Writes it once; a second process that starts at the same time changes nothing. */
+  async recordStripeServerMode({ mode, accountId }: StripeServerMode): Promise<void> {
+    await this.root
+      .$executeRaw`INSERT INTO platform.stripe_server_mode (mode, account_id, recorded_at)
+                   VALUES (${mode}, ${accountId}, now()) ON CONFLICT (only_row) DO NOTHING`;
   }
 }

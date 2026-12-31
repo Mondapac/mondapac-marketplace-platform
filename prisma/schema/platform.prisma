@@ -859,3 +859,20 @@ model ServiceConnectionEvent {
   @@map("service_connection_events")
   @@schema("platform")
 }
+
+/// @market-scope none: one server and one database have one mode of Stripe for every Market (ADR-0086).
+/// The mode of Stripe this database belongs to: one row, written at the first start and compared at
+/// every start (platform/persistence/stripe-server-mode.ts). The application only inserts; the mode
+/// never changes and the row is never deleted (trigger).
+model StripeServerMode {
+  /// Always true (CHECK), so there is one row.
+  onlyRow    Boolean  @id @default(true) @map("only_row")
+  /// `test` or `live` (CHECK).
+  mode       String
+  /// The platform's own Stripe account (acct_); set exactly when the mode is `live`.
+  accountId  String?  @map("account_id")
+  recordedAt DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  @@map("stripe_server_mode")
+  @@schema("platform")
+}

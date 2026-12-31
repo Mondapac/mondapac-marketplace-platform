@@ -579,6 +579,8 @@ nothing else checks a deployed environment.
 | On failure | The process exits non-zero and logs the reason code (with the role or schema name where one applies), never the URL. An error while running the check is a failure too |
 | Test | A `pnpm test:db` case: on the owner connection it refuses, on the application connection it passes (10.4) |
 
+The Stripe mode of the database is a check of its own, after these: section 17.
+
 It refuses when any row below holds. Ali's and Hassan's lists differed; this is their union, the
 stricter list: Hassan's five checks plus Ali's ownership of the database.
 
@@ -1433,3 +1435,24 @@ Migration `20261225189800_platform_service_connections`; models `ServiceConnecti
   row on this table and its TOAST table. The write-ahead log and backups keep the bytes until they expire; nothing in
   them opens without the wrapping key.
 - Small: a handful of rows per service and year. No partition and no retention rule.
+
+## 17. The Stripe mode of the database (ADR-0086 decision 5, 2026-12-31)
+
+Migration `20261225197710_platform_stripe_server_mode`; model `StripeServerMode`; read and written by `DatabaseProbe` only, from
+the start-up self-check `apps/api/src/check-stripe-mode.ts`, after the checks of 10.8.
+
+| Column | Rule |
+|---|---|
+| `only_row` | primary key, always true (CHECK): one row for the whole database |
+| `mode` | `test` or `live`; never changes (trigger) |
+| `account_id` | the platform's own Stripe account; set exactly when the mode is `live` (CHECK) |
+| `recorded_at` | when it was written |
+
+- Written with `INSERT ... ON CONFLICT DO NOTHING` and read again, so processes that start together agree or one of them refuses.
+- `mondapac_app` has `SELECT, INSERT`. No DELETE and no TRUNCATE, for the owner too. The owner may write another account: a planned change
+  (`docs/security/runbooks/stripe-live.md`).
+- The migration marks a database that holds an order, a seller's Stripe account or a Stripe event as `test`: live mode was never on
+  before it. This is the one place where `platform` looks at tables of other modules.
+- No market scope: one server has one Stripe account for every Market.
+- The down is refused on a live database: the migration would mark it as `test` when it is applied again.
+- A copy of a database carries its mode. A copy of a live one cannot serve a test server.

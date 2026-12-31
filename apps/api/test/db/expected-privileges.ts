@@ -317,6 +317,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // docs/design/data/identity.md section 7 (PF 4): a tombstone, no DELETE; the identity
     // columns are frozen by the trigger as well.
+    'platform.stripe_server_mode': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'platform.subject_keys': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['wrapped_key', 'wrapping_key_id', 'rewrapped_at', 'destroyed_at'],
