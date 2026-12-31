@@ -9,6 +9,7 @@ import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared
 import { AppModule } from '../../src/app.module';
 import { AuditCheckRecorder, NO_PLACE } from '../../src/platform/audit/audit-check-recorder';
 import { AuditCheckRunner } from '../../src/platform/audit/audit-check-runner';
+import { RUN_ABANDONED_AFTER } from '../../src/platform/audit/audit-finding-policy';
 import {
   AUDIT_CHECK_STORE,
   type AuditCheckStore,
@@ -173,6 +174,24 @@ describe('the results of the audit check', () => {
       );
       return rows.map(({ line }) => line);
     }
+    /** Until another session waits for a lock the owner's open transaction holds. */
+    async function waitForLock(): Promise<void> {
+      const watcher = new Client({ connectionString: ownerTestDatabaseUrl() });
+      await watcher.connect();
+      try {
+        for (let tries = 0; tries < 200; tries += 1) {
+          const { rows } = await watcher.query(
+            `SELECT 1 FROM pg_locks WHERE NOT granted AND pid <> pg_backend_pid()
+                AND transactionid IS NOT NULL`,
+          );
+          if (rows.length > 0) return;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        throw new Error('nobody waited');
+      } finally {
+        await watcher.end();
+      }
+    }
     const ask = () =>
       unitOfWork.run(market, async () =>
         ok(
@@ -312,7 +331,7 @@ describe('the results of the audit check', () => {
       await unitOfWork.run(market, async () => {
         const run = { kind: 'full', trigger: 'schedule', requestedBy: null } as const;
         const startedAt = clock.now();
-        return ok(await store.begin(market, { id: dead, ...run, startedAt }, startedAt));
+        return ok(await store.begin(market, { id: dead, ...run, startedAt }, RUN_ABANDONED_AFTER));
       });
       later({ minutes: 14 });
       await runner.scheduled(context);
@@ -323,8 +342,136 @@ describe('the results of the audit check', () => {
         'full schedule complete',
         'incremental schedule complete',
         'full schedule abandoned',
-        'incremental schedule complete',
+        'full schedule complete',
       ]);
+      // Somebody hears of the dead one, once; the full check after it closes the finding.
+      expect(await events()).toEqual(['verify-incomplete 1 s2']);
+      expect(await findings()).toEqual(['audit.verify.incomplete cleared']);
+    });
+
+    it('never takes over a run whose process is only a little ahead', async () => {
+      const begin = (last: string, startedAt: Temporal.Instant) =>
+        unitOfWork.run(market, async () =>
+          ok(
+            await store.begin(
+              market,
+              {
+                id: `01990000-0000-7000-8000-0000000000${last}` as Id<'AuditCheckRun'>,
+                kind: 'full',
+                trigger: 'schedule',
+                requestedBy: null,
+                startedAt,
+              },
+              RUN_ABANDONED_AFTER,
+            ),
+          ),
+        );
+      await begin('d2', clock.now().add({ milliseconds: 200 }));
+      await expect(begin('d3', clock.now())).resolves.toMatchObject({
+        value: { began: false, abandoned: 0 },
+      });
+      expect(await runs()).toEqual(['full schedule running']);
+    });
+
+    it('opens a finding again that another process clears at the same moment', async () => {
+      const lagging = 'audit.seal.lagging' as const;
+      await recorder.see(context, lagging, [], null);
+      const id = (await owner.query<{ id: string }>('SELECT id FROM platform.audit_check_findings'))
+        .rows[0]!.id;
+      later({ minutes: 20 });
+      await owner.query('BEGIN');
+      await owner.query(
+        `UPDATE platform.audit_check_findings SET state = 'cleared', cleared_at = now() WHERE id = $1`,
+        [id],
+      );
+      // It reads the finding as open and waits for the row; then the other one commits.
+      const seen = recorder.see(context, lagging, [], null);
+      await waitForLock();
+      await owner.query('COMMIT');
+      await seen;
+      expect(await findings()).toEqual([`${lagging} open`]);
+      expect(await events()).toEqual(['seal-lagging 1 s2', 'seal-lagging 1 s2']);
+    });
+
+    it('opens a cleared finding again although its last sight lies ahead of the clock', async () => {
+      const see = () => recorder.see(context, 'audit.seal.lagging', [], null);
+      await see();
+      const ahead = new Date(clock.now().add({ hours: 1 }).epochMilliseconds);
+      await owner.query(
+        `UPDATE platform.audit_check_findings SET state = 'cleared', cleared_at = $1, last_seen_at = $1`,
+        [ahead],
+      );
+      await see();
+      expect(await findings()).toEqual(['audit.seal.lagging open']);
+      expect(await events()).toHaveLength(2);
+      const { rows } = await owner.query('SELECT last_seen_at FROM platform.audit_check_findings');
+      expect(rows).toEqual([{ last_seen_at: ahead }]);
+    });
+
+    it('checks in full after a check that did not complete, and only that one clears it', async () => {
+      await runner.scheduled(context);
+      later({ hours: 1 });
+      answer = { complete: false, anchors: 'unreadable' };
+      await runner.scheduled(context);
+      expect(await findings()).toEqual(['audit.anchor.unreadable open']);
+      later({ hours: 1 });
+      answer = { anchors: 'read' };
+      await runner.scheduled(context);
+      expect(modes).toEqual(['full', 'incremental', 'full']);
+      expect(await findings()).toEqual(['audit.anchor.unreadable cleared']);
+    });
+
+    it('leaves the other Market alone', async () => {
+      const other = testCallContext(
+        testMarketContext(code === 'AU' ? 'ZZ' : 'AU', PLATFORM_TENANT_ID),
+        'system',
+      );
+      const same = { findings: [found('audit.row.mismatch', 3n, 1)] };
+      answer = same;
+      await runner.scheduled(other);
+      await runner.scheduled(context);
+      later({ hours: 25 });
+      answer = {};
+      await ask();
+      await runner.requested(other);
+      expect(modes).toHaveLength(2);
+      await runner.requested(context);
+      expect(await findings()).toEqual(['audit.row.mismatch 3 cleared']);
+      const { rows } = await owner.query(
+        `SELECT state, alerted_at = first_seen_at AS once FROM platform.audit_check_findings
+          WHERE market_id = $1`,
+        [other.market.marketId],
+      );
+      expect(rows).toEqual([{ state: 'open', once: true }]);
+    });
+
+    it("gives the API's login no way to write or close a result", async () => {
+      const api = new Client({ connectionString: testDatabaseUrl() });
+      await api.connect();
+      try {
+        const values = `'01990000-0000-7000-8000-0000000000e1', '${code}', 'default', '${ADMIN}'`;
+        const columns = 'id, market_id, tenant_id, requested_by, requested_at';
+        const into = 'INSERT INTO platform.audit_check_requests';
+        const refused = { code: '42501' };
+        await expect(
+          api.query(`${into} (${columns}, closed_at) VALUES (${values}, now(), now())`),
+        ).rejects.toMatchObject(refused);
+        for (const statement of [
+          `UPDATE platform.audit_check_findings SET state = 'open'`,
+          `UPDATE platform.audit_check_runs SET state = 'complete'`,
+          'DELETE FROM platform.audit_check_findings',
+          'INSERT INTO platform.audit_check_runs DEFAULT VALUES',
+          'INSERT INTO platform.audit_check_findings DEFAULT VALUES',
+        ]) {
+          await expect(api.query(statement)).rejects.toMatchObject(refused);
+        }
+        // A time no Date can hold would stop every read of the page.
+        await expect(
+          api.query(`${into} (${columns}) VALUES (${values}, 'infinity')`),
+        ).rejects.toMatchObject({ constraint: 'audit_check_requests_requested_at_check' });
+      } finally {
+        await api.end();
+      }
     });
 
     it('runs a requested check once, in full, and at most one an hour', async () => {

@@ -13,7 +13,7 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { auditIntegrityState } from '../domain/audit-integrity';
-import type { AuditIntegrityDependencies } from './audit-integrity-flow';
+import { requestAuditCheck, type AuditIntegrityDependencies } from './audit-integrity-flow';
 import { RequestAuditCheck } from './use-cases/request-audit-check.use-case';
 import { ViewAuditIntegrity } from './use-cases/view-audit-integrity.use-case';
 
@@ -45,6 +45,7 @@ const run = (hoursAgo: number, extra: Partial<AuditCheckRunView> = {}): AuditChe
 });
 const reading = (extra: Partial<AuditCheckReading> = {}): AuditCheckReading => ({
   last: run(1),
+  lastEnded: run(1),
   lastComplete: run(1),
   lastCompleteFull: run(20),
   openRequest: null,
@@ -62,8 +63,18 @@ describe('the state of the audit check', () => {
       { last: run(0, { state: 'running' }) },
       'nothing-found',
     ],
-    ['the last check failed', { last: failed }, 'unfinished'],
-    ['the last check was cut off', { last: run(0, { state: 'abandoned' }) }, 'unfinished'],
+    ['the last check failed', { last: failed, lastEnded: failed }, 'unfinished'],
+    ['the last check was cut off', { lastEnded: run(0, { state: 'abandoned' }) }, 'unfinished'],
+    [
+      'a check under way after one that was cut off',
+      { last: run(0, { state: 'running' }), lastEnded: run(1, { state: 'abandoned' }) },
+      'unfinished',
+    ],
+    [
+      'a check still running after an hour, the one before it clean',
+      { last: run(1, { state: 'running' }), lastEnded: run(2) },
+      'unfinished',
+    ],
     ['no check yet', { last: null, lastComplete: null, lastCompleteFull: null }, 'never'],
     [
       'only a first check that failed',
@@ -157,6 +168,19 @@ describe.each([['AU'], ['ZZ']] as const)('the checks of the audit log in market 
     expect(written).toEqual([
       { action: 'security.audit-integrity.check-requested', targetId: REQUEST },
     ]);
+  });
+
+  it('refuses anybody who is not an admin acting as themselves', async () => {
+    const seller = testAuthenticatedActor(market, {
+      population: 'seller',
+      accountId: ADMIN,
+      sessionId: id<'Session'>(0x62),
+      sellerId: id<'Seller'>(0x63),
+    });
+    await expect(
+      requestAuditCheck(deps, testCallContext(market, seller, 'audit-integrity-spec')),
+    ).resolves.toEqual({ ok: false, error: { code: 'access.denied' } });
+    expect(requests).toEqual([]);
   });
 
   it('refuses a second request within the hour, while one is open, and in a race', async () => {

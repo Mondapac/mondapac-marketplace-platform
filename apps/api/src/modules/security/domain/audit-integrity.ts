@@ -18,6 +18,8 @@ export type AuditIntegrityState = (typeof AUDIT_INTEGRITY_STATES)[number];
 /** A full check runs once a day, one from the last checkpoint every hour; each with some room. */
 export const FULL_CHECK_OVERDUE_AFTER = Temporal.Duration.from({ hours: 26 });
 export const CHECK_OVERDUE_AFTER = Temporal.Duration.from({ hours: 3 });
+/** A check ends within 10 minutes; one that still runs after this long died. */
+export const CHECK_DEAD_AFTER = Temporal.Duration.from({ minutes: 15 });
 
 interface Run {
   readonly startedAt: Temporal.Instant;
@@ -27,6 +29,7 @@ interface Run {
 export function auditIntegrityState(
   reading: {
     readonly last: Run | null;
+    readonly lastEnded: Run | null;
     readonly lastComplete: Run | null;
     readonly lastCompleteFull: Run | null;
     readonly openFindings: Readonly<Record<string, number>>;
@@ -34,7 +37,7 @@ export function auditIntegrityState(
   now: Temporal.Instant,
 ): AuditIntegrityState {
   if (Object.values(reading.openFindings).some((count) => count > 0)) return 'findings';
-  const { last, lastComplete, lastCompleteFull } = reading;
+  const { last, lastEnded, lastComplete, lastCompleteFull } = reading;
   if (last === null || lastComplete === null || lastCompleteFull === null) return 'never';
   const olderThan = (run: Run, limit: Temporal.Duration) =>
     Temporal.Instant.compare(run.startedAt.add(limit), now) < 0;
@@ -44,6 +47,7 @@ export function auditIntegrityState(
   ) {
     return 'overdue';
   }
-  // A check under way does not spoil the result of the one before it.
-  return last.state === 'complete' || last.state === 'running' ? 'nothing-found' : 'unfinished';
+  // A check under way neither spoils nor improves the result of the one before it.
+  const dead = last.state === 'running' && olderThan(last, CHECK_DEAD_AFTER);
+  return !dead && lastEnded?.state === 'complete' ? 'nothing-found' : 'unfinished';
 }

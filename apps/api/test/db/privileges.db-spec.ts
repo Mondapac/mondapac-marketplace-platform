@@ -148,11 +148,15 @@ describe('privileges of the migrated database (docs/design/data/platform.md 10.5
     expect(byObject(granted)).toEqual(expected);
   });
 
-  it('grants column-level UPDATE only, as the map lists it, and never beside table-level UPDATE', async () => {
+  it('grants column-level UPDATE and INSERT as the map lists them, never beside the table-level one', async () => {
     const expected: Record<string, string[]> = {};
     for (const [table, entry] of Object.entries(EXPECTED_PRIVILEGES.tables)) {
       expect(entry.columnUpdate.length > 0 && entry.table.includes('UPDATE')).toBe(false);
       for (const column of entry.columnUpdate) expected[`${table}.${column}`] = ['UPDATE'];
+    }
+    for (const [table, columns] of Object.entries(EXPECTED_PRIVILEGES.columnInsert)) {
+      expect(EXPECTED_PRIVILEGES.tables[table]!.table).not.toContain('INSERT');
+      for (const column of columns) (expected[`${table}.${column}`] ??= []).unshift('INSERT');
     }
 
     const granted = await grants(COLUMN_GRANTS);

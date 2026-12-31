@@ -38,7 +38,7 @@ export class PrismaAuditChecks implements AuditChecks {
     const until = { lte: dateOf(now) };
     const newest = async (where: {
       kind?: AuditCheckKind;
-      state?: AuditCheckRunState;
+      state?: AuditCheckRunState | { not: AuditCheckRunState };
     }): Promise<AuditCheckRunView | null> => {
       const run = await auditTx(market).auditCheckRun.findFirst({
         where: { marketId, startedAt: until, ...where },
@@ -59,6 +59,8 @@ export class PrismaAuditChecks implements AuditChecks {
           };
     };
     const last = await newest({});
+    const lastEnded =
+      last?.state === 'running' ? await newest({ state: { not: 'running' } }) : last;
     const lastComplete = await newest({ state: 'complete' });
     const lastCompleteFull = await newest({ state: 'complete', kind: 'full' });
     const columns = { requestedBy: true, requestedAt: true } as const;
@@ -86,6 +88,7 @@ export class PrismaAuditChecks implements AuditChecks {
     }
     return {
       last,
+      lastEnded,
       lastComplete,
       lastCompleteFull,
       openRequest:

@@ -29,7 +29,7 @@
     "payloadEquals": {
       "severity": "s1"
     },
-    "lookback": "PT1H"
+    "lookback": "PT24H"
   },
   {
     "code": "payout-account-changes-burst",
@@ -124,7 +124,7 @@
     "payloadEquals": {
       "severity": "s2"
     },
-    "lookback": "PT1H"
+    "lookback": "PT24H"
   },
   {
     "code": "retired-category-relaxing-policy",

@@ -138,12 +138,17 @@ ALTER TABLE "platform"."audit_check_findings"
 
 ALTER TABLE "platform"."audit_check_requests"
   ADD CONSTRAINT "audit_check_requests_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),
-  ADD CONSTRAINT "audit_check_requests_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$');
+  ADD CONSTRAINT "audit_check_requests_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$'),
+  -- The API's login writes this one: a time no Date can hold would stop every read (Hassan).
+  ADD CONSTRAINT "audit_check_requests_requested_at_check"
+    CHECK ("requested_at" >= '2000-01-01 00:00:00+00' AND "requested_at" < '10000-01-01 00:00:00+00');
 
 -- The API reads everything and writes one thing: a request. The worker writes the results.
 -- mondapac_worker is a member of mondapac_app, so it has the first two grants as well.
 GRANT SELECT ON TABLE "platform"."audit_check_runs", "platform"."audit_check_findings", "platform"."audit_check_requests" TO "mondapac_app";
-GRANT INSERT ON TABLE "platform"."audit_check_requests" TO "mondapac_app";
+-- Not run_id and closed_at: the API can ask, and never say that a request was answered.
+GRANT INSERT ("id", "market_id", "tenant_id", "requested_by", "requested_at")
+  ON TABLE "platform"."audit_check_requests" TO "mondapac_app";
 GRANT INSERT ON TABLE "platform"."audit_check_runs", "platform"."audit_check_findings" TO "mondapac_worker";
 GRANT UPDATE ("finished_at", "state", "from_seq", "pinned_head", "seals_checked", "findings", "anchors")
   ON TABLE "platform"."audit_check_runs" TO "mondapac_worker";

@@ -62,14 +62,15 @@ export interface AuditFindingClearance {
  */
 export interface AuditCheckStore {
   /**
-   * Inserts the running row; false when the Market has one already. A running row that started
-   * before `abandonedBefore`, or in the future, is closed as `abandoned` first.
+   * Inserts the running row, unless the Market has one already (`began`). A running row that
+   * started more than `abandonedAfter` before this run is closed as `abandoned` first; so is one
+   * that far in the future, but never one a little ahead, whose process is only faster.
    */
   begin(
     market: MarketContext,
     run: NewAuditCheckRun,
-    abandonedBefore: Temporal.Instant,
-  ): Promise<boolean>;
+    abandonedAfter: Temporal.Duration,
+  ): Promise<{ readonly began: boolean; readonly abandoned: number }>;
 
   /** Closes a running row; false when it is no longer running (closed as abandoned meanwhile). */
   finish(
@@ -81,6 +82,9 @@ export interface AuditCheckStore {
 
   /** When the newest completed full run started, never one dated after `now`. */
   lastCompleteFull(market: MarketContext, now: Temporal.Instant): Promise<Temporal.Instant | null>;
+
+  /** The state of the newest run that did not start after `now`; null without one. */
+  newestState(market: MarketContext, now: Temporal.Instant): Promise<string | null>;
 
   /**
    * Notes that findings of one code are there: a new place is inserted, a known one is seen again,

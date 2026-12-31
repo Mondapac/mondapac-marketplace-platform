@@ -2,7 +2,7 @@
   "id": "FE-20261231-audit-check-results-retention",
   "area": "admin",
   "title": "مدت نگه‌داری نتیجهٔ بررسی‌های گزارش رویدادها",
-  "desc": "جدول‌های audit_check_runs و audit_check_findings و audit_check_requests هنوز پاک‌سازی ندارند. رشدشان کم است (حدود ۹۰۰۰ ردیف در سال برای هر بازار)، ولی باید همان مدت نگه‌داری گزارش رویدادها برایشان اجرا شود.",
+  "desc": "جدول‌های audit_check_runs و audit_check_findings و audit_check_requests هنوز پاک‌سازی ندارند. رشدشان کم است (حدود ۹۰۰۰ ردیف در سال برای هر بازار)، ولی باید همان مدت نگه‌داری گزارش رویدادها برایشان اجرا شود. پیش از پاک‌سازی، برای کلیدهای خارجی first_run_id و run_id ایندکس لازم است.",
   "src": "docs/design/data/platform.md 11.16 (Audit log upgrade، PR 2.1)",
   "date": "2026-12-31",
   "trig": "ساخت پاک‌سازی دوره‌ای گزارش رویدادها",

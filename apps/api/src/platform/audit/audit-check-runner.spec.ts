@@ -20,9 +20,12 @@ function setUp() {
   const clock = new FixedClock(START);
   const units = new FakeUnitOfWork();
   const store = {
-    begin: jest.fn().mockResolvedValue(true),
+    begin: jest.fn().mockResolvedValue({ began: true, abandoned: 0 }),
     finish: jest.fn().mockResolvedValue(true),
     lastCompleteFull: jest.fn().mockResolvedValue(null),
+    newestState: jest.fn().mockResolvedValue(null),
+    openRequest: jest.fn().mockResolvedValue({ id: 'request-1', requestedBy: 'a', runId: null }),
+    requestedRunSince: jest.fn().mockResolvedValue(false),
     see: jest.fn().mockResolvedValue([]),
     alerted: jest.fn().mockResolvedValue(undefined),
     clear: jest.fn().mockResolvedValue(0),
@@ -91,6 +94,51 @@ describe.each(TEST_MARKETS)('the audit check when the database fails, in market 
       severity: 's2',
       count: 1,
     });
+  });
+
+  it('does not check for a request whose run cannot be written: it is asked again in seconds', async () => {
+    const s = setUp();
+    s.store.begin.mockImplementation(gone);
+    await expect(s.runner.requested(context)).rejects.toThrow('database gone');
+    expect(s.verify).not.toHaveBeenCalled();
+  });
+
+  it('keeps and alerts what a check met before it stopped', async () => {
+    const s = setUp();
+    s.verify.mockImplementation((_context, _mode, onFinding) => {
+      (onFinding as (finding: unknown) => void)({ ...broken, marketId: code });
+      return gone();
+    });
+    s.store.see.mockResolvedValue(['finding-1']);
+
+    await expect(s.runner.scheduled(context)).rejects.toThrow('database gone');
+
+    expect(s.events.record.mock.calls.map(([, { code: event }]) => event as string)).toEqual([
+      'chain-broken',
+      'verify-incomplete',
+    ]);
+  });
+
+  it('records the other codes when the database refuses one, the worst first', async () => {
+    const s = setUp();
+    const at = (problem: string) => ({ ...broken, code: problem, marketId: code });
+    s.verify.mockResolvedValue({
+      findings: [at('audit.row.noncanonical'), at('audit.anchor.mismatch'), at('audit.chain.gap')],
+      findingTotals: {},
+      complete: true,
+      anchors: 'read',
+    } as unknown as VerifyReport);
+    s.store.see.mockImplementationOnce(gone);
+
+    await expect(s.runner.scheduled(context)).rejects.toThrow('database gone');
+
+    expect(s.store.see.mock.calls.map(([, problem]) => problem as string)).toEqual([
+      'audit.anchor.mismatch',
+      'audit.chain.gap',
+      'audit.row.noncanonical',
+      'audit.verify.incomplete',
+    ]);
+    expect(s.store.finish).toHaveBeenCalledWith(market, 'run-1', START, { state: 'failed' });
   });
 
   it('keeps what the sealer found until the database takes it, and writes it once', async () => {

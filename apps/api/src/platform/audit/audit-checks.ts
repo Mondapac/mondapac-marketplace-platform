@@ -31,6 +31,8 @@ export interface AuditCheckRequestView {
 /** What the tables say now. A run or request dated after `now` is left out. */
 export interface AuditCheckReading {
   readonly last: AuditCheckRunView | null;
+  /** The newest one that is not running: how the check before a running one ended. */
+  readonly lastEnded: AuditCheckRunView | null;
   readonly lastComplete: AuditCheckRunView | null;
   readonly lastCompleteFull: AuditCheckRunView | null;
   readonly openRequest: AuditCheckRequestView | null;

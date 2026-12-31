@@ -15,6 +15,8 @@ export interface ExpectedPrivileges {
   readonly tables: Readonly<
     Record<string, { readonly table: readonly string[]; readonly columnUpdate: readonly string[] }>
   >;
+  /** The columns `mondapac_app` may INSERT, by table, where it has no table-level INSERT. */
+  readonly columnInsert: Readonly<Record<string, readonly string[]>>;
   /**
    * What `mondapac_worker` holds on top of `mondapac_app`, by table: table-level privileges only.
    * The worker's group is a member of `mondapac_app`, so a right both have stands above, once.
@@ -80,6 +82,16 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'platform.audit_check_runs': ['INSERT'],
   },
   // docs/design/data/platform.md 11.16: the results of the audit check.
+  // 11.16: the API asks for a check; only the worker says that a request was answered.
+  columnInsert: {
+    'platform.audit_check_requests': [
+      'id',
+      'market_id',
+      'requested_at',
+      'requested_by',
+      'tenant_id',
+    ],
+  },
   workerColumnUpdate: {
     'platform.audit_check_findings': [
       'alert_event_id',
@@ -239,7 +251,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // asks for a check.
     'platform.audit_check_runs': { table: ['SELECT'], columnUpdate: [] },
     'platform.audit_check_findings': { table: ['SELECT'], columnUpdate: [] },
-    'platform.audit_check_requests': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'platform.audit_check_requests': { table: ['SELECT'], columnUpdate: [] },
     // SOC package 1 (docs/design/data/platform.md 13): insert-only events; DELETE
     // for the retention job only, which a trigger refuses for a row younger than its floor.
     'platform.security_events': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },

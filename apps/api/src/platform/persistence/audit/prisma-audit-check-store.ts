@@ -38,15 +38,18 @@ export class PrismaAuditCheckStore implements AuditCheckStore {
   async begin(
     market: MarketContext,
     run: NewAuditCheckRun,
-    abandonedBefore: Temporal.Instant,
-  ): Promise<boolean> {
+    abandonedAfter: Temporal.Duration,
+  ): Promise<{ readonly began: boolean; readonly abandoned: number }> {
     const { marketId, tenantId } = market;
     const startedAt = dateOf(run.startedAt);
-    await auditTx(market).auditCheckRun.updateMany({
+    const { count: abandoned } = await auditTx(market).auditCheckRun.updateMany({
       where: {
         marketId,
         state: 'running',
-        OR: [{ startedAt: { lt: dateOf(abandonedBefore) } }, { startedAt: { gt: startedAt } }],
+        OR: [
+          { startedAt: { lt: dateOf(run.startedAt.subtract(abandonedAfter)) } },
+          { startedAt: { gt: dateOf(run.startedAt.add(abandonedAfter)) } },
+        ],
       },
       data: { state: 'abandoned', finishedAt: startedAt },
     });
@@ -66,7 +69,7 @@ export class PrismaAuditCheckStore implements AuditCheckStore {
       ],
       skipDuplicates: true,
     });
-    return count === 1;
+    return { began: count === 1, abandoned };
   }
 
   async finish(
@@ -97,6 +100,15 @@ export class PrismaAuditCheckStore implements AuditCheckStore {
       select: { startedAt: true },
     });
     return run === null ? null : instantOf(run.startedAt);
+  }
+
+  async newestState(market: MarketContext, now: Temporal.Instant): Promise<string | null> {
+    const run = await auditTx(market).auditCheckRun.findFirst({
+      where: { marketId: market.marketId, startedAt: { lte: dateOf(now) } },
+      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+      select: { state: true },
+    });
+    return run?.state ?? null;
   }
 
   async see(
@@ -157,30 +169,36 @@ export class PrismaAuditCheckStore implements AuditCheckStore {
         chainSeq: true,
         auditLogId: true,
         observedHash: true,
-        state: true,
       },
     });
     const known = rows.filter((row) => keys.has(placeKey({ ...row, observed: row.observedHash })));
     const opened = known.filter((row) => mine.has(row.id)).map((row) => row.id);
     const before = known.filter((row) => !mine.has(row.id));
-    const cleared = before.filter((row) => row.state === 'cleared').map((row) => row.id);
-    // `lte`: a clock behind another process's never moves a time back.
-    const seenBefore = { lastSeenAt: { lte: seenAt } };
-    if (cleared.length > 0) {
-      const { count } = await auditTx(market).auditCheckFinding.updateMany({
-        where: { marketId, id: { in: cleared }, state: 'cleared', ...seenBefore },
-        data: { state: 'open', clearedAt: null, lastSeenAt: seenAt, lastRunId: runId },
-      });
-      // Zero: another process opened them again a moment ago, and alerted.
-      if (count > 0) opened.push(...cleared);
-    }
-    const open = before.filter((row) => row.state === 'open').map((row) => row.id);
-    if (open.length > 0) {
+    // The sealer has no run: it leaves the last run that saw the finding.
+    const seenBy = runId === null ? {} : { lastRunId: runId };
+    const ids = before.map((row) => row.id);
+    if (ids.length > 0) {
       await auditTx(market).auditCheckFinding.updateMany({
-        where: { marketId, id: { in: open }, ...seenBefore },
-        // The sealer has no run: it leaves the last run that saw the finding.
-        data: { lastSeenAt: seenAt, ...(runId === null ? {} : { lastRunId: runId }) },
+        // `lte`: a clock behind another process's never moves a time back.
+        where: { marketId, id: { in: ids }, state: 'open', lastSeenAt: { lte: seenAt } },
+        data: { lastSeenAt: seenAt, ...seenBy },
       });
+      // Whatever is cleared now, also by another process since the read above, opens again. Each
+      // statement answers its own rows, so only one process alerts about a finding.
+      const reopen = async (
+        lastSeenAt: { lte: Date } | { gt: Date },
+        data: { lastSeenAt?: Date },
+      ) => {
+        const rows = await auditTx(market).auditCheckFinding.updateManyAndReturn({
+          where: { marketId, id: { in: ids }, state: 'cleared', lastSeenAt },
+          data: { state: 'open', clearedAt: null, ...data, ...seenBy },
+          select: { id: true },
+        });
+        opened.push(...rows.map((row) => row.id));
+      };
+      await reopen({ lte: seenAt }, { lastSeenAt: seenAt });
+      // Last seen by a clock ahead of this one: it opens all the same and keeps that time.
+      await reopen({ gt: seenAt }, {});
     }
     return opened;
   }

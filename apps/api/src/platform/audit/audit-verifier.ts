@@ -141,7 +141,12 @@ export class AuditVerifier {
     private readonly anchorSource: AnchorSource | null = null,
   ) {}
 
-  async verify(context: CallContext, mode: VerifyMode): Promise<VerifyReport> {
+  /** `onFinding` gets every listed finding as it is met, so an error later on does not lose it. */
+  async verify(
+    context: CallContext,
+    mode: VerifyMode,
+    onFinding?: (finding: AuditFinding) => void,
+  ): Promise<VerifyReport> {
     const market = context.market;
     const marketId = market.marketId;
     const epoch = CURRENT_EPOCH;
@@ -157,6 +162,7 @@ export class AuditVerifier {
       const finding = { code, marketId, epoch: findingEpoch, chainSeq, auditLogId, observed };
       findings.push(finding);
       logAuditAlert(this.logger, code, finding);
+      onFinding?.(finding);
     };
     /** Reports a bounded read's results; a full read means the total is a lower bound. */
     const findAll = <T>(code: AuditAlertCode, items: readonly T[], each: (item: T) => void) => {
@@ -383,7 +389,8 @@ export class AuditVerifier {
             anchor !== undefined &&
             (atSeq === null || anchor.versions[0] !== chainHashText(atSeq))
           ) {
-            find('audit.anchor.mismatch', seal.chainSeq, seal.auditLogId);
+            // Without the audit id, as the sealer names it: one problem, one finding (8.1).
+            find('audit.anchor.mismatch', seal.chainSeq, null);
           }
           anchorsBySeq.delete(seal.chainSeq);
         }
@@ -420,7 +427,7 @@ export class AuditVerifier {
         this.store.sealsBetween(market, epoch, chainSeq, chainSeq, 1),
       );
       if (stored === undefined || anchor.versions[0] !== chainHashText(stored.seal.chainHash)) {
-        find('audit.anchor.mismatch', chainSeq, stored?.seal.auditLogId ?? null);
+        find('audit.anchor.mismatch', chainSeq, null);
       }
     }
 
