@@ -174,6 +174,19 @@ export class InMemorySecurityAlerts implements SecurityAlertRepository {
     return Promise.resolve(this.#of(market).filter((alert) => ids.includes(alert.id)));
   }
 
+  idsByEvent(market: MarketContext, rules: readonly string[], eventIds: readonly string[]) {
+    return Promise.resolve(
+      new Map(
+        this.#of(market)
+          .filter(
+            ({ rule, keyType, keyValue }) =>
+              rules.includes(rule) && keyType === 'event' && eventIds.includes(keyValue),
+          )
+          .map((alert) => [alert.keyValue, alert.id]),
+      ),
+    );
+  }
+
   findLive(market: MarketContext, rule: string, keyType: AlertKeyType, keyValue: string) {
     return Promise.resolve(
       this.#of(market).find(

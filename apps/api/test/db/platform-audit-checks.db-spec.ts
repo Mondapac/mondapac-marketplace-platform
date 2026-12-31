@@ -7,6 +7,7 @@ import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { AppModule } from '../../src/app.module';
+import type { AuditCheckFilter, AuditChecks } from '../../src/platform/audit/audit-checks';
 import { AuditCheckRecorder, NO_PLACE } from '../../src/platform/audit/audit-check-recorder';
 import { AuditCheckRunner } from '../../src/platform/audit/audit-check-runner';
 import { RUN_ABANDONED_AFTER } from '../../src/platform/audit/audit-finding-policy';
@@ -523,6 +524,221 @@ describe('the results of the audit check', () => {
       await runner.requested(context);
       expect(modes).toHaveLength(1);
       await expect(ask()).resolves.toMatchObject({ value: true });
+    });
+
+    describe('the list of checks', () => {
+      const none = {
+        ...{ from: null, to: null, kind: null, trigger: null, copy: null },
+        ...{ found: null, states: null, codes: null, about: null },
+      } as const;
+      const list = async (
+        filter: Partial<AuditCheckFilter> = {},
+        page: Partial<Parameters<AuditChecks['list']>[2]> = {},
+        by = market,
+      ) => {
+        const result = await unitOfWork.run(
+          by,
+          async () =>
+            ok(
+              await checks.list(
+                by,
+                { ...none, deadBefore: clock.now().subtract({ minutes: 15 }), ...filter },
+                {
+                  sort: 'started',
+                  direction: 'desc',
+                  offset: 0,
+                  limit: 50,
+                  counted: true,
+                  ...page,
+                },
+              ),
+            ),
+          { readOnly: true },
+        );
+        if (!result.ok || result.value === 'too-wide') throw new Error('no list');
+        const { rows, total } = result.value;
+        const hours = rows.map(({ startedAt }) => start.until(startedAt).total({ unit: 'hours' }));
+        return { hours, rows, total };
+      };
+      const hoursOf = async (filter: Partial<AuditCheckFilter>) => (await list(filter)).hours;
+
+      /** Hours 0 to 6: clean, a finding seen at 1, 2 and 3, a failure, a requested one, a dead one. */
+      beforeEach(async () => {
+        const takesTime = () => {
+          later({ seconds: 10 });
+          return Promise.resolve();
+        };
+        during = takesTime;
+        const at = (hour: number) => clock.set(start.add({ hours: hour }));
+        await runner.scheduled(context);
+        answer = {
+          findings: [found('audit.row.mismatch', 3n, 1), found('audit.row.unsealed', null)],
+        };
+        for (const hour of [1, 2, 3]) {
+          at(hour);
+          await runner.scheduled(context);
+        }
+        at(4);
+        answer = new Error('stopped');
+        await expect(runner.scheduled(context)).rejects.toThrow('stopped');
+        at(5);
+        answer = {};
+        await ask();
+        await runner.requested(context);
+        at(6);
+        jest.spyOn(store, 'finish').mockRejectedValueOnce(new Error('killed'));
+        during = () => Promise.reject(new Error('killed'));
+        await expect(runner.scheduled(context)).rejects.toThrow('killed');
+      });
+
+      it('pages, counts and sorts, an empty number last, and shows another Market nothing', async () => {
+        const all = await list();
+        expect(all).toMatchObject({ hours: [6, 5, 4, 3, 2, 1, 0], total: 7 });
+        expect(all.rows.map(({ findings: n }) => n)).toEqual([null, 0, null, 2, 2, 2, 0]);
+        await expect(list({}, { offset: 2, limit: 2, counted: false })).resolves.toMatchObject({
+          hours: [4, 3],
+          total: null,
+        });
+        const byFindings = await list({}, { sort: 'findings' });
+        expect(byFindings.hours).toEqual([3, 2, 1, 5, 0, 6, 4]);
+        expect((await list({}, { sort: 'records', direction: 'asc' })).hours.slice(-2)).toEqual([
+          6, 4,
+        ]);
+        const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', PLATFORM_TENANT_ID);
+        await expect(list({}, {}, other)).resolves.toMatchObject({ rows: [], total: 0 });
+      });
+
+      it('meets every condition', async () => {
+        const at = (hours: number) => start.add({ hours });
+        expect(await hoursOf({ from: at(2), to: at(4) })).toEqual([3, 2]);
+        expect(await hoursOf({ kind: 'incremental' })).toEqual([6, 4, 3, 2, 1]);
+        expect(await hoursOf({ kind: 'full' })).toEqual([5, 0]);
+        expect(await hoursOf({ trigger: 'request' })).toEqual([5]);
+        expect(await hoursOf({ copy: 'not-set-up' })).toEqual([5, 3, 2, 1, 0]);
+        expect(await hoursOf({ found: true })).toEqual([3, 2, 1]);
+        expect(await hoursOf({ states: ['complete'], found: false })).toEqual([5, 0]);
+        // A check that says running is running for 15 minutes; then it died.
+        expect(await hoursOf({ states: ['running'] })).toEqual([6]);
+        expect(await hoursOf({ states: ['failed', 'abandoned'] })).toEqual([4]);
+        later({ minutes: 16 });
+        expect(await hoursOf({ states: ['running'] })).toEqual([]);
+        expect(await hoursOf({ states: ['failed', 'abandoned'] })).toEqual([6, 4]);
+      });
+
+      it('finds the checks that ran while a finding was open, also the one in the middle', async () => {
+        expect(await hoursOf({ codes: ['audit.row.mismatch'] })).toEqual([3, 2, 1]);
+        expect(await hoursOf({ codes: ['audit.chain.gap'] })).toEqual([]);
+        expect(await hoursOf({ about: { chainSeq: 3n } })).toEqual([3, 2, 1]);
+        expect(await hoursOf({ about: { chainSeq: 4n } })).toEqual([]);
+        expect(await hoursOf({ about: { id: ROW } })).toEqual([3, 2, 1]);
+        const [newest] = (await list()).rows;
+        expect(await hoursOf({ about: { id: newest!.id } })).toEqual([6]);
+        const from = start.add({ hours: 2 });
+        expect(await hoursOf({ codes: ['audit.row.mismatch'], from })).toEqual([3, 2]);
+        expect(
+          await hoursOf({ codes: ['audit.row.mismatch'], about: { id: ROW }, to: from }),
+        ).toEqual([1]);
+      });
+
+      it('answers too-wide for findings in more spans of time than it reads', async () => {
+        await owner.query(
+          `INSERT INTO platform.audit_check_findings
+             (id, market_id, tenant_id, code, chain_seq, state, first_seen_at, last_seen_at, cleared_at)
+           SELECT gen_random_uuid(), $1, $2, 'audit.seal.late-row', n, 'cleared', t, t, t
+             FROM generate_series(1, 501) n, LATERAL (SELECT $3::timestamptz + n * interval '1 minute') s(t)`,
+          [code, PLATFORM_TENANT_ID, new Date(start.epochMilliseconds)],
+        );
+        await expect(list({ codes: ['audit.seal.late-row'] })).rejects.toThrow('no list');
+        const to = start.add({ hours: 2 });
+        expect(await hoursOf({ codes: ['audit.seal.late-row'], to })).toEqual([1]);
+      });
+
+      it('opens a check with the findings of its time, the worst first', async () => {
+        const middle = (await list()).rows[4]!;
+        const read = async (limit: number) => {
+          const result = await unitOfWork.run(
+            market,
+            async () => ok(await checks.findingsDuring(market, middle, limit)),
+            { readOnly: true },
+          );
+          if (!result.ok) throw new Error('no findings');
+          return result.value;
+        };
+        await owner.query(
+          `INSERT INTO platform.audit_check_findings
+             (id, market_id, tenant_id, code, state, first_seen_at, last_seen_at)
+           VALUES (gen_random_uuid(), $1, $2, 'audit.seal.lagging', 'open', $3, $4),
+                  (gen_random_uuid(), $1, $2, 'audit.new.code', 'open', $3, $4),
+                  (gen_random_uuid(), $1, $2, 'audit.seal.stalled', 'open', $4, $4)`,
+          [
+            code,
+            PLATFORM_TENANT_ID,
+            new Date(start.epochMilliseconds),
+            new Date(start.add({ hours: 3 }).epochMilliseconds),
+          ],
+        );
+        const { findings: during, total } = await read(100);
+        expect(total).toBe(4);
+        expect(during.map((one) => one.severity)).toEqual(['s1', 's1', 's1', 's2']);
+        expect(during.map((one) => one.code)).toEqual(
+          expect.arrayContaining(['audit.row.mismatch', 'audit.row.unsealed', 'audit.new.code']),
+        );
+        const mismatch = during.find((one) => one.code === 'audit.row.mismatch')!;
+        expect(mismatch).toMatchObject({
+          chainSeq: 3n,
+          open: false,
+          alertEventId: expect.any(String),
+        });
+        expect(mismatch.firstRunId).toBe((await list()).rows[5]!.id);
+        await expect(read(2)).resolves.toMatchObject({ total: 4, findings: { length: 2 } });
+
+        const byIds = await unitOfWork.run(
+          market,
+          async () => ok(await checks.byIds(market, [middle.id, ROW])),
+          { readOnly: true },
+        );
+        expect(byIds).toMatchObject({ value: [{ id: middle.id, fromSeq: 1n, pinnedHead: 100n }] });
+      });
+
+      it('counts a full check without the outside copy no longer once there is one', async () => {
+        const lastFull = async (outsideCopy: boolean) => {
+          const result = await unitOfWork.run(
+            market,
+            async () => ok(await store.lastCompleteFull(market, clock.now(), outsideCopy)),
+            { readOnly: true },
+          );
+          return result.ok ? result.value : undefined;
+        };
+        expect((await lastFull(false))?.toString()).toBe(start.add({ hours: 5 }).toString());
+        await expect(lastFull(true)).resolves.toBeNull();
+      });
+
+      it('reads the state of the copy and of the sealing', async () => {
+        const reading = async () => {
+          const result = await unitOfWork.run(
+            market,
+            async () => ok(await checks.read(market, clock.now())),
+            { readOnly: true },
+          );
+          if (!result.ok) throw new Error('no reading');
+          return result.value;
+        };
+        await expect(reading()).resolves.toMatchObject({
+          outsideCopy: { state: 'not-set-up', lastComparedAt: null },
+          sealing: { waiting: expect.any(Number) },
+        });
+        during = () => Promise.resolve();
+        later({ hours: 1 });
+        answer = { outsideCopy: 'read' };
+        await runner.scheduled(context);
+        const compared = clock.now();
+        later({ hours: 1 });
+        answer = { anchorsMissing: 'Gone', outsideCopy: 'incomplete', complete: false };
+        await runner.scheduled(context);
+        const read = await reading();
+        expect(read.outsideCopy).toEqual({ state: 'unreadable', lastComparedAt: compared });
+        expect(read.openCodes).toContain('audit.anchor.unreadable');
+      });
     });
 
     it('keeps a condition of the sealer until it is over for ten minutes', async () => {

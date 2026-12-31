@@ -103,7 +103,7 @@ const CHUNK = 500;
 const NAMES_TIMEOUT_MS = 10_000;
 const logger = new Logger('AuditLogExport');
 
-function parseIds(value: unknown): Result<readonly string[] | null, AuditLogExportFailure> {
+export function parseIds(value: unknown): Result<readonly string[] | null, AuditLogExportFailure> {
   if (value === undefined) return ok(null);
   if (!Array.isArray(value) || value.length === 0) return listQueryInvalid('ids', 'type');
   if (value.length > AUDIT_LOG_EXPORT_MAX_IDS) {
@@ -118,7 +118,7 @@ function parseIds(value: unknown): Result<readonly string[] | null, AuditLogExpo
   return ok([...ids]);
 }
 
-function stepUpFailure(refusal: StepUpRefusal): AuditLogExportFailure {
+export function stepUpFailure(refusal: StepUpRefusal): AuditLogExportFailure {
   if (
     refusal.code === 'second-factor.required' ||
     refusal.code === 'second-factor.enrolment-required'

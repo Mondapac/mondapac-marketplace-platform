@@ -35,7 +35,7 @@ const UNIQUE_VIOLATION = '23505';
  */
 const MIN_TIME = new Date(AUDIT_TIME_RANGE.from.epochMilliseconds);
 const UNTIL_TIME = new Date(AUDIT_TIME_RANGE.until.epochMilliseconds);
-const IN_RANGE = { gte: MIN_TIME, lt: UNTIL_TIME };
+export const IN_RANGE = { gte: MIN_TIME, lt: UNTIL_TIME };
 /** A seal's two time columns in range. */
 const SEAL_TIMES = { sealedAt: IN_RANGE, auditOccurredAt: IN_RANGE };
 
@@ -123,7 +123,7 @@ function checkpointOf(row: CheckpointRow): CheckpointRecord {
 }
 
 /** `(occurred_at, id) > key` in the one-index-range form of DP 11.8, as `AND` parts. */
-function above(key: SealKey) {
+export function above(key: SealKey) {
   const at = dateOf(key.occurredAt);
   return [
     { occurredAt: { gte: at } },
@@ -140,7 +140,7 @@ function atOrBelow(key: SealKey) {
   ];
 }
 
-const ROW_ORDER = [{ occurredAt: 'asc' as const }, { id: 'asc' as const }];
+export const ROW_ORDER = [{ occurredAt: 'asc' as const }, { id: 'asc' as const }];
 
 /**
  * The {@link AuditChainStore} on the audit models of the open unit (`auditTx`), so every

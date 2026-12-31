@@ -216,6 +216,7 @@ const ACTIONS_OF_KIND: Readonly<Record<Exclude<AuditActionKind, 'change'>, reado
     'reporting.own-tax-report.exported',
     'reporting.seller-daily.exported',
     'reporting.seller-tax-report.exported',
+    'security.audit-integrity.exported',
     'security.audit-log.exported',
     'sellers.activity-change-requests.exported',
     'sellers.seller-activity.exported',

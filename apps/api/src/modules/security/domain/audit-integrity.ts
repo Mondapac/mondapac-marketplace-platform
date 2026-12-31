@@ -1,4 +1,9 @@
 import { Temporal } from '@mondapac/shared-kernel';
+import { LAG_ALERT_AFTER } from '../../../platform/audit/audit-chain-policy';
+import type {
+  AuditOutsideCopyReading,
+  AuditSealingReading,
+} from '../../../platform/audit/audit-checks';
 
 /**
  * What the last checks of the audit log say, worst first: `findings` something is open; `never` no
@@ -50,4 +55,69 @@ export function auditIntegrityState(
   // A check under way neither spoils nor improves the result of the one before it.
   const dead = last.state === 'running' && olderThan(last, CHECK_DEAD_AFTER);
   return !dead && lastEnded?.state === 'complete' ? 'nothing-found' : 'unfinished';
+}
+
+/**
+ * How sealing stands: `stopped` it met something it does not pass; `behind` a record waits longer
+ * than it should; `never` nothing was sealed yet and nothing waits; `up-to-date` the rest. Read from
+ * the rows themselves, so it does not need a sealer or a check that runs.
+ */
+export const AUDIT_SEALING_STATES = ['stopped', 'behind', 'never', 'up-to-date'] as const;
+export type AuditSealingState = (typeof AUDIT_SEALING_STATES)[number];
+
+const STOPPED = [
+  'audit.seal.stalled',
+  'audit.seal.duplicate-row',
+  'audit.checkpoint.conflict',
+  'audit.seal.watermark-future',
+];
+
+export function auditSealingState(
+  sealing: AuditSealingReading,
+  openCodes: readonly string[],
+  now: Temporal.Instant,
+): AuditSealingState {
+  if (openCodes.some((code) => STOPPED.includes(code))) return 'stopped';
+  const { oldestWaitingAt, lastSealedAt } = sealing;
+  const late =
+    oldestWaitingAt !== null &&
+    Temporal.Instant.compare(oldestWaitingAt.add(LAG_ALERT_AFTER), now) < 0;
+  if (late || openCodes.includes('audit.seal.lagging')) return 'behind';
+  return lastSealedAt === null ? 'never' : 'up-to-date';
+}
+
+/**
+ * What the checks say about the copy outside the database: `mismatch` it differs from the log;
+ * `unreadable` the last check could not read it; `not-sent` the sealer cannot add to it; `overdue`
+ * the last comparison is too old; `matches` the last comparison found no difference; `unknown` no
+ * check said anything yet.
+ */
+export const AUDIT_OUTSIDE_COPY_STATES = [
+  'mismatch',
+  'unreadable',
+  'not-sent',
+  'overdue',
+  'matches',
+  'not-set-up',
+  'unknown',
+] as const;
+export type AuditOutsideCopyState = (typeof AUDIT_OUTSIDE_COPY_STATES)[number];
+
+export function auditOutsideCopyState(
+  copy: AuditOutsideCopyReading,
+  openCodes: readonly string[],
+  now: Temporal.Instant,
+): AuditOutsideCopyState {
+  if (openCodes.includes('audit.anchor.mismatch')) return 'mismatch';
+  if (copy.state === null) return 'unknown';
+  if (copy.state === 'not-set-up') return 'not-set-up';
+  if (copy.state === 'unreadable' || openCodes.includes('audit.anchor.unreadable')) {
+    return 'unreadable';
+  }
+  if (openCodes.includes('audit.anchor.failed')) return 'not-sent';
+  const { lastComparedAt } = copy;
+  return lastComparedAt === null ||
+    Temporal.Instant.compare(lastComparedAt.add(CHECK_OVERDUE_AFTER), now) < 0
+    ? 'overdue'
+    : 'matches';
 }

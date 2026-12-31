@@ -585,19 +585,62 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
     ]);
   });
 
-  it('alerts audit.seal.lagging when the oldest settled unsealed row is older than 15 minutes', async () => {
-    const s = setUp();
-    const old = rowAt(market, START.subtract({ minutes: 16 }));
-    s.store.addRow(old);
+  describe('lag (7.1 step 7)', () => {
+    const minutes = (count: number) => Temporal.Duration.from({ minutes: count });
+    const lagging = () => alertsOf(errors, 'audit.seal.lagging');
 
-    await s.sealer.run(context);
+    it('alerts when the oldest settled unsealed row is older than 15 minutes', async () => {
+      const s = setUp();
+      await s.sealer.run(context);
+      const old = rowAt(market, START.subtract({ minutes: 16 }));
+      s.store.addRow(old);
+      await s.sealer.run(context);
+      expect(lagging()).toEqual([
+        expect.objectContaining({ marketId: code, auditLogId: old.id, alert: true }),
+      ]);
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 14 })));
+      await s.sealer.run(context);
+      expect(lagging()).toHaveLength(1);
+    });
 
-    expect(alertsOf(errors, 'audit.seal.lagging')).toEqual([
-      expect.objectContaining({ marketId: code, auditLogId: old.id }),
-    ]);
-    s.store.addRow(rowAt(market, START.subtract({ minutes: 14 })));
-    await s.sealer.run(context);
-    expect(alertsOf(errors, 'audit.seal.lagging')).toHaveLength(1);
+    it('does not alert for the rows that waited for the first start, and seals them', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ hours: 72 })));
+      await expect(s.sealer.run(context)).resolves.toMatchObject({ sealed: 1, ended: 'idle' });
+      expect(errors).not.toHaveBeenCalled();
+      expect(s.findings.runs[0]).toMatchObject({ found: [] });
+      expect(s.findings.runs[0]!.over).toContain('audit.seal.lagging');
+      // From then on it is an alert, within the same 15 minutes too.
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 16 })));
+      await s.sealer.run(context);
+      expect(lagging()).toHaveLength(1);
+    });
+
+    it('alerts at the second run when the first could not seal them', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ hours: 72 })));
+      s.store.failNextInsert = new Error('gone');
+      await expect(s.sealer.run(context)).rejects.toThrow('gone');
+      expect(lagging()).toHaveLength(0);
+      await s.sealer.run(context);
+      expect(lagging()).toHaveLength(1);
+    });
+
+    it('alerts 15 minutes after the start when others keep winning the race', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ hours: 72 })));
+      const lose = () => {
+        s.store.failNextInsert = new SealInsertConflictError('position-taken');
+        return s.sealer.run(context);
+      };
+      await expect(lose()).resolves.toMatchObject({ ended: 'lost-race' });
+      s.clock.advance(minutes(14));
+      await lose();
+      expect(lagging()).toHaveLength(0);
+      s.clock.advance(minutes(1));
+      await lose();
+      expect(lagging()).toHaveLength(1);
+    });
   });
 
   describe('conflicts (7.1 "Duplicates", 7.2; Mojtaba F5)', () => {
@@ -778,6 +821,7 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
 
     it('tells what a run found and which conditions a good run ends (PA 8.1)', async () => {
       const s = setUp();
+      await s.sealer.run(context);
       s.anchor.down = true;
       s.store.addRow(rowAt(market, START.subtract({ minutes: 20 })));
       await s.sealer.run(context);
@@ -785,7 +829,7 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
       s.clock.advance(Temporal.Duration.from({ hours: 1 }));
       await s.sealer.run(context);
 
-      const [first, second] = s.findings.runs;
+      const [, first, second] = s.findings.runs;
       const codes = first!.found.map(({ code: found }) => found);
       expect(codes).toContain('audit.seal.lagging');
       expect(codes).toContain('audit.anchor.failed');
@@ -798,7 +842,7 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
       const head = s.store.seals[0]!;
       s.store.seals[0] = { ...head, chainHash: new Uint8Array(32).fill(5) };
       await s.sealer.run(context);
-      expect(s.findings.runs[2]).toEqual({
+      expect(s.findings.runs[3]).toEqual({
         found: [
           {
             code: 'audit.chain.broken',

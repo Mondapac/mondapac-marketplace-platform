@@ -12,7 +12,11 @@ import type { AuditCheckReading, AuditCheckRunView } from '../../../platform/aud
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { auditIntegrityState } from '../domain/audit-integrity';
+import {
+  auditIntegrityState,
+  auditOutsideCopyState,
+  auditSealingState,
+} from '../domain/audit-integrity';
 import { requestAuditCheck, type AuditIntegrityDependencies } from './audit-integrity-flow';
 import { RequestAuditCheck } from './use-cases/request-audit-check.use-case';
 import { ViewAuditIntegrity } from './use-cases/view-audit-integrity.use-case';
@@ -51,6 +55,9 @@ const reading = (extra: Partial<AuditCheckReading> = {}): AuditCheckReading => (
   openRequest: null,
   lastRequestAt: null,
   openFindings: { s1: 0, s2: 0, s3: 0 },
+  openCodes: [],
+  sealing: { lastSealedAt: NOW, waiting: 0, oldestWaitingAt: null },
+  outsideCopy: { state: 'not-set-up', lastComparedAt: null },
   ...extra,
 });
 
@@ -93,6 +100,52 @@ describe('the state of the audit check', () => {
   });
 });
 
+describe('the sealing beside it, read from the rows themselves', () => {
+  const sealing = (waitingMinutes: number | null, sealed = true) => ({
+    lastSealedAt: sealed ? NOW : null,
+    waiting: waitingMinutes === null ? 0 : 3,
+    oldestWaitingAt: waitingMinutes === null ? null : NOW.subtract({ minutes: waitingMinutes }),
+  });
+  it.each<[string, ReturnType<typeof sealing>, string[], string]>([
+    ['nothing waits', sealing(null), [], 'up-to-date'],
+    ['records wait for 15 minutes', sealing(15), [], 'up-to-date'],
+    ['a record waits for longer, whatever a check said', sealing(16), [], 'behind'],
+    ['nothing was ever sealed and a record waits', sealing(16, false), [], 'behind'],
+    ['nothing was sealed yet', sealing(null, false), [], 'never'],
+    ['a check or the sealer said it was behind', sealing(null), ['audit.seal.lagging'], 'behind'],
+    ['the sealer does not go on', sealing(16), ['audit.seal.stalled'], 'stopped'],
+    ['another problem is open', sealing(null), ['audit.row.mismatch'], 'up-to-date'],
+  ])('%s: it is %j', (_case, given, codes, state) => {
+    expect(auditSealingState(given, codes, NOW)).toBe(state);
+  });
+});
+
+describe('the copy outside the database', () => {
+  const read = { state: 'recent' as const, lastComparedAt: NOW.subtract({ hours: 1 }) };
+  it.each<[string, Parameters<typeof auditOutsideCopyState>[0], string[], string]>([
+    ['no check yet', { state: null, lastComparedAt: null }, [], 'unknown'],
+    ['none', { state: 'not-set-up', lastComparedAt: null }, [], 'not-set-up'],
+    ['compared an hour ago', read, [], 'matches'],
+    [
+      'compared too long ago',
+      { ...read, lastComparedAt: NOW.subtract({ hours: 4 }) },
+      [],
+      'overdue',
+    ],
+    ['the last check could not read it', { ...read, state: 'unreadable' }, [], 'unreadable'],
+    ['it could not be read and that is open', read, ['audit.anchor.unreadable'], 'unreadable'],
+    ['the sealer cannot send', read, ['audit.anchor.failed'], 'not-sent'],
+    [
+      'it differs, also when it was taken away',
+      { ...read, state: 'not-set-up' },
+      ['audit.anchor.mismatch'],
+      'mismatch',
+    ],
+  ])('%s: it is %j', (_case, copy, codes, state) => {
+    expect(auditOutsideCopyState(copy, codes, NOW)).toBe(state);
+  });
+});
+
 describe.each([['AU'], ['ZZ']] as const)('the checks of the audit log in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const context = testCallContext(
@@ -117,7 +170,7 @@ describe.each([['AU'], ['ZZ']] as const)('the checks of the audit log in market 
       return Promise.resolve({ allowed: true });
     },
   });
-  const checks: AuditIntegrityDependencies['checks'] = {
+  const checks: Pick<AuditIntegrityDependencies['checks'], 'read' | 'request'> = {
     read: (forMarket) => {
       expect(forMarket.marketId).toBe(code);
       return Promise.resolve(now);
@@ -154,7 +207,12 @@ describe.each([['AU'], ['ZZ']] as const)('the checks of the audit log in market 
     now = reading({ lastRequestAt: NOW.subtract({ minutes: 20 }) });
     await expect(view()).resolves.toMatchObject({
       ok: true,
-      value: { state: 'nothing-found', nextRequestAt: NOW.add({ minutes: 40 }) },
+      value: {
+        state: 'nothing-found',
+        nextRequestAt: NOW.add({ minutes: 40 }),
+        sealing: { state: 'up-to-date', waiting: 0 },
+        outsideCopy: { state: 'not-set-up', lastComparedAt: null },
+      },
     });
     expect(asked).toEqual(['security.audit-integrity.view']);
     now = reading({ lastRequestAt: NOW.subtract({ hours: 1 }) });

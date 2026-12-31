@@ -36,6 +36,8 @@ describe('audit integrity routes', () => {
       openRequest: { requestedBy: 'admin', requestedAt: AT },
       nextRequestAt: AT,
       openFindings: { s1: 0, s2: 0, s3: 0 },
+      sealing: { state: 'behind', lastSealedAt: null, waiting: 2, oldestWaitingAt: AT },
+      outsideCopy: { state: 'matches', lastComparedAt: AT },
     };
     const { controller, headers, response } = controllerWith({ ok: true, value });
     const text = '2026-12-31T10:00:00Z';
@@ -44,6 +46,8 @@ describe('audit integrity routes', () => {
       last: { ...last, startedAt: text },
       openRequest: { requestedBy: 'admin', requestedAt: text },
       nextRequestAt: text,
+      sealing: { ...value.sealing, oldestWaitingAt: text },
+      outsideCopy: { state: 'matches', lastComparedAt: text },
     });
     expect(headers).toEqual({ 'Cache-Control': 'no-store' });
   });

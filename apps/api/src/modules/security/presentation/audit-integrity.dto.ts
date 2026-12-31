@@ -1,7 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { AuditCheckRunView } from '../../../platform/audit/audit-checks';
 import type { AuditIntegrityView } from '../application/use-cases/view-audit-integrity.use-case';
-import { AUDIT_INTEGRITY_STATES } from '../domain/audit-integrity';
+import {
+  AUDIT_INTEGRITY_STATES,
+  AUDIT_OUTSIDE_COPY_STATES,
+  AUDIT_SEALING_STATES,
+} from '../domain/audit-integrity';
 
 export class AuditCheckRunBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
@@ -37,6 +41,31 @@ export class AuditOpenFindingsBody {
   @ApiProperty({ description: 'A record to look at.' }) s3!: number;
 }
 
+export class AuditSealingBody {
+  @ApiProperty({
+    enum: AUDIT_SEALING_STATES,
+    description:
+      'stopped: the sealer met something it does not pass. behind: a record waits over 15 minutes.',
+  })
+  state!: string;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String })
+  lastSealedAt!: string | null;
+  @ApiProperty({ description: 'Records that wait for their seal, counted up to 1000.' })
+  waiting!: number;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String })
+  oldestWaitingAt!: string | null;
+}
+
+export class AuditOutsideCopyBody {
+  @ApiProperty({
+    enum: AUDIT_OUTSIDE_COPY_STATES,
+    description: 'matches: the last comparison found no difference, no more than that.',
+  })
+  state!: string;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String })
+  lastComparedAt!: string | null;
+}
+
 export class AuditIntegrityBody {
   @ApiProperty({
     enum: AUDIT_INTEGRITY_STATES,
@@ -59,6 +88,8 @@ export class AuditIntegrityBody {
   })
   nextRequestAt!: string | null;
   @ApiProperty({ type: AuditOpenFindingsBody }) openFindings!: AuditOpenFindingsBody;
+  @ApiProperty({ type: AuditSealingBody }) sealing!: AuditSealingBody;
+  @ApiProperty({ type: AuditOutsideCopyBody }) outsideCopy!: AuditOutsideCopyBody;
 }
 
 export class AuditCheckRequestedBody {
@@ -90,5 +121,15 @@ export function auditIntegrityBody(view: AuditIntegrityView): AuditIntegrityBody
           },
     nextRequestAt: view.nextRequestAt?.toString() ?? null,
     openFindings: { ...view.openFindings },
+    sealing: {
+      state: view.sealing.state,
+      lastSealedAt: view.sealing.lastSealedAt?.toString() ?? null,
+      waiting: view.sealing.waiting,
+      oldestWaitingAt: view.sealing.oldestWaitingAt?.toString() ?? null,
+    },
+    outsideCopy: {
+      state: view.outsideCopy.state,
+      lastComparedAt: view.outsideCopy.lastComparedAt?.toString() ?? null,
+    },
   };
 }

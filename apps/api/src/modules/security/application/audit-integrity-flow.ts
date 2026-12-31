@@ -10,7 +10,14 @@ import { REQUESTED_CHECK_EVERY } from '../../../platform/audit/audit-finding-pol
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { AuditCheckRequested } from '../domain/audit';
-import { auditIntegrityState, type AuditIntegrityState } from '../domain/audit-integrity';
+import {
+  auditIntegrityState,
+  auditOutsideCopyState,
+  auditSealingState,
+  type AuditIntegrityState,
+  type AuditOutsideCopyState,
+  type AuditSealingState,
+} from '../domain/audit-integrity';
 import { adminAccountId } from './respond-flow';
 
 // The state of the audit check and "Check now" (platform-audit.md 8.1). What is shown is a report
@@ -34,6 +41,11 @@ export interface AuditIntegrityView {
   /** When a check may be asked for again; null: now, or as soon as the open request is done. */
   readonly nextRequestAt: Temporal.Instant | null;
   readonly openFindings: AuditCheckReading['openFindings'];
+  readonly sealing: AuditCheckReading['sealing'] & { readonly state: AuditSealingState };
+  readonly outsideCopy: {
+    readonly state: AuditOutsideCopyState;
+    readonly lastComparedAt: Temporal.Instant | null;
+  };
 }
 
 export type AuditIntegrityFailure = { readonly code: 'access.denied' };
@@ -60,7 +72,7 @@ export async function viewAuditIntegrity(
     { readOnly: true },
   );
   if (!read.ok) throw new Error('security.view-audit-integrity: the read failed');
-  const { last, lastComplete, lastCompleteFull, openRequest, openFindings } = read.value;
+  const { last, lastComplete, lastCompleteFull, openRequest, openFindings, openCodes } = read.value;
   return ok({
     state: auditIntegrityState(read.value, now),
     last,
@@ -69,6 +81,14 @@ export async function viewAuditIntegrity(
     openRequest,
     nextRequestAt: nextRequestAt(read.value, now),
     openFindings,
+    sealing: {
+      ...read.value.sealing,
+      state: auditSealingState(read.value.sealing, openCodes, now),
+    },
+    outsideCopy: {
+      state: auditOutsideCopyState(read.value.outsideCopy, openCodes, now),
+      lastComparedAt: read.value.outsideCopy.lastComparedAt,
+    },
   });
 }
 

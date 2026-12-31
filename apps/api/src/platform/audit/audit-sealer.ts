@@ -85,6 +85,11 @@ type AnchoredHead = Pick<SealRecord, 'epoch' | 'chainSeq' | 'chainHash' | 'hashV
 
 /** What the sealer remembers of a Market between runs: in memory, per worker process. */
 interface MarketState {
+  /**
+   * Set while this process seals what waited before it started: until a run ends that left nothing
+   * for the next one, and no longer than this. Null after that.
+   */
+  catchUpUntil: Temporal.Instant | null;
   /** The last late-row scan; null until the first run of this process (F3). */
   lateScanAt: Temporal.Instant | null;
   /** The UTC date of the last heartbeat this process sent. */
@@ -165,7 +170,9 @@ type BatchOutcome =
  *    passed since the last one of this process (or it wrote none yet); sent to the `AnchorSink` after commit.
  *    A head that then stays quiet is anchored too, an hour after that checkpoint, with no row.
  * 6. **Heartbeat** of the current head to the `AnchorSink` once per UTC date, with no checkpoint row.
- * 7. **Lag:** `audit.seal.lagging` when the oldest settled unsealed row is older than 15 min.
+ * 7. **Lag:** `audit.seal.lagging` when the oldest settled unsealed row is older than 15 min. Rows
+ *    that waited while no worker ran are no alert for the process that seals them now: a warning
+ *    line, for as long as its runs get through and for 15 minutes at most.
  * 8. **Stalled:** `audit.seal.stalled` when rows wait (on either side of the watermark) and the
  *    head has not moved for 3 consecutive runs.
  *
@@ -200,11 +207,14 @@ export class AuditSealer {
     const over: AuditAlertCode[] = [];
     try {
       const run = await this.runOnce(context, state);
+      // More to seal, or another sealer at the same work: the next run may still be catching up.
+      if (run.ended !== 'time-spent' && run.ended !== 'lost-race') state.catchUpUntil = null;
       if (run.ended === 'idle' || run.ended === 'time-spent') over.push(...SEALER_CONDITIONS);
       if (state.anchorSent && state.failing.size === 0) over.push('audit.anchor.failed');
       return run;
     } catch (error) {
       state.stalledRuns += 1;
+      state.catchUpUntil = null;
       logAuditAlert(this.logger, 'audit.seal.failed', { marketId, epoch: CURRENT_EPOCH });
       // One failed run is a log line; the third in a row is `audit.seal.stalled`, which is kept.
       this.alertStalled(marketId, state, state.lastHeadSeq ?? null);
@@ -413,12 +423,19 @@ export class AuditSealer {
     if (checkLag && rows.length > 0) {
       const oldest = rows[0]!;
       if (Temporal.Instant.compare(oldest.occurredAt.add(LAG_ALERT_AFTER), now) < 0) {
-        logAuditAlert(this.logger, 'audit.seal.lagging', {
-          marketId: market.marketId,
-          epoch,
-          auditLogId: oldest.id,
-        });
-        state.found.push({ code: 'audit.seal.lagging', ...NO_PLACE });
+        const { marketId } = market;
+        const { catchUpUntil } = state;
+        if (catchUpUntil !== null && Temporal.Instant.compare(now, catchUpUntil) < 0) {
+          const oldestAt = oldest.occurredAt.toString();
+          this.logger.warn({ msg: 'audit.seal.catching-up', marketId, epoch, oldestAt });
+        } else {
+          logAuditAlert(this.logger, 'audit.seal.lagging', {
+            marketId,
+            epoch,
+            auditLogId: oldest.id,
+          });
+          state.found.push({ code: 'audit.seal.lagging', ...NO_PLACE });
+        }
       }
     }
     const selected = [...lateRows, ...rows];
@@ -733,6 +750,7 @@ export class AuditSealer {
     let state = this.markets.get(marketId);
     if (state === undefined) {
       state = {
+        catchUpUntil: this.clock.now().add(LAG_ALERT_AFTER),
         lateScanAt: null,
         heartbeatDate: null,
         checkpoint: null,

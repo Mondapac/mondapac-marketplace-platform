@@ -40,7 +40,7 @@ import {
   AuditLogDirectory,
   type AuditActionTexts,
 } from './application/audit-log-directory';
-import type { AuditIntegrityDependencies } from './application/audit-integrity-flow';
+import type { AuditCheckListDependencies } from './application/audit-check-list-flow';
 import {
   AUDIT_LOG_FILE_WORDS,
   type AuditLogExportDependencies,
@@ -59,12 +59,15 @@ import {
 } from './application/backup-report-flow';
 import { BACKUP_REPORT_REPOSITORY } from './application/ports/backup-report.repository';
 import { AuditBackupRuns } from './application/use-cases/audit-backup-runs.use-case';
+import { ExportAuditChecks } from './application/use-cases/export-audit-checks.use-case';
 import { ExportAuditLog } from './application/use-cases/export-audit-log.use-case';
 import { ExportBackupRuns } from './application/use-cases/export-backup-runs.use-case';
+import { QueryAuditChecks } from './application/use-cases/query-audit-checks.use-case';
 import { QueryBackupRuns } from './application/use-cases/query-backup-runs.use-case';
 import { ViewBackupStatus } from './application/use-cases/view-backup-status.use-case';
 import { AdminBackupsController } from './presentation/backups.controller';
 import { SECURITY_ALERT_LISTS } from './application/alert-saved-filter-list';
+import { SECURITY_AUDIT_CHECK_LISTS } from './application/audit-check-saved-filter-list';
 import { SECURITY_AUDIT_LOG_LISTS } from './application/audit-log-saved-filter-list';
 import { AlertRespondProbe } from './application/use-cases/alert-respond-probe.use-case';
 import { AcknowledgeSecurityAlert } from './application/use-cases/acknowledge-security-alert.use-case';
@@ -78,6 +81,7 @@ import { QuerySecurityAlerts } from './application/use-cases/query-security-aler
 import { RequestAuditCheck } from './application/use-cases/request-audit-check.use-case';
 import { ResolveSecurityAlert } from './application/use-cases/resolve-security-alert.use-case';
 import { SendSecurityDigests } from './application/use-cases/send-security-digests.use-case';
+import { ViewAuditCheck } from './application/use-cases/view-audit-check.use-case';
 import { ViewAuditIntegrity } from './application/use-cases/view-audit-integrity.use-case';
 import { ViewAuditLogEntry } from './application/use-cases/view-audit-log-entry.use-case';
 import { ViewOnCall } from './application/use-cases/view-on-call.use-case';
@@ -94,6 +98,7 @@ import {
   evaluateRulesJob,
   sendDigestsJob,
 } from './presentation/jobs/security.jobs';
+import { AdminAuditChecksController } from './presentation/audit-checks.controller';
 import { AdminAuditIntegrityController } from './presentation/audit-integrity.controller';
 import { AdminAuditLogController } from './presentation/audit-log.controller';
 import { AdminSecurityController } from './presentation/security.controller';
@@ -226,21 +231,32 @@ function auditLogUseCaseProvider<U>(
   };
 }
 
-/** The state of the audit check and "Check now" share one dependency object. */
+const AUDIT_CHECK_PORTS: readonly [keyof AuditCheckListDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['checks', AUDIT_CHECKS],
+  ['alerts', SECURITY_ALERT_REPOSITORY],
+  ['names', ADMIN_NAMES],
+  ['audit', AUDIT_WRITER],
+  ['stepUp', STEP_UP_CONSUMER],
+  ['sheetWriter', SHEET_WRITER],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+/** The state of the audit check, "Check now" and the list of checks share one dependency object. */
 function auditIntegrityUseCaseProvider<U>(
-  type: new (gate: UseCaseGate, deps: AuditIntegrityDependencies) => U,
+  type: new (gate: UseCaseGate, deps: AuditCheckListDependencies) => U,
 ): FactoryProvider<U> {
   return {
     provide: type,
-    inject: [USE_CASE_GATE, UNIT_OF_WORK, AUDIT_CHECKS, AUDIT_WRITER, ID_GENERATOR, CLOCK],
-    useFactory: (
-      gate: UseCaseGate,
-      unitOfWork: AuditIntegrityDependencies['unitOfWork'],
-      checks: AuditIntegrityDependencies['checks'],
-      audit: AuditIntegrityDependencies['audit'],
-      ids: AuditIntegrityDependencies['ids'],
-      clock: AuditIntegrityDependencies['clock'],
-    ) => new type(gate, { unitOfWork, checks, audit, ids, clock }),
+    inject: [USE_CASE_GATE, ...AUDIT_CHECK_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          AUDIT_CHECK_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as AuditCheckListDependencies,
+      ),
   };
 }
 
@@ -258,6 +274,7 @@ function auditIntegrityUseCaseProvider<U>(
     AdminBackupsController,
     AdminAuditLogController,
     AdminAuditIntegrityController,
+    AdminAuditChecksController,
   ],
   providers: [
     ...[CountOpenSecurityAlerts].map((type) => ({
@@ -297,6 +314,9 @@ function auditIntegrityUseCaseProvider<U>(
     auditLogUseCaseProvider(ViewAuditLogEntry),
     auditIntegrityUseCaseProvider(ViewAuditIntegrity),
     auditIntegrityUseCaseProvider(RequestAuditCheck),
+    auditIntegrityUseCaseProvider(QueryAuditChecks),
+    auditIntegrityUseCaseProvider(ViewAuditCheck),
+    auditIntegrityUseCaseProvider(ExportAuditChecks),
     auditLogUseCaseProvider(ListAuditLogChoices),
     auditLogUseCaseProvider(ExportAuditLog),
     { provide: AUDIT_LOG_FILE_WORDS, useValue: AUDIT_LOG_WORDS satisfies AuditLogWords },
@@ -305,6 +325,7 @@ function auditIntegrityUseCaseProvider<U>(
     registerStepUpActions('security', SECURITY_STEP_UP_ACTIONS),
     registerLists('security', [
       ...SECURITY_ALERT_LISTS,
+      ...SECURITY_AUDIT_CHECK_LISTS,
       ...SECURITY_AUDIT_LOG_LISTS,
       ...SECURITY_BACKUP_LISTS,
     ]),

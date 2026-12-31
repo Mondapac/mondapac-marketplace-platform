@@ -74,6 +74,13 @@ export const SECURITY_AUDIT_INTEGRITY_RUN = definePermission('security', {
   protected: true,
 });
 
+/** Share a saved filter of the list of checks with every admin who can see the checks. */
+export const SECURITY_AUDIT_INTEGRITY_SAVED_FILTER_SHARE = definePermission('security', {
+  key: 'security.audit-integrity-saved-filter.share',
+  scope: 'platform',
+  protected: true,
+});
+
 /**
  * Take the Activity list out as a file, with the values its reader may see. Protected, and asked
  * beside the view key: a file leaves the platform, and nobody can take it back.
@@ -96,6 +103,7 @@ export const SECURITY_PERMISSIONS = declarePermissions('security', [
   SECURITY_BACKUPS_VIEW,
   SECURITY_ALERTS_SAVED_FILTER_SHARE,
   SECURITY_AUDIT_INTEGRITY_RUN,
+  SECURITY_AUDIT_INTEGRITY_SAVED_FILTER_SHARE,
   SECURITY_AUDIT_INTEGRITY_VIEW,
   SECURITY_AUDIT_LOG_EXPORT,
   SECURITY_AUDIT_LOG_SAVED_FILTER_SHARE,
