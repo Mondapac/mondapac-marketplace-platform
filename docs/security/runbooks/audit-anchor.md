@@ -190,6 +190,7 @@ attack: stopping the copy is the first thing somebody does who wants to rewrite 
    | Word | It means |
    | --- | --- |
    | `audit.anchor.failed` with a `reason` | The bucket did not answer. `AccessDenied`: the key, the address of the server or the policy. `TimeoutError`: the network |
+   | `audit.anchor.unreadable` with a `reason` | The check could not read the copies to the end; the reasons are the same, or `NoAnchors`: the bucket holds none |
    | `audit.anchor.mismatch` | Another object is where the copy belongs. An attack until proven otherwise |
    | `audit.chain.broken`, `audit.seal.watermark-future` | The sealer stopped on purpose, because the chain is damaged |
    | `audit.seal.failed`, `audit.seal.stalled` | The sealer runs but cannot write |
@@ -216,7 +217,7 @@ attack: stopping the copy is the first thing somebody does who wants to rewrite 
    have no proof from outside. Write the first and last time of it into the incident log.
 
 `audit.anchor.failed` of the sealer comes once when an outage starts and once a day while it lasts, not each minute. In between the log has
-`audit.anchor.retry`, and at the end `audit.anchor.recovered`. With `"anchor":"read"` or `"anchor":"verified"` it is the check's, which runs once an hour and says so each time.
+`audit.anchor.retry`, and at the end `audit.anchor.recovered`. With `"anchor":"verified"` it is the check's, which could not tell the monitor that all is well, and tries again each hour. A check that could not read the copy says `audit.anchor.unreadable`, each hour.
 
 ## 7. A finding against the copy
 

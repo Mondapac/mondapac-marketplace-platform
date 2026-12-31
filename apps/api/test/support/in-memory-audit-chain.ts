@@ -1,5 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import type { ContentHash, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, ContentHash, MarketContext, Result } from '@mondapac/shared-kernel';
 import { inAuditTimeRange } from '../../src/platform/audit/audit-chain-policy';
 import {
   CheckpointConflictError,
@@ -15,6 +15,8 @@ import {
   type SealWithRow,
   type Watermark,
 } from '../../src/platform/audit/audit-chain-store';
+import type { AuditAlertCode } from '../../src/platform/audit/audit-alerts';
+import type { SealerFinding, SealerFindings } from '../../src/platform/audit/audit-check-recorder';
 import type { AuditRowRecord } from '../../src/platform/audit/audit-hash';
 import {
   AnchorConflictError,
@@ -387,6 +389,20 @@ export class FakeUnitOfWork implements UnitOfWork {
 
   runOnce(): never {
     throw new Error('FakeUnitOfWork: runOnce is not used by the audit chain');
+  }
+}
+
+/** Keeps what the sealer tells about its runs. */
+export class RecordingSealerFindings implements SealerFindings {
+  readonly runs: { found: readonly SealerFinding[]; over: readonly AuditAlertCode[] }[] = [];
+
+  sealerRan(
+    _context: CallContext,
+    found: readonly SealerFinding[],
+    over: readonly AuditAlertCode[],
+  ): Promise<void> {
+    this.runs.push({ found, over });
+    return Promise.resolve();
   }
 }
 

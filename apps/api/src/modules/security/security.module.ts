@@ -11,6 +11,7 @@ import {
   AuditActionCatalogue,
   registerAuditActions,
 } from '../../platform/audit/audit-action-catalogue';
+import { AUDIT_CHECKS } from '../../platform/audit/audit-checks';
 import { AUDIT_LOG_WORDS } from '../../platform/audit/audit-action-words';
 import { AUDIT_LOG_READER } from '../../platform/audit/audit-log-reader';
 import { AuditTargetNames } from '../../platform/audit/audit-target-names';
@@ -39,6 +40,7 @@ import {
   AuditLogDirectory,
   type AuditActionTexts,
 } from './application/audit-log-directory';
+import type { AuditIntegrityDependencies } from './application/audit-integrity-flow';
 import {
   AUDIT_LOG_FILE_WORDS,
   type AuditLogExportDependencies,
@@ -73,8 +75,10 @@ import { ListAuditLogChoices } from './application/use-cases/list-audit-log-choi
 import { ListAuditLog } from './application/use-cases/list-audit-log.use-case';
 import { ListSecurityAlerts } from './application/use-cases/list-security-alerts.use-case';
 import { QuerySecurityAlerts } from './application/use-cases/query-security-alerts.use-case';
+import { RequestAuditCheck } from './application/use-cases/request-audit-check.use-case';
 import { ResolveSecurityAlert } from './application/use-cases/resolve-security-alert.use-case';
 import { SendSecurityDigests } from './application/use-cases/send-security-digests.use-case';
+import { ViewAuditIntegrity } from './application/use-cases/view-audit-integrity.use-case';
 import { ViewAuditLogEntry } from './application/use-cases/view-audit-log-entry.use-case';
 import { ViewOnCall } from './application/use-cases/view-on-call.use-case';
 import { ViewSecurityAlert } from './application/use-cases/view-security-alert.use-case';
@@ -90,6 +94,7 @@ import {
   evaluateRulesJob,
   sendDigestsJob,
 } from './presentation/jobs/security.jobs';
+import { AdminAuditIntegrityController } from './presentation/audit-integrity.controller';
 import { AdminAuditLogController } from './presentation/audit-log.controller';
 import { AdminSecurityController } from './presentation/security.controller';
 
@@ -221,6 +226,24 @@ function auditLogUseCaseProvider<U>(
   };
 }
 
+/** The state of the audit check and "Check now" share one dependency object. */
+function auditIntegrityUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: AuditIntegrityDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, UNIT_OF_WORK, AUDIT_CHECKS, AUDIT_WRITER, ID_GENERATOR, CLOCK],
+    useFactory: (
+      gate: UseCaseGate,
+      unitOfWork: AuditIntegrityDependencies['unitOfWork'],
+      checks: AuditIntegrityDependencies['checks'],
+      audit: AuditIntegrityDependencies['audit'],
+      ids: AuditIntegrityDependencies['ids'],
+      clock: AuditIntegrityDependencies['clock'],
+    ) => new type(gate, { unitOfWork, checks, audit, ids, clock }),
+  };
+}
+
 /**
  * Security (the SOC; docs/design/data/security.md): package 2, the rules over the security events
  * of package 1, the alerts they open, their delivery by severity with the s1 escalation, the
@@ -230,7 +253,12 @@ function auditLogUseCaseProvider<U>(
  */
 @Module({
   imports: [IdentityModule, ListsModule],
-  controllers: [AdminSecurityController, AdminBackupsController, AdminAuditLogController],
+  controllers: [
+    AdminSecurityController,
+    AdminBackupsController,
+    AdminAuditLogController,
+    AdminAuditIntegrityController,
+  ],
   providers: [
     ...[CountOpenSecurityAlerts].map((type) => ({
       provide: type,
@@ -250,6 +278,7 @@ function auditLogUseCaseProvider<U>(
     PersistenceModule.auditWriterFor('security'),
     PersistenceModule.securityEventFeedFor('security'),
     PersistenceModule.auditLogReaderFor('security'),
+    PersistenceModule.auditChecksFor('security'),
     SubjectRateLimits,
     {
       provide: AUDIT_ENTRY_LIMIT,
@@ -266,6 +295,8 @@ function auditLogUseCaseProvider<U>(
     },
     auditLogUseCaseProvider(ListAuditLog),
     auditLogUseCaseProvider(ViewAuditLogEntry),
+    auditIntegrityUseCaseProvider(ViewAuditIntegrity),
+    auditIntegrityUseCaseProvider(RequestAuditCheck),
     auditLogUseCaseProvider(ListAuditLogChoices),
     auditLogUseCaseProvider(ExportAuditLog),
     { provide: AUDIT_LOG_FILE_WORDS, useValue: AUDIT_LOG_WORDS satisfies AuditLogWords },

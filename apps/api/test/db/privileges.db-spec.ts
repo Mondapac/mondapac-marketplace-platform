@@ -94,14 +94,15 @@ describe('privileges of the migrated database (docs/design/data/platform.md 10.5
 
   it("grants nothing to a role other than the application group, but for the worker's tables, and no grant option", async () => {
     const relations = await grants(RELATION_GRANTS);
+    const columns = await grants(COLUMN_GRANTS);
     const rows = [
       ...(await grants(SCHEMA_GRANTS)),
       ...relations.filter((row) => row.grantee !== WORKER_GROUP_ROLE),
-      ...(await grants(COLUMN_GRANTS)),
+      ...columns.filter((row) => row.grantee !== WORKER_GROUP_ROLE),
     ];
 
     expect(rows.filter((row) => row.grantee !== APPLICATION_GROUP_ROLE)).toEqual([]);
-    expect([...rows, ...relations].filter((row) => row.grantable)).toEqual([]);
+    expect([...rows, ...relations, ...columns].filter((row) => row.grantable)).toEqual([]);
   });
 
   it("grants the worker's group the extra table privileges of the map, and no other", async () => {
@@ -147,14 +148,27 @@ describe('privileges of the migrated database (docs/design/data/platform.md 10.5
     expect(byObject(granted)).toEqual(expected);
   });
 
-  it('grants column-level UPDATE only, as the map lists it, and never beside table-level UPDATE', async () => {
+  it('grants column-level UPDATE and INSERT as the map lists them, never beside the table-level one', async () => {
     const expected: Record<string, string[]> = {};
     for (const [table, entry] of Object.entries(EXPECTED_PRIVILEGES.tables)) {
       expect(entry.columnUpdate.length > 0 && entry.table.includes('UPDATE')).toBe(false);
       for (const column of entry.columnUpdate) expected[`${table}.${column}`] = ['UPDATE'];
     }
+    for (const [table, columns] of Object.entries(EXPECTED_PRIVILEGES.columnInsert)) {
+      expect(EXPECTED_PRIVILEGES.tables[table]!.table).not.toContain('INSERT');
+      for (const column of columns) (expected[`${table}.${column}`] ??= []).unshift('INSERT');
+    }
 
-    expect(byObject(await grants(COLUMN_GRANTS))).toEqual(expected);
+    const granted = await grants(COLUMN_GRANTS);
+    const ofWorker = granted.filter((row) => row.grantee === WORKER_GROUP_ROLE);
+    expect(byObject(granted.filter((row) => row.grantee !== WORKER_GROUP_ROLE))).toEqual(expected);
+    expect(byObject(ofWorker)).toEqual(
+      Object.fromEntries(
+        Object.entries(EXPECTED_PRIVILEGES.workerColumnUpdate).flatMap(([table, columns]) =>
+          columns.map((column) => [`${table}.${column}`, ['UPDATE']]),
+        ),
+      ),
+    );
   });
 
   it('has no default privileges and no parameter grants', async () => {

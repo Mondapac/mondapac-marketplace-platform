@@ -6606,6 +6606,14 @@
     }
   },
   {
+    "action": "security.audit-integrity.check-requested",
+    "targetType": "security.audit-check",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": null
+  },
+  {
     "action": "security.audit-log.entry-viewed",
     "targetType": "security.audit-log-entry",
     "targetId": "id",

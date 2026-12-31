@@ -50,6 +50,7 @@ export interface AlertListPage {
  */
 export const RULE_CODES = [
   'admin-sign-in-after-failures',
+  'audit-chain-tampering',
   'payout-account-changes-burst',
   'sign-in-failures-account',
   'sign-in-failures-ip',
@@ -58,8 +59,10 @@ export const RULE_CODES = [
   'admin-role-changes-burst',
   'money-movement-alert',
   'stripe-event-not-applied',
+  'audit-sealing-stopped',
   'retired-category-relaxing-policy',
   'admin-bulk-pii-reveal',
+  'audit-record-unusual',
   'webhook-signature-failures',
   'sign-in-throttled-burst',
   'payout-live-check-failures',

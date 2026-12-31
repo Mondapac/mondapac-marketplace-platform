@@ -67,6 +67,23 @@ export const SECURITY_AUDIT_LOG_EXPORT = definePermission('security', {
   protected: true,
 });
 
+/**
+ * See what the last checks of the audit log found. Protected, and seeded for the Platform
+ * Administrator only, like the audit log itself: a finding names records of every module.
+ */
+export const SECURITY_AUDIT_INTEGRITY_VIEW = definePermission('security', {
+  key: 'security.audit-integrity.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/** Ask for a check of the audit log now. Protected: a full check reads the whole chain. */
+export const SECURITY_AUDIT_INTEGRITY_RUN = definePermission('security', {
+  key: 'security.audit-integrity.run',
+  scope: 'platform',
+  protected: true,
+});
+
 /** Share a saved filter of the Activity list with every admin who can read the audit. */
 export const SECURITY_AUDIT_LOG_SAVED_FILTER_SHARE = definePermission('security', {
   key: 'security.audit-log-saved-filter.share',
@@ -78,6 +95,8 @@ export const SECURITY_PERMISSIONS = declarePermissions('security', [
   SECURITY_BACKUPS_SAVED_FILTER_SHARE,
   SECURITY_BACKUPS_VIEW,
   SECURITY_ALERTS_SAVED_FILTER_SHARE,
+  SECURITY_AUDIT_INTEGRITY_RUN,
+  SECURITY_AUDIT_INTEGRITY_VIEW,
   SECURITY_AUDIT_LOG_EXPORT,
   SECURITY_AUDIT_LOG_SAVED_FILTER_SHARE,
   SECURITY_AUDIT_LOG_VIEW,

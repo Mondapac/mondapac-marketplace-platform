@@ -177,7 +177,8 @@ Rows, values and SQL are never logged.
   an action's owner is not the module folder that registers it (`platform.<component>` only
   from `src/platform/<component>/`), for `registerAuditActions` and `auditWriterFor` alike
   (Hassan L4). A new binder changes that test in the PR that needs it, for security review.
-- The audit models (`auditLog`, `auditLogSeal`, `auditChainCheckpoint`) are not in the view
+- The audit models (`auditLog`, `auditLogSeal`, `auditChainCheckpoint`, `auditCheckRun`,
+  `auditCheckFinding`, `auditCheckRequest`) are not in the view
   `PrismaService.tx(market)` returns. The writer reaches them through `auditTx(market)`,
   which has the same checks as `tx`. `pnpm boundaries` reserves them to `audit/`, and also
   refuses a destructured model name or a computed key on a `tx(...)` result.

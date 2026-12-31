@@ -1202,6 +1202,24 @@ design:
 | Checked | The role-settings test (10.4) and the self-check `role_timeouts` (10.8) gain `transaction_timeout`: present, non-zero, at most the ceiling, on PostgreSQL 17 and later |
 | Owners | Kazem (bootstrap and Phase 7 logins), Mojtaba (10.4, 10.8 and this section), Hossein (the job lock) |
 
+### 11.16 Results of the audit check (Audit log upgrade 2.1; migration `20261225197300_platform_audit_checks`)
+
+Logical design: PA 8.1. Three market-scoped tables; no personal data beyond the id of an admin who asked for a check, no row content.
+
+| Table | Holds | Written by |
+|---|---|---|
+| `platform.audit_check_runs` | One row per check: kind, trigger, who asked, start, end, state, first and last position, seals checked, findings, state of the copy outside | The worker inserts a `running` row and closes it once |
+| `platform.audit_check_findings` | One row per problem and place, `open` or `cleared`, first and last sight, first and last run (null: the sealer, which has no run), its newest security event | The worker |
+| `platform.audit_check_requests` | An admin's "Check now", its run, when it was closed | The API inserts; the worker names the run and closes |
+
+- **Keys.** `UNIQUE NULLS NOT DISTINCT (market_id, code, epoch, chain_seq, audit_log_id, observed_hash)`: most codes leave a part of the place empty, and two empty parts are the same place. One running run and one open request per Market are partial unique indexes; a second insert meets them with `ON CONFLICT DO NOTHING`, so it is an answer and not an error. The foreign keys to a run carry the Market.
+- **Grants.** `mondapac_app`: `SELECT` on all three, `INSERT` on five columns of the requests (not `run_id` and `closed_at`: `columnInsert` in `test/db/expected-privileges.ts`). `mondapac_worker`: `INSERT` on runs and findings, and `UPDATE` of the columns that change only (`workerColumnUpdate` in `test/db/expected-privileges.ts`). Nobody deletes. So the API's login cannot write or hide a result.
+- **CHECKs.** The closed lists of kind, trigger, state and anchors; `finished_at` exactly on a run that is not running; the numbers of a report exactly on `complete` and `incomplete`; a 32-byte hash; `cleared_at` exactly on a cleared finding; the event and its instant together; `requested_at` from 2000 to 9999, because the API's login writes it and a time no `Date` holds would stop every read.
+- **Concurrency.** Each statement that opens a finding again answers its own rows (`UPDATE ... RETURNING`), so of two processes exactly one alerts. A running row is taken over only 15 minutes behind or ahead of the new run, never for a small difference between two clocks.
+- **Not append-only.** They are a report (PA 8.1); the seals and checkpoints of 11.5 are the evidence.
+- **Volume.** About 25 runs a day and Market, 9 000 a year. Findings: none in a healthy Market; at most 1 000 new ones of a code per check. No retention yet (`FE-20261231-audit-check-results-retention`).
+- **Access paths.** The newest run and the newest completed one: `(market_id, started_at, id)`, read backwards. Clearing and counting open findings: the partial index `(market_id, code) WHERE state = 'open'`. Seeing findings again: the unique key by Market, code and position.
+
 ## 12. Table `platform.rate_limit_counters` (buyer assistant package 1, 2026-10-19)
 
 The counters of the generic per-origin rate limiter (identity design 6.8 and 13; buyer
@@ -1259,7 +1277,8 @@ change in the diff).
 - **Recorded types**, written by their owner module through `SecurityEvents.record`: identity
   sign-in succeeded, failed, throttled; second factor failed, locked; password confirm failed,
   changed, reset; payments and shipping webhook signature failed (Stripe; Mondapac Drive, and
-  Uber Direct and Zoom2u once their adapters exist).
+  Uber Direct and Zoom2u once their adapters exist); and one type of the platform itself,
+  `platform.audit.finding` (since 2026-12-31, PA 8.1), through its own narrow recorder.
 - **Projected audit actions**: role and permission changes, account disable and enable,
   invitations, second-factor changes and resets, the wallet switch, scheduling and cancelling a tax rate version,
   the assistant settings, payout account changes and payout pauses, commission rates, refund

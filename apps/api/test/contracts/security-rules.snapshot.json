@@ -21,6 +21,17 @@
     "lookback": "PT30M"
   },
   {
+    "code": "audit-chain-tampering",
+    "kind": "each",
+    "severity": "s1",
+    "title": "The audit log may have been changed",
+    "types": ["platform.audit.finding"],
+    "payloadEquals": {
+      "severity": "s1"
+    },
+    "lookback": "PT24H"
+  },
+  {
     "code": "payout-account-changes-burst",
     "kind": "threshold",
     "severity": "s1",
@@ -105,6 +116,17 @@
     "lookback": "PT1H"
   },
   {
+    "code": "audit-sealing-stopped",
+    "kind": "each",
+    "severity": "s2",
+    "title": "Sealing or checking the audit log needs a person",
+    "types": ["platform.audit.finding"],
+    "payloadEquals": {
+      "severity": "s2"
+    },
+    "lookback": "PT24H"
+  },
+  {
     "code": "retired-category-relaxing-policy",
     "kind": "each",
     "severity": "s2",
@@ -121,6 +143,17 @@
     "groupBy": "account",
     "threshold": 1,
     "window": "PT1H"
+  },
+  {
+    "code": "audit-record-unusual",
+    "kind": "each",
+    "severity": "s3",
+    "title": "An audit record arrived late or has an unusual form",
+    "types": ["platform.audit.finding"],
+    "payloadEquals": {
+      "severity": "s3"
+    },
+    "lookback": "PT1H"
   },
   {
     "code": "webhook-signature-failures",

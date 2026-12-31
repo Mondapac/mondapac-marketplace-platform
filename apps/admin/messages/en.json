@@ -33758,6 +33758,7 @@
       },
       "rule": {
         "admin-sign-in-after-failures": "Admin signed in after repeated failed attempts",
+        "audit-chain-tampering": "The audit log may have been changed",
         "payout-account-changes-burst": "Bank details changed on several seller accounts within an hour",
         "sign-in-failures-account": "Many failed sign-ins on one account",
         "sign-in-failures-ip": "Many failed sign-ins from one address",
@@ -33766,8 +33767,10 @@
         "admin-role-changes-burst": "Many admin role assignments within an hour",
         "money-movement-alert": "A payment, payout or dispute needs a person",
         "stripe-event-not-applied": "A Stripe event was not applied",
+        "audit-sealing-stopped": "Sealing or checking the audit log needs a person",
         "retired-category-relaxing-policy": "A relaxing certification policy was found on a retired category",
         "admin-bulk-pii-reveal": "An admin revealed a lot of customer personal data within an hour",
+        "audit-record-unusual": "An audit record arrived late or has an unusual form",
         "webhook-signature-failures": "Webhooks with bad signatures from one address",
         "sign-in-throttled-burst": "Many sign-in attempts hit the rate limit",
         "payout-live-check-failures": "The live check before payouts keeps failing",
@@ -50524,6 +50527,9 @@
           "acknowledged": "Acknowledged a security alert",
           "resolved": "Resolved a security alert"
         },
+        "audit-integrity": {
+          "check-requested": "Asked for a check of the audit log"
+        },
         "audit-log": {
           "entry-viewed": "Viewed a record of the audit log",
           "exported": "Exported records of the audit log",
@@ -51227,6 +51233,7 @@
         "alerts-saved-filter": "Alerts saved filter",
         "audit-log-saved-filter": "Audit log saved filter",
         "alerts": "Alerts",
+        "audit-integrity": "Audit log checks",
         "audit-log": "Audit log",
         "backups-saved-filter": "Backups saved filter",
         "backups": "Backups",
@@ -51556,6 +51563,7 @@
       },
       "security": {
         "alert": "Security alert",
+        "audit-check": "Audit log check",
         "audit-log": "Audit log",
         "audit-log-entry": "Audit log record",
         "backup-run": "Backup run"
