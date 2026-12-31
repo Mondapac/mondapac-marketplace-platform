@@ -49532,7 +49532,9 @@
       "acting-session-id": "Visit ID",
       "owner-account-id": "Owner account ID",
       "page-record-id": "Record on the page",
-      "view": "Page seen"
+      "view": "Page seen",
+      "culture-id": "Culture ID",
+      "resubmission": "Sent again"
     },
     "action": {
       "agents": {
