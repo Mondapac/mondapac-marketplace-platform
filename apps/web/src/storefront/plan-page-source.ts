@@ -1,6 +1,6 @@
 import 'server-only';
 import { getLocale } from 'next-intl/server';
-import { apiGet, type ApiRead } from './api.ts';
+import { apiGet, MAIN_READ_TIMEOUT_MS, type ApiRead } from './api.ts';
 import { loadLayoutContent, type HomeContent } from './home-source.ts';
 import { keepInfoAnswer } from './info-page-source.ts';
 import { landingFrom } from './landing-source.ts';
@@ -35,6 +35,7 @@ export type PlanPageRead =
 const readPage = async (key: PlanPageKey): Promise<ApiRead<unknown>> =>
   apiGet<unknown>(`storefront/pages/${key}${languageQuery(await getLocale())}`, {
     share: keepInfoAnswer,
+    timeoutMs: MAIN_READ_TIMEOUT_MS,
   });
 
 export async function loadPlanPage(key: PlanPageKey): Promise<PlanPageRead> {

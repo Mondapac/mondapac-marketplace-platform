@@ -1,7 +1,7 @@
 ---
 title: Frontend
 description: The four apps, how a click reaches the API, and what the apps share.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sources:
   - docs/adr/0033-*.md
   - docs/adr/0034-*.md
@@ -89,6 +89,8 @@ What the app server does, and what it does not do:
 | Finds the Market from the web address    | Accept a Market sent by the browser          |
 | Passes on only the addresses on its list | Open the whole API to the internet           |
 | Passes the sign-in cookie on unchanged   | Hold business rules: they are all in the API |
+
+A page of the buyer site waits up to 10 seconds for its main read, such as the products of a category, and 3 seconds for a part it can leave out, such as a menu or a shelf. A long list is read in pieces, each with its own limit. Straight after a start every read is slow. The list of main reads is `MAIN_READS` in `apps/web/src/storefront/api.ts`: add a route when a new page cannot be drawn without it.
 
 ## Inside a panel
 

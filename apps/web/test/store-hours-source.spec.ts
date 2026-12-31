@@ -28,7 +28,8 @@ vi.mock('../src/storefront/config.ts', () => ({
     marketId: host === 'au.example' ? 'AU' : 'ZZ',
   }),
 }));
-vi.mock('../src/storefront/api.ts', () => ({
+vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   apiGet: (path: string, options: unknown) => {
     site.reads.push({ path, options });
     return Promise.resolve(site.answer);

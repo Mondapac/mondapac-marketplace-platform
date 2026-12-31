@@ -25,7 +25,8 @@ vi.mock('next-intl/server', () => ({
 }));
 
 const reads: string[] = [];
-vi.mock('../src/storefront/api.ts', () => ({
+vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   apiGet: (path: string) => {
     reads.push(path);
     if (path === 'sellers/stores/afg-hypermarket')

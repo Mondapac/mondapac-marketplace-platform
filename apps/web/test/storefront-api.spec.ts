@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiGetBytesWith, apiGetWith } from '../src/storefront/api.ts';
+import {
+  apiGetBytesWith,
+  apiGetWith,
+  MAIN_READ_TIMEOUT_MS,
+  READ_TIMEOUT_MS,
+} from '../src/storefront/api.ts';
 import { checkDeliveryArea, deliveryAreaAnswer } from '../src/storefront/source.ts';
 import {
   assertApiConfiguredInProduction,
@@ -465,5 +470,75 @@ describe('reading a picture from the API', () => {
       kind: 'ok',
       body: { bytes: new Uint8Array([1, 2, 3]), contentType: 'image/jpeg' },
     });
+  });
+});
+
+describe('how long a read may take', () => {
+  const host = incoming({ host: 'storefront.localhost:3003' });
+  const limitOf = async (path: string, options?: { timeoutMs: number }) => {
+    serve();
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    await apiGetWith(config(LOCAL), host, path, Date.now, options);
+    return timeout.mock.calls.at(-1)?.[0];
+  };
+
+  it.each([
+    'catalog/categories',
+    'catalog/categories?language=fa',
+    'search/products?category=1&page=2',
+    'search/offers?page=1',
+    'search/product-detail/01a2ca34-b680-7137-9ef1-26e10bb9c873',
+    'search/stores/directory?page=1',
+    'sellers/stores?pageSize=8',
+    'sellers/stores/sunny-farm',
+    'catalog/brands',
+    'catalog/brands/sunny',
+    'storefront/pages/home',
+    'storefront/landing/ramadan',
+    'blog/posts?page=2',
+    'blog/posts/dates',
+  ])('waits longer for %s, which its page cannot be drawn without', async (path) => {
+    expect(await limitOf(path)).toBe(MAIN_READ_TIMEOUT_MS);
+  });
+
+  it.each([
+    'catalog/categories/resolve?slug=produce',
+    'storefront/menus',
+    'storefront/pages/category',
+    'settings/public/footer',
+    'search/suggest?q=search/products',
+    'search/products/other',
+    'shipping/delivery-area-map',
+  ])('keeps the short limit for %s, which a page leaves out', async (path) => {
+    expect(await limitOf(path)).toBe(READ_TIMEOUT_MS);
+  });
+
+  it("keeps the caller's own limit", async () => {
+    expect(await limitOf('catalog/brands/sunny', { timeoutMs: 1000 })).toBe(1000);
+  });
+
+  it('gives the product list that takes four seconds, as just after a start', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+        const stop = new AbortController();
+        setTimeout(() => stop.abort(new DOMException('slow', 'TimeoutError')), ms);
+        return stop.signal;
+      });
+      vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+        return new Promise((resolve, reject) => {
+          setTimeout(() => resolve(Response.json({ items: [] })), 4000);
+          init.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error));
+        });
+      });
+      vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      const list = apiGetWith(config(LOCAL), host, 'search/products?category=1');
+      const menus = apiGetWith(config(LOCAL), host, 'storefront/menus');
+      await vi.advanceTimersByTimeAsync(4000);
+      expect((await list).kind).toBe('ok');
+      expect((await menus).kind).toBe('failed');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

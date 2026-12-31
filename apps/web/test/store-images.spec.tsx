@@ -21,7 +21,8 @@ import { GET } from '../app/(shop)/s/[slug]/images/[imageId]/[size]/route.ts';
 
 const reads = vi.hoisted(() => ({ answers: [] as ApiRead<unknown>[], paths: [] as string[] }));
 
-vi.mock('../src/storefront/api.ts', () => ({
+vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   apiGet: () => Promise.resolve({ kind: 'failed' }),
   apiGetBytes: (path: string) => {
     reads.paths.push(path);

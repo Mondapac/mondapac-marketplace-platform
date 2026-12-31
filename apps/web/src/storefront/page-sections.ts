@@ -5,7 +5,7 @@ import { STOREFRONT_MODULES } from '@mondapac/ui/storefront-modules';
 import { apiGet, type ApiRead } from './api.ts';
 import { storefrontApiConfig } from './config.ts';
 import { brandImages, photoUrls } from './photo-source.ts';
-import { homeFrom, isObject, shelfPaths } from './home-source.ts';
+import { SHELF_READ, homeFrom, isObject, shelfPaths } from './home-source.ts';
 import { keepInfoAnswer } from './info-page-source.ts';
 import { categoriesPath } from './language-query.ts';
 import { loadPageShowcases } from './page-showcases.ts';
@@ -143,7 +143,7 @@ async function readPageSections(
         const views = showcases[slot] ?? [];
         const body = slotBody(layout.body, slot, views);
         const paths = shelfPaths(body, tree);
-        const answers = await Promise.all(paths.map((path) => apiGet<unknown>(path)));
+        const answers = await Promise.all(paths.map((path) => apiGet<unknown>(path, SHELF_READ)));
         const content = homeFrom(
           {
             page: body,

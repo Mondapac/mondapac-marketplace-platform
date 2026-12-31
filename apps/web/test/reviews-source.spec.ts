@@ -13,7 +13,8 @@ const reads = vi.hoisted(() => ({
   answers: new Map<string, ApiRead<unknown>>(),
   paths: [] as string[],
 }));
-vi.mock('../src/storefront/api.ts', () => ({
+vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   apiGet: (path: string) => {
     reads.paths.push(path);
     return Promise.resolve(reads.answers.get(path) ?? { kind: 'failed' });

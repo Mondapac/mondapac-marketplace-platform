@@ -31,7 +31,8 @@ const reads = vi.hoisted((): Reads => ({
   hoursFor: [],
 }));
 
-vi.mock('../src/storefront/api.ts', () => ({
+vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   apiGet: (path: string) => {
     reads.paths.push(path);
     return Promise.resolve(reads.answers.shift() ?? { kind: 'failed' });
