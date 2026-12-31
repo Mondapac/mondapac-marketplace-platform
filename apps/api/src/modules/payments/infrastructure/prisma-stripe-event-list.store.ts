@@ -208,8 +208,8 @@ export class PrismaStripeEventListStore implements StripeEventListStore {
   }
 
   async reviewOf(market: MarketContext, eventId: string) {
-    const row = await this.prisma.tx(market).paymentsStripeEventReview.findUnique({
-      where: { marketId_eventId: { marketId: market.marketId, eventId } },
+    const row = await this.prisma.tx(market).paymentsStripeEventReview.findFirst({
+      where: { marketId: market.marketId, eventId },
     });
     return row === null
       ? null

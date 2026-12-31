@@ -100,6 +100,57 @@ describe.each(TEST_MARKETS)('dispute store in market %s (database)', (code) => {
     expect(await value(other, () => store.findMany(other, [dispute.id]))).toEqual([]);
   });
 
+  it('stores a dispute in appeal', async () => {
+    for (const status of ['appeal_needs_response', 'appeal_under_review'] as const) {
+      const dispute = record({ status });
+      expect(await value(market, () => store.insert(market, dispute))).toBe('inserted');
+      const found = await value(market, () =>
+        store.findByRefs(market, [dispute.providerDisputeId, 'dp_test_nobody']),
+      );
+      expect(found).toEqual([dispute]);
+      expect(
+        await value(other, () => store.findByRefs(other, [dispute.providerDisputeId])),
+      ).toEqual([]);
+    }
+  });
+
+  it('names each dispute whose money moved in a window once, in pages, in its own Market', async () => {
+    // A window nobody else writes into.
+    const from = T0.add({ hours: 24 * (4000 + (process.pid % 1000) * 4 + (code === 'AU' ? 0 : 2)) });
+    const to = from.add({ hours: 24 });
+    const at = (hours: number) => from.add({ hours });
+    const moved = (withdrawn: Temporal.Instant, reinstated: Temporal.Instant | null) =>
+      record({
+        fundsWithdrawn: true,
+        fundsWithdrawnAt: withdrawn,
+        fundsReinstated: reinstated !== null,
+        fundsReinstatedAt: reinstated,
+      });
+    const first = moved(at(0), null);
+    const both = moved(at(1), at(2));
+    const back = moved(at(-5), at(3));
+    const before = moved(at(-1), null);
+    const after = moved(to, null);
+    for (const dispute of [first, both, back, before, after]) {
+      expect(await value(market, () => store.insert(market, dispute))).toBe('inserted');
+    }
+    const read = (
+      move: 'withdrawn' | 'reinstated',
+      last: { at: Temporal.Instant; id: string } | null = null,
+      limit = 10,
+      target = market,
+    ) =>
+      value(target, () => store.movedIn(target, move, { from, to }, last, limit)).then((rows) =>
+        rows.map(({ id }) => id),
+      );
+    expect(await read('withdrawn')).toEqual([first.id, both.id]);
+    expect(await read('withdrawn', null, 1)).toEqual([first.id]);
+    expect(await read('withdrawn', { at: at(0), id: first.id }, 1)).toEqual([both.id]);
+    // Taken and given back in one window: named by the withdrawal only.
+    expect(await read('reinstated')).toEqual([back.id]);
+    expect(await read('withdrawn', null, 10, other)).toEqual([]);
+  });
+
   it("pages one customer's disputes by their orders, filtered and sorted, in its own Market only", async () => {
     const orderA = randomUUID();
     const orderB = randomUUID();

@@ -15,8 +15,9 @@ Nothing here is for the online demo: it stays in test mode.
    only for the finance admin. Look at Stripe's team list and security history every three months, and write it down.
 4. **Rehearse** steps 1 to 5 below with test keys on another server, with a restricted test key. That a restricted key is enough for
    every call below was not tried yet. If Stripe refuses one, add only the right its answer names.
-5. **Decide the open points** of the register that say "before live payments", above all
-   FE-20261227-money-check-dispute-principal and FE-20261128-payments-card-real-token-contract-test.
+5. **Look at the open points** of the register that still say "before live payments", and at the last run of the workflow
+   Storefront E2E: it pays with the real card form and Stripe's test cards. Give the permission to mark a refused card
+   payment as reviewed (`payments.stripe-event.review`) to the finance role; no role has it by itself.
 
 ## The restricted key
 

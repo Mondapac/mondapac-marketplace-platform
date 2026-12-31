@@ -51322,7 +51322,7 @@
         "connected-account": "Payout account",
         "customer-account": "Customer payments",
         "stripe-event-rerun": "Stripe event",
-        "stripe-event-review": "Stripe event",
+        "stripe-event-review": "Stripe event review",
         "transfer-execution": "Transfer",
         "transfer-permit": "Transfer permission"
       },

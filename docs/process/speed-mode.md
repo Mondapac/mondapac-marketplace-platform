@@ -40,6 +40,6 @@ To roll back shared objects, run each `down.sql` in the reverse of the order the
 
 ## Consequences
 - Fewer review passes per change means more reliance on tests and CI. Security-sensitive paths
-  keep a dedicated review, and the independent penetration test is still required before real money.
+  keep a dedicated review, and the independent penetration test that real money waited for is passed (ADR-0086).
 - Figma falls behind the code and is back-ported later.
 - The owner can lift speed mode at any time. The overridden rules then apply again.

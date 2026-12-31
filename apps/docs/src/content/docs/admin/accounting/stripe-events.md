@@ -9,6 +9,7 @@ sources:
   - apps/admin/messages/en.json#stripe-events
   - apps/admin/src/stripe-events/event-detail.tsx
   - apps/admin/src/stripe-events/rerun-dialog.tsx
+  - apps/admin/src/stripe-events/review-dialog.tsx
   - apps/admin/src/stripe-events/list/events-table.tsx
   - apps/api/src/modules/payments/application/admin-stripe-event-flow.ts
   - apps/api/src/modules/payments/application/apply-flow.ts
@@ -17,13 +18,13 @@ sources:
 Stripe tells Mondapac what happens to money: a card was charged, a dispute was opened, a seller changed a bank account. Each message is an event, and we apply it within seconds. If that does not work, we try up to 12 times in about three and a half hours. Then the event is **Failed**, an alert is sent, and it waits for you on this page.
 
 - <i class="i-zap"></i> **Where:** in the menu of the admin panel, under **Accounting**, select **Stripe events**. The number beside it is how many events need attention.
-- <i class="i-users"></i> **Who can use it:** admins whose role can see Stripe events. Running one again needs a permission of its own and your two-step code.
+- <i class="i-users"></i> **Who can use it:** admins whose role can see Stripe events. Running one again needs a permission of its own and your two-step code. Marking a refused card payment as reviewed needs another permission.
 
 ## The tabs
 
 | Tab | What it shows |
 | --- | --- |
-| **Needs attention** | Events that failed in the last 7 days, and events that wait for more than an hour |
+| **Needs attention** | Events that failed in the last 7 days, events that wait for more than an hour, and refused card payments that nobody has reviewed |
 | **Failed** | Every event we gave up |
 | **Waiting** | Events we have not applied yet. We still try them |
 | **Refused** | Events that do not fit this market or our records. Nothing was changed, and they cannot be run again. An alert is sent for a refused card payment |
@@ -39,6 +40,18 @@ Events that were applied have no tab. To see one, search for its event ID (`evt_
 4. Read what will happen, select **Run again** and enter your two-step code. The code runs this one event only.
 
 The event goes back in the queue and gets up to 12 new tries. Reload the page after a minute to see the result. Under **Who ran it again** you see who did it and when.
+
+## Review a refused card payment
+
+A card payment is refused when what Stripe answered does not fit an order of this market. We changed nothing, but the buyer's money may be held or taken. So it stays under **Needs attention** until an admin has looked at it.
+
+1. Open the event, copy the **Stripe ID** and find the payment in the Stripe Dashboard.
+2. If the money is held or taken, give it back there.
+3. Select **Mark as reviewed**. In the list, it is **Mark as reviewed…** in the **Actions** menu of the row.
+4. Write what you found and did, in up to 500 characters. Write no card number and nothing about the buyer.
+5. Select **Mark as reviewed**.
+
+This moves no money. The note, your name and the time stay on the page of the event and cannot be changed. The event leaves **Needs attention** and stays under **Refused**.
 
 ## Why nothing is charged twice
 
@@ -66,7 +79,7 @@ The order is cancelled and its stock is free again. If you give back only a part
 
 - **An event never arrived.** Ten minutes after checkout we ask Stripe about the payment ourselves, and then again and again, less and less often. The order is confirmed or cancelled as Stripe says.
 - **An order is half finished.** We try to finish it by ourselves, also after its event has failed.
-- **A payment of an order that is not confirmed is disputed.** We wait for the bank. If the buyer wins, the order is cancelled within about six hours. If we win, give **all** of the money back in the Stripe Dashboard, and the order is cancelled as well.
+- **A payment of an order that is not confirmed is disputed.** We wait for the bank. If the buyer wins, the order is cancelled within about six hours. If we win, give **all** of the money back in the Stripe Dashboard, and the order is cancelled as well. If the bank gives us the money back after the order was cancelled, admins get a security alert: give it to the buyer in the Stripe Dashboard.
 
 While such an order waits, the buyer cannot pay for the same products again, so that they never pay twice.
 
@@ -87,6 +100,7 @@ Search looks in the open tab only. Search by a full ID from Stripe: of the event
 | **This event is no longer failed** | Another admin ran it again. The page shows the latest |
 | **Stripe says that this payment does not belong to an order of this market** | Look at the payment in the Stripe Dashboard. Nothing was changed here |
 | **Stripe did not answer, so nothing was changed** | Try again in a few minutes |
-| A card payment is **Refused** | Look at the payment in the Stripe Dashboard. If the money is held or taken and the order is not confirmed, give it back there |
+| A card payment is **Refused** | Look at the payment in the Stripe Dashboard. If the money is held or taken and the order is not confirmed, give it back there. Then mark the event as reviewed |
+| **Another admin already reviewed this event** | Nothing. The page shows who, when and the note |
 | There is no **Run again** button | The event is not failed, or your role cannot run events again |
 | The same event failed again | The cause is still there. Read **When a paid order cannot be finished**, or tell support the event ID |

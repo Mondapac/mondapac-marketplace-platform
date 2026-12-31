@@ -300,6 +300,24 @@ describe.each(TEST_MARKETS)('money check in market %s (database)', (code) => {
       { kind: 'state', ours: side(1n, 'none'), stripe: side(1n, 'executed') },
       { kind: 'payout-amount', ours: side(1n), stripe: side(1n, null, 'EUR') },
       { kind: 'account', ours: side(1n), stripe: side(1n) },
+      {
+        check: 'disputes',
+        kind: 'amount',
+        subjectType: 'dispute',
+        subjectRef: randomUUID(),
+        providerRef: 'dp_1',
+        ours: side(1n, 'taken'),
+        stripe: side(2n, 'taken'),
+      },
+      {
+        check: 'disputes',
+        kind: 'only-at-stripe',
+        subjectType: 'stripe-object',
+        subjectRef: 'du_1',
+        providerRef: 'du_1',
+        ours: null,
+        stripe: side(2n, 'taken'),
+      },
       // A book of ours that is wrong can be below zero.
       { ...BOOKS, ours: side(-5n), stripe: side(0n) },
       {
@@ -338,6 +356,7 @@ describe.each(TEST_MARKETS)('money check in market %s (database)', (code) => {
       { ours: side(1n, 'Card declined by the bank') },
       { kind: 'other' as never },
       { check: 'other' as never },
+      { check: 'disputes', kind: 'journal-cash' },
       { subjectType: 'buyer' as never },
       // The kinds and subjects of a book check are its own, and it knows no Stripe object.
       { check: 'seller-ledger' },

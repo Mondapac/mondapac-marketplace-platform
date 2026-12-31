@@ -173,7 +173,7 @@ The journal of payout money, as built. One row is one balanced posting; there is
 
 ### 3.3b `money_check_runs` and `money_check_differences` (accounting 1.3; D 4.9a; migration 20261225191200)
 
-**`money_check_runs`**: one row for each time a check looked at a day. PK `(market_id, id)`; `check_name`, `day` (Market-local), `day_from` and `day_to` (its two instants), `state` (`match`, `differences`, `not-run`), `reason_code`, `compared`, `found`, `truncated`, `started_at`, `finished_at`. A CHECK ties them: `match` has no difference, `not-run` has a reason and no numbers. Insert only, for the owner too. Index `(market_id, check_name, day, finished_at DESC)`. About 12 rows a night per Market, and up to 4 an hour while Stripe is silent.
+**`money_check_runs`**: one row for each time a check looked at a day. PK `(market_id, id)`; `check_name`, `day` (Market-local), `day_from` and `day_to` (its two instants), `state` (`match`, `differences`, `not-run`), `reason_code`, `compared`, `found`, `truncated`, `started_at`, `finished_at`. A CHECK ties them: `match` has no difference, `not-run` has a reason and no numbers. Insert only, for the owner too. Index `(market_id, check_name, day, finished_at DESC)`. About 15 rows a night per Market, and up to 5 an hour while Stripe is silent.
 
 **`money_check_differences`**: PK `(market_id, id)`.
 
