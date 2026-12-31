@@ -304,7 +304,11 @@ function AccountFeesNote({ fees }: { readonly fees: NetRevenueKpis['accountFees'
   const locale = useLocale();
   return (
     <p className="mt-3 mb-0 text-xs text-fg-muted">
-      {fees === null ? t('unknown') : t('amount', { amount: kpiMoney(fees.amount, locale) })}
+      {fees === null
+        ? t('unknown')
+        : fees.amount.amountMinor.startsWith('-')
+          ? t('returned', { amount: kpiMoney(negated(fees.amount), locale) })
+          : t('amount', { amount: kpiMoney(fees.amount, locale) })}
       {fees?.readUntil == null
         ? null
         : ` ${t('read-until', { day: kpiDayLabel(fees.readUntil, locale) })}`}

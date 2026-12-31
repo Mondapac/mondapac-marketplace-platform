@@ -32,7 +32,7 @@ export interface NetRevenueKpiDependencies {
 /** Stripe's bills of the period that belong to no order. */
 export interface AccountFeesBeside {
   readonly amount: bigint;
-  /** The last Market day that was read, when a later day of the period was not; else null. */
+  /** The last Market day read to its end, when a later one before today was not; else null. */
   readonly readUntil: MarketDay | null;
 }
 
@@ -56,10 +56,15 @@ export async function accountFeesBeside(
     const { amount, currency, readTo } = read.value;
     if (currency !== deps.zone.currencyOf(context.market)) return null;
     if (readTo === null || readTo.epochMilliseconds <= from.epochMilliseconds) return null;
-    // The job reads twice a day: a period that holds today is as good as read when today was.
-    const day = marketDayOf(readTo.subtract({ milliseconds: 1 }), timeZone);
-    const last = [range.to, marketDayOf(now, timeZone)].sort()[0]!;
-    return { amount, readUntil: day < last ? day : null };
+    const readDay = marketDayOf(readTo, timeZone);
+    // The day that is still running is never read to its end, and nobody expects it.
+    if (Temporal.Instant.compare(readTo, to) >= 0 || readDay === marketDayOf(now, timeZone)) {
+      return { amount, readUntil: null };
+    }
+    const readUntil = Temporal.PlainDate.from(readDay)
+      .subtract({ days: 1 })
+      .toString() as MarketDay;
+    return readUntil < range.from ? null : { amount, readUntil };
   } catch {
     return null;
   }

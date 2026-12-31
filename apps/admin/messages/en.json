@@ -1995,7 +1995,8 @@
         },
         "account-fees": {
           "amount": "Not in Net revenue: {amount} of other Stripe fees in this period, such as payouts to sellers and answering a dispute.",
-          "read-until": "Read until {day}.",
+          "returned": "Not in Net revenue: Stripe gave back {amount} more in other fees than it charged in this period.",
+          "read-until": "Counted up to {day}; later days are not read yet.",
           "unknown": "Not in Net revenue: other Stripe fees, such as payouts to sellers and answering a dispute. Their amount is not known yet."
         },
         "left-out": {
@@ -21210,7 +21211,7 @@
       "short": "Payouts are sent automatically, longest waiting first, once the balance covers them.",
       "amounts": "At the last check, {time}: {available} available, {needed} needed for all payouts due, {pending} not yet available.",
       "missing": "At least {missing} more must be available in Stripe before all of them can go.",
-      "above-limit": "{count, plural, one {A payout you approved above the limit per transfer waits: <link>{ref}</link>, {amount}.} other {# payouts you approved above the limit per transfer wait. The first is <link>{ref}</link>, {amount}.}} Smaller payouts can go before it for as long as money is short. To be sure that it goes, add money to the Stripe balance.",
+      "above-limit": "{count, plural, one {A payout you approved above the limit per transfer waits: <link>{ref}</link>, {amount}.} other {# payouts you approved above the limit per transfer wait. The first is <link>{ref}</link>, {amount}.}} Smaller payouts can go first while money is short. To be sure that all of them go, add the missing amount to the Stripe balance.",
       "unreadable-title": "Stripe balance could not be read. {count, plural, one {# payout is} other {# payouts are}} waiting: {waiting}",
       "unreadable": "Nothing is sent until the balance can be read. Last tried {time}.",
       "next-try": "The next try is within 15 minutes.",

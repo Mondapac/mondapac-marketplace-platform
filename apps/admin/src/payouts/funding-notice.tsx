@@ -47,7 +47,7 @@ export function FundingNotice({
           )}
         </>
       )}
-      {aboveLimit === null ? null : (
+      {aboveLimit === null || unread ? null : (
         <p className="mt-1">
           {t.rich('above-limit', {
             count: aboveLimit.count,

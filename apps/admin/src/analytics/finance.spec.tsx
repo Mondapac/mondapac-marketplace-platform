@@ -179,10 +179,12 @@ describe('Analytics > Finance', () => {
     };
     const known = beside({ amount: { amountMinor: '4200', currency: 'AUD' }, readUntil: null });
     expect(known).toContain('Not in Net revenue: $42.00 of other Stripe fees in this period');
-    expect(known).not.toContain('Read until');
+    expect(known).not.toContain('Counted up to');
     expect(
       beside({ amount: { amountMinor: '-2500', currency: 'AUD' }, readUntil: '2026-11-20' }),
-    ).toMatch(/−\$25\.00 of other Stripe fees.*Read until 20 Nov\./);
+    ).toContain(
+      'Stripe gave back $25.00 more in other fees than it charged in this period. Counted up to 20 Nov; later days are not read yet.',
+    );
     expect(beside(null)).toContain('Their amount is not known yet.');
   });
 

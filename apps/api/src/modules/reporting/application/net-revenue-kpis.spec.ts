@@ -179,9 +179,13 @@ describe.each(TEST_MARKETS)('the net revenue figure in market %s', (code) => {
     const answered = { amount: 2_750n, currency };
     feeAnswer = ok({ ...answered, readTo: start(1) });
     expect(await beside()).toEqual({ amount: 2_750n, readUntil: day(2) });
+    feeAnswer = ok({ ...answered, readTo: start(1).add({ hours: 18 }) });
+    expect(await beside()).toEqual({ amount: 2_750n, readUntil: day(2) });
     for (const unknown of [
       ok({ ...answered, readTo: null }),
       ok({ ...answered, readTo: start(6) }),
+      // Not one day of the period was read to its end.
+      ok({ ...answered, readTo: start(6).add({ hours: 5 }) }),
       ok({ ...answered, currency: 'XXX', readTo: NOW }),
       err({ code: 'access.denied' as const }),
     ]) {

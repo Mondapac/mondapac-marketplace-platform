@@ -93,7 +93,7 @@ describe('payouts that wait for money in Stripe', () => {
     );
     expect(page()).toContain('At least $1,900.00 more must be available in Stripe');
     expect(page()).toContain('above the limit per transfer waits: ABCD1234, $1,500.00.');
-    expect(page()).toContain('Smaller payouts can go before it');
+    expect(page()).toContain('Smaller payouts can go first');
     expect(screen.getByRole('link', { name: 'ABCD1234' }).getAttribute('href')).toBe(
       `/payouts/${payoutId}`,
     );

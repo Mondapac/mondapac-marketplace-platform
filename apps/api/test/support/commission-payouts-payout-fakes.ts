@@ -224,6 +224,18 @@ export class MemoryPayouts implements PayoutRepository {
       ),
     );
   }
+  countedSince(market: MarketContext, sellerId: Id<'Seller'>, after: Temporal.Instant) {
+    return Promise.resolve(
+      [...this.rows.entries()].flatMap(([k, row]) =>
+        inMarket(market, k) &&
+        row.sellerId === sellerId &&
+        COUNTED_STATES.includes(row.state) &&
+        row.createdAt.epochMilliseconds > after.epochMilliseconds
+          ? [{ netted: row.netted, transfer: row.transfer }]
+          : [],
+      ),
+    );
+  }
   findMany(market: MarketContext, ids: readonly Id<'Payout'>[]) {
     return Promise.resolve(
       ids.flatMap((id) => {

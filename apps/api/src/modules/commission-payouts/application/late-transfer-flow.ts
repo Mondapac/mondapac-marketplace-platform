@@ -100,6 +100,17 @@ async function holdForReview(
 }
 
 /**
+ * Whether the payouts made since a late transfer was posted have settled what is out of it. One that
+ * sent money first kept back all that the seller owed; the others count with what they kept back.
+ */
+const isSettledBy = (
+  since: readonly { readonly netted: bigint; readonly transfer: bigint }[],
+  outstanding: bigint,
+): boolean =>
+  since.some(({ transfer }) => transfer > 0n) ||
+  since.reduce((sum, { netted }) => sum + netted, 0n) >= outstanding;
+
+/**
  * Asks payments once more, right before a payout keeps late transfers back, whether the seller's payout
  * account changed after they were asked for. A change can become known after the transfer's last event;
  * without this nobody would look, and the seller would pay for money a thief may have. `held`: a hold
@@ -121,8 +132,10 @@ export async function reviewLateTransfers(
       const open: { readonly payout: Payout; readonly transferId: Id<'TransferExecution'> }[] = [];
       for (const payout of await deps.payouts.findMany(market, ids)) {
         const transfer = late.get(payout.id);
-        // All of it came back: nothing is kept from the seller for it.
+        // All of it came back, or payouts have kept it back already: nothing is kept for it any more.
         if (transfer === undefined || transfer.returned >= transfer.amount) continue;
+        const since = await deps.payouts.countedSince(market, sellerId, transfer.postedAt);
+        if (isSettledBy(since, transfer.amount - transfer.returned)) continue;
         const transferId = transfer.transferExecutionId as Id<'TransferExecution'>;
         const holds = await deps.holds.listBySource(market, 'admin-review', transferId);
         if (holds.length === 0) open.push({ payout, transferId });

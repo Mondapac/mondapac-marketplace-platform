@@ -361,6 +361,44 @@ describe.each([['AU'], ['ZZ']] as const)('a late transfer in market %s', (code) 
       expect((await stores.cursors.find(market, SELLER))!.blockReason).toBe('payouts-paused');
     });
 
+    it.each([
+      ['by netting alone', AMOUNT, 0n],
+      ['by a payout that also sent money', AMOUNT + 9000n, 9000n],
+    ])('leaves a transfer alone that was settled %s', async (_name, owed, sent) => {
+      paymentsHolds();
+      await deliver();
+      await owe(ORDER, owed);
+      await run();
+      const settling = others()[0]!;
+      expect(settling).toMatchObject({ netted: AMOUNT, transfer: sent });
+      if (sent > 0n) {
+        // As if an admin had approved it and Stripe had paid it.
+        for (const [k, row] of payouts.rows) {
+          if (row.id === settling.id) payouts.rows.set(k, { ...row, state: 'paid' });
+        }
+      }
+      // The seller changes the bank account long after, and has a new order to be paid.
+      clock.advance(Temporal.Duration.from({ hours: 960 }));
+      payments.accountChanges.set(SELLER, clock.now());
+      await owe(ORDER_2, 9000n);
+      await run();
+      expect(await holds()).toHaveLength(0);
+      expect(others()).toHaveLength(2);
+    });
+
+    it('still asks while a part of it is out', async () => {
+      paymentsHolds();
+      await deliver();
+      await owe(ORDER, 5000n);
+      await run();
+      expect(others()).toMatchObject([{ state: 'settled-by-netting', netted: 5000n }]);
+      clock.advance(Temporal.Duration.from({ hours: 960 }));
+      payments.accountChanges.set(SELLER, clock.now());
+      await owe(ORDER_2, 9000n);
+      await run();
+      expect(await holds()).toHaveLength(1);
+    });
+
     it('decides nothing while payments cannot say, and pays in the next run', async () => {
       paymentsHolds();
       await deliver();
