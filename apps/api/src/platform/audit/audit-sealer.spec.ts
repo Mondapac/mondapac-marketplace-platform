@@ -616,6 +616,31 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
       expect(lagging()).toHaveLength(1);
     });
 
+    it('gives a new epoch the same time for the rows that waited until it was opened', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+      await s.sealer.run(context);
+      const [first] = sealsOf(s.store, market);
+      s.store.epochs.push({
+        marketId: code,
+        epoch: 2,
+        reason: 'restore',
+        genesis: { epoch: 1, chainSeq: 1n, chainHash: first!.chainHash, hashVersion: 1 },
+        start: { occurredAt: first!.auditOccurredAt, auditLogId: first!.auditLogId },
+        closedHead: 1n,
+        disputedFrom: null,
+        openedAt: START,
+        correlationId: 'operator-0001',
+      });
+      s.clock.advance(minutes(60));
+      s.store.addRow(rowAt(market, START.add(minutes(1))));
+      await expect(s.sealer.run(context)).resolves.toMatchObject({ sealed: 1 });
+      expect(lagging()).toHaveLength(0);
+      s.store.addRow(rowAt(market, START.add(minutes(2))));
+      await s.sealer.run(context);
+      expect(lagging()).toHaveLength(1);
+    });
+
     it('alerts at the second run when the first could not seal them', async () => {
       const s = setUp();
       s.store.addRow(rowAt(market, START.subtract({ hours: 72 })));

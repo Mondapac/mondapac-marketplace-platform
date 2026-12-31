@@ -746,6 +746,36 @@ describe('the results of the audit check', () => {
         // The full checks from before there was a copy no longer count, as for the worker.
         expect(read.lastCompleteFull).toMatchObject({ anchors: 'read', startedAt: compared });
       });
+
+      it('reads the sealing of the newest opened epoch, above where it started', async () => {
+        const at = '2027-06-01T00:00:00.000Z';
+        await owner.query(
+          `INSERT INTO platform.audit_chain_epochs
+             (market_id, tenant_id, epoch, reason_code, genesis_epoch, genesis_chain_seq,
+              genesis_prev_hash, genesis_hash_version, start_occurred_at, start_audit_log_id,
+              closed_chain_seq, opened_at, correlation_id)
+           VALUES ($1, $2, 1000000, 'restore', 1, 1, $3, 1, $4, $5, 1, $4, 'operator-0001')`,
+          [code, PLATFORM_TENANT_ID, Buffer.alloc(32, 7), at, ROW],
+        );
+        try {
+          const result = await unitOfWork.run(
+            market,
+            async () => ok(await checks.read(market, clock.now())),
+            { readOnly: true },
+          );
+          expect(result).toMatchObject({
+            ok: true,
+            value: { sealing: { lastSealedAt: null, waiting: 0, oldestWaitingAt: null } },
+          });
+        } finally {
+          // The table is append-only, also for its owner, and the other cases use epoch 1.
+          await owner.query(
+            `ALTER TABLE platform.audit_chain_epochs DISABLE TRIGGER USER;
+             DELETE FROM platform.audit_chain_epochs WHERE epoch = 1000000;
+             ALTER TABLE platform.audit_chain_epochs ENABLE TRIGGER USER`,
+          );
+        }
+      });
     });
 
     it('keeps a condition of the sealer until it is over for ten minutes', async () => {

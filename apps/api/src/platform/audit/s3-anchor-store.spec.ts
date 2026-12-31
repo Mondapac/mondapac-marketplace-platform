@@ -620,13 +620,15 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
         const slow = sourceWith({});
 
         const both = await Promise.all([
-          slow.anchors(marketId, 1, 'all'),
-          slow.anchors(marketId, 1, 'all'),
+          slow.anchors(marketId, { number: 1, newest: 1 }, 'all'),
+          slow.anchors(marketId, { number: 1, newest: 1 }, 'all'),
         ]);
 
         expect(both.map(({ missing }) => missing).sort()).toEqual(['Busy', null]);
         expect(both.find(({ missing }) => missing === null)!.anchors).toHaveLength(12);
-        await expect(slow.anchors(marketId, 1, 'all')).resolves.toMatchObject({ missing: null });
+        await expect(
+          slow.anchors(marketId, { number: 1, newest: 1 }, 'all'),
+        ).resolves.toMatchObject({ missing: null });
       });
 
       it('does not call a round complete when an earlier part of it had a gap', async () => {
