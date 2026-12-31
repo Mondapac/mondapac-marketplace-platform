@@ -298,6 +298,15 @@ describe.each([
       expect((await new ReconcileCardPayments(gate, deps).execute(anonymous, {})).ok).toBe(false);
       expect(ordering.unconfirmed).toEqual([waiting]);
     });
+
+    it.each([
+      [true, 1],
+      [false, 0],
+    ])('in live mode settles a payment with livemode %s: %s', async (livemode, times) => {
+      reader.intentAnswer = ok(intent({ livemode }));
+      await new ReconcileCardPayments(gate, { ...deps, liveMode: true }).execute(system, {});
+      expect(ordering.confirms).toHaveLength(times);
+    });
   });
 
   describe('apply-stripe-events', () => {
