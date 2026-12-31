@@ -30,6 +30,7 @@ export class ListSources extends UseCase<Record<string, never>, SourcesView, Lis
     name: 'inventory.list-sources',
     rule: { kind: 'permissions', allOf: [INVENTORY_STOCK_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   readonly #logger = new Logger('ListSources');

@@ -33,12 +33,20 @@ export function AccountDetail({
   const reported = account.changes.some(
     ({ report }) => report !== null && report.state !== 'settled',
   );
+  const closed = account.closedAt !== null;
+  // Settling a report leaves the hold in Payouts for an admin to release.
+  const settled = account.changes.some(({ report }) => report?.state === 'settled');
   const rows: readonly { readonly label: string; readonly value: string }[] = [
-    { label: t('col.ready'), value: t(account.ready ? 'yes' : 'no') },
-    { label: t('col.requirements'), value: String(account.requirementsDue) },
-    { label: t('field.past-due'), value: t(account.requirementsPastDue ? 'yes' : 'no') },
-    { label: t('col.cooling-off'), value: instant(account.coolingOffUntil) },
-    { label: t('col.paused'), value: t(account.payoutsPaused ? 'yes' : 'no') },
+    // What Stripe still wants says nothing about an account that is gone.
+    ...(closed
+      ? []
+      : [
+          { label: t('col.ready'), value: t(account.ready ? 'yes' : 'no') },
+          { label: t('col.requirements'), value: String(account.requirementsDue) },
+          { label: t('field.past-due'), value: t(account.requirementsPastDue ? 'yes' : 'no') },
+          { label: t('col.cooling-off'), value: instant(account.coolingOffUntil) },
+          { label: t('col.paused'), value: t(account.payoutsPaused ? 'yes' : 'no') },
+        ]),
     { label: t('col.last-read'), value: instant(account.lastReadAt) },
     { label: t('field.created'), value: instant(account.createdAt) },
     ...(account.accountNumber > 1
@@ -56,11 +64,16 @@ export function AccountDetail({
       : []),
   ];
   const store = account.sellerName?.trim() || t('unnamed');
+  /** The button that was used goes away with the account: the focus goes to its state. */
+  function focusState() {
+    setTimeout(() => state.current?.focus(), 0);
+  }
   async function check() {
     setRunning('check');
     const read = await followUp.check(account.sellerId, store);
     if (read !== null) setAccount(read);
     setRunning(null);
+    if (read !== null && read.closedAt !== null) focusState();
   }
   async function remind() {
     setRunning('remind');
@@ -91,7 +104,7 @@ export function AccountDetail({
                     {t('detail.remind')}
                   </Button>
                 ) : null}
-                {canCheck(account) && account.closedAt === null ? (
+                {canCheck(account) && !closed ? (
                   <Button
                     variant="secondary"
                     loading={running === 'check'}
@@ -121,20 +134,25 @@ export function AccountDetail({
         )}
       </div>
       <Card title={t('detail.title')}>
-        <div ref={state} tabIndex={-1}>
-          <AccountStatusBadge status={account.status} />
+        <div ref={state} tabIndex={-1} className="self-start">
+          <AccountStatusBadge status={account.status} closed={closed} />
         </div>
-        {account.closedAt === null ? null : (
-          <Banner tone="info" title={t('close.closed.title', { date: instant(account.closedAt) })}>
-            {t(reported ? 'close.closed.settle-first' : 'close.closed.body')}
+        {closed ? (
+          <Banner
+            tone={reported ? 'critical' : 'info'}
+            title={t(reported ? 'close.closed.reported' : 'close.closed.title', {
+              date: instant(account.closedAt),
+            })}
+          >
+            {t(`close.closed.${reported ? 'settle-first' : settled ? 'body-settled' : 'body'}`)}
           </Banner>
-        )}
-        {account.requirementsPastDue && account.closedAt === null ? (
+        ) : null}
+        {account.requirementsPastDue && !closed ? (
           <Banner tone="critical" title={t('detail.past-due-title')}>
             {t('detail.past-due')}
           </Banner>
         ) : null}
-        {reported ? (
+        {reported && !closed ? (
           <Banner tone="critical" title={t('report.banner.title')}>
             {t('report.banner.body')}
           </Banner>
@@ -184,7 +202,7 @@ export function AccountDetail({
           csrfToken={csrfToken}
           onAccount={(closed) => {
             setAccount(closed);
-            setTimeout(() => state.current?.focus(), 0);
+            focusState();
           }}
         />
       ) : null}

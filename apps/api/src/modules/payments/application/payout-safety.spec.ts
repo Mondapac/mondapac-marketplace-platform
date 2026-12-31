@@ -650,6 +650,7 @@ describe.each(['AU', 'ZZ'] as const)('payout account safety in market %s', (code
         requirementsPastDue: false,
         coolingOffUntil: null,
         payoutsPaused: false,
+        closedAt: null,
         lastReadAt: T0,
         createdAt: T0.add({ minutes: 26 }),
         actions: ['open'],

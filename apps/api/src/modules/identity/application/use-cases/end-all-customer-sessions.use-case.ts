@@ -74,7 +74,7 @@ export class EndAllCustomerSessions extends UseCase<
           return ok({ code: 'sessions-ended', revokedSessions: 0 });
         }
         const revokedSessions = await sessions.revokeAllOf(
-          market,
+          context,
           input.accountId,
           'account-erasure',
           clock.now(),

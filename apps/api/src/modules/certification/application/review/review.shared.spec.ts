@@ -1,5 +1,6 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 import {
+  testActingAsContext,
   SequenceIdGenerator,
   FixedClock,
   testAuthenticatedActor,
@@ -27,8 +28,8 @@ describe.each(['AU', 'ZZ'] as const)('reviewerOf, Market %s', (code) => {
       sessionId: ids.next<'Session'>(),
       sellerId: population === 'seller' ? ids.next<'Seller'>() : null,
     });
-    const marked = actingAs ? { ...actor, actingAs: { accountId: 'x', sellerId: 'y' } } : actor;
-    return { ...testCallContext(market, actor), actor: marked };
+    const context = testCallContext(market, actor);
+    return actingAs ? testActingAsContext(context) : context;
   };
 
   it('admits an admin to reads and writes', () => {

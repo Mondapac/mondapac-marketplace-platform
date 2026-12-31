@@ -1,6 +1,6 @@
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, MarketId } from '@mondapac/shared-kernel';
-import { testMarketContext } from '@mondapac/shared-kernel/testing';
+import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { IdentityFakes } from '../../../../../test/support/identity-fakes';
 import { TEST_MARKETS } from '../../../../../test/support/test-config';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -71,7 +71,7 @@ describe.each(TEST_MARKETS)('AdminJobIdentityResolver after a sign-out in market
       resolver.resumeAdmin(market, { accountId: ACCOUNT_ID, sessionId: SESSION_ID });
     const signOut = () =>
       fakes.sessionRepository.revoke(
-        market,
+        testCallContext(market, 'system'),
         SESSION_ID,
         ACCOUNT_ID,
         'sign-out',
@@ -91,7 +91,7 @@ describe.each(TEST_MARKETS)('AdminJobIdentityResolver after a sign-out in market
     const { fakes, resume, signOut } = await rig();
     await signOut();
     await fakes.sessionRepository.revokeAllOf(
-      market,
+      testCallContext(market, 'system'),
       ACCOUNT_ID,
       'password-changed',
       T0.add({ seconds: 120 }),
@@ -107,7 +107,7 @@ describe.each(TEST_MARKETS)('AdminJobIdentityResolver after a sign-out in market
     const { fakes, resume } = await rig();
     expect(await resume()).not.toBeNull();
     const revoked = await fakes.sessionRepository.revokeAllOf(
-      market,
+      testCallContext(market, 'system'),
       ACCOUNT_ID,
       'password-changed',
       T0.add({ seconds: 120 }),
@@ -130,7 +130,7 @@ describe.each(TEST_MARKETS)('AdminJobIdentityResolver after a sign-out in market
     const { fakes, resume, signOut } = await rig();
     await signOut();
     await fakes.sessionRepository.revokeAllOf(
-      market,
+      testCallContext(market, 'system'),
       id<'Account'>('01990000-0000-7000-8000-000000000002'),
       'password-reset',
       T0.add({ seconds: 120 }),
@@ -145,7 +145,7 @@ describe.each(TEST_MARKETS)('AdminJobIdentityResolver after a sign-out in market
       const { fakes, resume, signOut } = await rig();
       await signOut();
       const ended = await fakes.sessionRepository.revokeAllOf(
-        market,
+        testCallContext(market, 'system'),
         ACCOUNT_ID,
         reason,
         T0.add({ seconds: 120 }),

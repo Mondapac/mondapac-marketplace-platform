@@ -80,9 +80,10 @@ export function PayoutAccountView({
   const closed = account.replacement !== null;
   const replaceable = account.replacement === 'available';
   const held = isHeld(account.changes);
-  // A report holds the money whatever the waiting period says.
+  // A report holds the money whatever the waiting period says, and a closed account waits for nothing.
   const coolingOff =
     !held &&
+    !closed &&
     account.coolingOffUntil !== null &&
     new Date(account.coolingOffUntil).getTime() > Date.now();
   const reportable = account.changes.some((change) => change.report === null);
@@ -181,7 +182,7 @@ export function PayoutAccountView({
             {t(
               closed
                 ? `status.about.${replaceable ? 'closed' : 'closed-review'}`
-                : `status.about.${status === 'enabled' && coolingOff ? 'waiting' : status}`,
+                : `status.about.${status !== 'enabled' ? status : held ? 'held' : coolingOff ? 'waiting' : status}`,
             )}
           </p>
         </SettingRow>
@@ -216,7 +217,7 @@ export function PayoutAccountView({
               {account.payoutsPaused ? ` ${t('cooling-off.paused')}` : ''}
             </Banner>
           ) : null}
-          {!coolingOff && account.payoutsPaused && !held ? (
+          {!coolingOff && account.payoutsPaused && !held && !closed ? (
             <Banner tone="attention">{t('cooling-off.paused')}</Banner>
           ) : null}
           {canManage ? (

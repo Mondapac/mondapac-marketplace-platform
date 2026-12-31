@@ -1,6 +1,7 @@
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, Money, Result } from '@mondapac/shared-kernel';
 import {
+  testActingAsContext,
   FixedClock,
   testAuthenticatedActor,
   testCallContext,
@@ -77,13 +78,7 @@ describe.each([
   });
 
   it('is refused in an acting-as session, before anything is read', async () => {
-    const actingAs = {
-      ...customer,
-      actor: {
-        ...customer.actor,
-        actingAs: { adminAccountId: '01990000-0000-7000-8000-0000000000ad' },
-      },
-    };
+    const actingAs = testActingAsContext(customer);
     const refused = await view('2026-12-25T00:00:00Z', actingAs).catch(() => 'refused by the gate');
     expect(refused).not.toMatchObject({ ok: true });
     expect(windows).toEqual([]);

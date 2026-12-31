@@ -15,6 +15,7 @@ export class SellerViewOrder extends UseCase<
     name: 'ordering.seller-view-order',
     rule: { kind: 'permissions', allOf: [ORDERING_SELLER_ORDER_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

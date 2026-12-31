@@ -255,7 +255,7 @@ export class ResetPassword extends UseCase<
           await this.deps.factors.save(market, factor);
         }
         const revokedSessions = await this.deps.sessions.revokeAllOf(
-          market,
+          context,
           accountId,
           'password-reset',
           now,

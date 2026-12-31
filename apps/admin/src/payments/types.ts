@@ -51,6 +51,8 @@ export interface ConnectedAccountRow {
   readonly requirementsPastDue: boolean;
   readonly coolingOffUntil: string | null;
   readonly payoutsPaused: boolean;
+  /** When the account was closed at Stripe. */
+  readonly closedAt: string | null;
   readonly lastReadAt: string | null;
   readonly createdAt: string;
 }
@@ -79,8 +81,6 @@ export interface ConnectedAccountChange {
 export interface ConnectedAccountDetail extends ConnectedAccountRow {
   /** 1, and one more for each account that replaced a closed one. */
   readonly accountNumber: number;
-  /** When the account was closed at Stripe. */
-  readonly closedAt: string | null;
   /** There is an account at Stripe that can be closed. */
   readonly closable: boolean;
   readonly changes: readonly ConnectedAccountChange[];

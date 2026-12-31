@@ -104,6 +104,7 @@ export class OwnTopicSuggestionsList extends UseCase<
     name: 'catalog.own-topic-suggestions-list',
     rule: { kind: 'permissions', allOf: [CATALOG_OWN_PRODUCT_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   readonly #logger = new Logger('OwnTopicSuggestionsList');

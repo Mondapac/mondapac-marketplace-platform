@@ -22,15 +22,19 @@ const PROBLEMS: Readonly<Record<string, string>> = {
 };
 
 /** The steps an admin may take on this change now; the server decides again. */
+/** The account the change was made on is closed: the one of now, or an earlier one that was replaced. */
+const isOnClosed = (
+  change: ConnectedAccountChange,
+  account: Pick<ConnectedAccountDetail, 'status' | 'accountNumber' | 'createdAt'>,
+): boolean =>
+  account.status === 'rejected' ||
+  (account.accountNumber > 1 && Date.parse(change.detectedAt) <= Date.parse(account.createdAt));
+
 export function stepsOf(
   change: ConnectedAccountChange,
   account: Pick<ConnectedAccountDetail, 'status' | 'accountNumber' | 'createdAt'>,
 ): readonly Step[] {
   const { report } = change;
-  // The account the change was made on is closed: the one of now, or an earlier one that was replaced.
-  const closed =
-    account.status === 'rejected' ||
-    (account.accountNumber > 1 && Date.parse(change.detectedAt) <= Date.parse(account.createdAt));
   // Support reports beside the panel's report: somebody else may hold the panel.
   const support = report?.channel === 'support' ? [] : (['report'] as const);
   if (report === null || report.state === 'settled') return support;
@@ -39,7 +43,7 @@ export function stepsOf(
     ...(report.state === 'withdrawn' && report.channel === 'seller-panel'
       ? (['owner-confirmed'] as const)
       : []),
-    ...(closed ? (['account-closed'] as const) : []),
+    ...(isOnClosed(change, account) ? (['account-closed'] as const) : []),
   ];
 }
 
@@ -72,6 +76,8 @@ export function ChangeReport({
   const box = useRef<HTMLDivElement>(null);
   const { report } = change;
   const steps = stepsOf(change, account);
+  // A report about an account that is closed already: nothing is left to pause at Stripe.
+  const late = step === 'report' && isOnClosed(change, account);
   const kind = t(`change.${known(change.kind, CHANGE_KINDS)}`);
 
   function close() {
@@ -192,8 +198,16 @@ export function ChangeReport({
             {problem === null ? null : (
               <Banner tone="critical">{t(`report.error.${problem}`)}</Banner>
             )}
-            <p>{t(`report.${step}.body`)}</p>
-            <p>{t(step === 'report' ? 'report.report.last' : 'report.hold-stays')}</p>
+            <p>{t(late ? 'report.report.closed-body' : `report.${step}.body`)}</p>
+            <p>
+              {t(
+                late
+                  ? 'report.report.closed-last'
+                  : step === 'report'
+                    ? 'report.report.last'
+                    : 'report.hold-stays',
+              )}
+            </p>
           </div>
         </Dialog>
       )}

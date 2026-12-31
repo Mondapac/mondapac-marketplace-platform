@@ -24,6 +24,9 @@ import { normalizeRoleName, parseRoleName } from '../../domain/role';
 import type { EffectiveKeyResolver } from '../access/effective-keys';
 import { writeAccountStatus } from '../accounts/account-status';
 import { isSystemRole } from '../accounts/admin-verdicts';
+import { endUnpermittedActingSessions } from '../acting/end-acting-sessions';
+import type { ActingSessionRepository } from '../ports/acting-session.repository';
+import type { RoleGrantReader } from '../ports/role-grant-reader';
 import type { AccountRepository } from '../ports/account.repository';
 import type { RoleAssignmentRepository, RoleRepository } from '../ports/seller-team.repository';
 import type { SessionRepository } from '../ports/session.repository';
@@ -73,6 +76,9 @@ export interface PeopleReverterDependencies {
   readonly outbox: OutboxWriter;
   readonly audit: AuditWriter;
   readonly clock: Clock;
+  readonly grants: RoleGrantReader;
+  /** SEL-08: an admin who lost the key loses their opening of a seller's panel in this unit. */
+  readonly acting: ActingSessionRepository;
 }
 
 /**
@@ -306,6 +312,7 @@ export async function revertPlatformRole(
     now: deps.clock.now(),
   });
   await deps.roles.saveCustom(market, edit);
+  await endUnpermittedActingSessions(deps, context, deps.clock.now());
   await deps.outbox.append(context, edit.role.pendingEvents);
   await deps.audit.record(
     context,
@@ -367,6 +374,7 @@ export async function revertAdminRoles(
     now: deps.clock.now(),
   });
   await deps.assignments.save(market, assignment);
+  await endUnpermittedActingSessions(deps, context, deps.clock.now());
   await deps.outbox.append(context, assignment.pendingEvents);
   await deps.audit.record(
     context,

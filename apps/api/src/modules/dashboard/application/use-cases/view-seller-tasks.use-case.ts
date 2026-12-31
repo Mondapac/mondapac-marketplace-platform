@@ -26,6 +26,7 @@ export class ViewSellerTasks extends UseCase<Record<string, never>, WorkQueueAns
     rule: { kind: 'own-resources' },
     // Each queue's owner applies its own rule for a seller that is not approved.
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

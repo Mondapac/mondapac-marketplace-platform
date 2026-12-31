@@ -23,6 +23,8 @@ export interface ConnectedAccountRow {
   readonly requirementsPastDue: boolean;
   readonly coolingOffUntil: Temporal.Instant | null;
   readonly payoutsPaused: boolean;
+  /** When the account was closed at Stripe; null too for one that Stripe only rejected. */
+  readonly closedAt: Temporal.Instant | null;
   readonly lastReadAt: Temporal.Instant | null;
   readonly createdAt: Temporal.Instant;
 }
@@ -30,8 +32,6 @@ export interface ConnectedAccountRow {
 export interface ConnectedAccountDetail extends ConnectedAccountRow {
   /** 1, and one more for each account that replaced a closed one. */
   readonly accountNumber: number;
-  /** When the account was closed at Stripe; null too for one that Stripe only rejected. */
-  readonly closedAt: Temporal.Instant | null;
   /** There is an account at Stripe that can be closed. */
   readonly closable: boolean;
   /** Newest first, at most 10. */
@@ -68,6 +68,7 @@ function rowOf(
     requirementsPastDue: record.requirementsPastDue,
     coolingOffUntil: isCoolingOff(record.coolingOffUntil, now) ? record.coolingOffUntil : null,
     payoutsPaused: isCoolingOff(record.payoutsPausedUntil, now),
+    closedAt: record.closedAt,
     lastReadAt: record.lastReadAt,
     createdAt: record.createdAt,
   };
@@ -121,7 +122,6 @@ export async function viewConnectedAccount(
       return ok({
         ...rowOf(record, deps.clock.now()),
         accountNumber: record.accountSeq,
-        closedAt: record.closedAt,
         closable: record.accountRef !== null && record.closedAt === null,
         changes: await changesView(deps, context, sellerId),
       });

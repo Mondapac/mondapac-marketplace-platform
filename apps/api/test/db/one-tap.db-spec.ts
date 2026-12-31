@@ -1,3 +1,4 @@
+import { prismaSessions } from '../support/acting-sessions';
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { ok, Temporal } from '@mondapac/shared-kernel';
@@ -19,7 +20,7 @@ import { SignInWithOneTap } from '../../src/modules/identity/application/use-cas
 import { IDENTITY_EVENTS } from '../../src/modules/identity/domain/events';
 import { MarketConfigIdentityPolicy } from '../../src/modules/identity/infrastructure/market-config-identity-policy';
 import { PrismaAccountRepository } from '../../src/modules/identity/infrastructure/prisma-account.repository';
-import { PrismaSessionRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-session.repository';
+import type { PrismaSessionRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-session.repository';
 import { PrismaSignInRecordRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-sign-in-record.repository';
 import { RandomSessionTokens } from '../../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { PrismaSignUpSourceRepository } from '../../src/modules/identity/infrastructure/sign-up-sources/prisma-sign-up-source.repository';
@@ -88,7 +89,7 @@ describe('Google One Tap (database integration)', () => {
     catalogue.register('identity', IDENTITY_EVENTS);
     catalogue.seal();
     tokens = new PrismaOneTapTokenRepository(db.service);
-    sessions = new PrismaSessionRepository(db.service);
+    sessions = prismaSessions(db.service);
     const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
     const deps = {
       unitOfWork: db.unitOfWork,

@@ -198,7 +198,16 @@ describe.each(TEST_MARKETS)('identity access ports in market %s', (code) => {
 
   describe('SessionAuthenticator', () => {
     const authenticator = () =>
-      new SessionAuthenticator({ unitOfWork, sessions: fakes.sessionRepository, tokens, clock });
+      new SessionAuthenticator({
+        unitOfWork,
+        sessions: fakes.sessionRepository,
+        tokens,
+        clock,
+        acting: fakes.acting,
+        grants: fakes.grantReader,
+        effectiveKeys: realEffectiveKeys(),
+        audit: fakes.audit,
+      });
 
     function seedSellerSession(): void {
       void fakes.sessionRepository.add(

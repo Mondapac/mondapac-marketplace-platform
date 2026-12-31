@@ -53,6 +53,7 @@ export class StoreImageReadOwn extends UseCase<
     name: 'sellers.store-image-read-own',
     rule: { kind: 'permissions', allOf: [SELLERS_STORE_PROFILE_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

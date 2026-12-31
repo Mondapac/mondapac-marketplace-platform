@@ -39,6 +39,7 @@ export class StoreHoursRead extends UseCase<
     name: 'sellers.store-hours-read',
     rule: { kind: 'permissions', allOf: [SELLERS_STORE_HOURS_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

@@ -104,6 +104,13 @@ describe('a closed payout account', () => {
     expect(screen.getByRole('button', { name: 'Check status' })).toBeTruthy();
   });
 
+  it('waits for nothing: no waiting period and no pause of an account that is gone', () => {
+    const later = new Date(Date.now() + 86_400_000).toISOString();
+    mount(closed('available', { coolingOffUntil: later, payoutsPaused: true }));
+    expect(screen.queryByText(/Waiting period after a bank account change/)).toBeNull();
+    expect(screen.queryByText(/Payouts are paused until then/)).toBeNull();
+  });
+
   it('names a report that came in meanwhile', async () => {
     call.mockResolvedValue({
       ok: false,

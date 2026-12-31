@@ -42,8 +42,9 @@ export type { CorrelationId } from './correlation-id';
 
 export { isMinted } from './minted';
 
-export { POPULATIONS } from './actor-context';
+export { isActingAsSeller, POPULATIONS } from './actor-context';
 export type {
+  ActingAs,
   ActorContext,
   AnonymousActor,
   AuthenticatedActor,

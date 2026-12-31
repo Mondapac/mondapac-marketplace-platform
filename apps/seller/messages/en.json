@@ -5590,7 +5590,8 @@
         "closed": "This payout account is closed. Connect a new one to be paid. A waiting period starts when you add its bank account.",
         "closed-review": "This payout account is closed. You can connect a new one after our team has looked into the report below.",
         "unknown": "We could not read the status of your account.",
-        "waiting": "Account approved. Payouts start after the waiting period."
+        "waiting": "Account approved. Payouts start after the waiting period.",
+        "held": "Stripe has approved your account. Your payouts are on hold."
       }
     },
     "ready": {
@@ -5661,7 +5662,7 @@
     "report": {
       "held": {
         "title": "Your payouts are on hold",
-        "body": "A change of this payout account was reported as not yours. We send you no money until our team has looked into it with you. Your orders and sales go on."
+        "body": "A change of this payout account was reported as not yours. We send you no money until our team has looked into it with you. Your orders and sales go on. If you haven't changed your password yet, do it on the Security page."
       },
       "no-second-factor": "Is one of these changes not yours? Turn on two-step sign-in to report it here, or contact Mondapac support.",
       "cancel": "Cancel",
@@ -5691,7 +5692,7 @@
         "withdrawn": "You said on {date} that this change was yours. Your payouts stay on hold until our team has confirmed it. If you didn't say this, contact Mondapac support right away.",
         "pause-ended": "The pause at Stripe ended on {date}: money already in your Stripe account can be paid to the bank again. We still send no new money.",
         "settled": "Our team confirmed on {date} that this change was yours. Your payouts start again when our team ends the hold.",
-        "closed": "Our team ended this report on {date}: the payout account was closed."
+        "closed": "Our team ended this report on {date}: the payout account was closed. Your payouts start again when our team ends the hold."
       }
     }
   },
@@ -8677,9 +8678,7 @@
       "customers": {
         "title": "Customers",
         "about": "People who bought from your store, follow it or joined through your invite link.",
-        "good": [
-          "You see a code and a first name only."
-        ],
+        "good": ["You see a code and a first name only."],
         "related": [
           {
             "label": "Invite customers",
@@ -8694,9 +8693,7 @@
       "customers-code": {
         "title": "Customer",
         "about": "One customer's orders from your store.",
-        "good": [
-          "You see a code and a first name only."
-        ],
+        "good": ["You see a code and a first name only."],
         "related": [
           {
             "label": "Invite customers",
@@ -8768,9 +8765,7 @@
       "accounting-payout-account": {
         "title": "Payout account",
         "about": "Where your payouts go.",
-        "good": [
-          "You add your bank account on Stripe. Mondapac never sees your bank details."
-        ],
+        "good": ["You add your bank account on Stripe. Mondapac never sees your bank details."],
         "related": [
           {
             "label": "Earnings",
@@ -8790,9 +8785,7 @@
       "performance": {
         "title": "Performance",
         "about": "How your store is doing for customers.",
-        "good": [
-          "This is information for you: nothing here changes your store by itself."
-        ],
+        "good": ["This is information for you: nothing here changes your store by itself."],
         "related": []
       },
       "category-proposals": {
@@ -8806,17 +8799,13 @@
       "tag-suggestions": {
         "title": "Tag suggestions",
         "about": "Ask for a tag the list does not have.",
-        "good": [
-          "We review each one and email you the result."
-        ],
+        "good": ["We review each one and email you the result."],
         "related": []
       },
       "tag-suggestions-new": {
         "title": "Suggest a tag",
         "about": "Suggest a tag only if you cannot find it in the Tags field. Once approved, add it to your product yourself.",
-        "good": [
-          "We review each one and email you the result."
-        ],
+        "good": ["We review each one and email you the result."],
         "related": []
       },
       "value-suggestions": {
@@ -8844,9 +8833,7 @@
       "settings-store-profile": {
         "title": "Store profile",
         "about": "What buyers see on your store page.",
-        "good": [
-          "Changes are public as soon as you save them."
-        ],
+        "good": ["Changes are public as soon as you save them."],
         "related": []
       },
       "settings-store-hours": {
@@ -8986,9 +8973,7 @@
       "account-security": {
         "title": "Security",
         "about": "Two-step verification asks for a code from your phone each time you sign in.",
-        "good": [
-          "It is optional, and we recommend it."
-        ],
+        "good": ["It is optional, and we recommend it."],
         "related": []
       },
       "account-sessions": {
@@ -9062,9 +9047,7 @@
       "settings-certificates-certificateId-review": {
         "title": "Review your certificate",
         "about": "Check every value before you submit. Edit takes you back to that field.",
-        "good": [
-          "Mondapac reviews the certificate and emails you when there's a decision."
-        ],
+        "good": ["Mondapac reviews the certificate and emails you when there's a decision."],
         "related": []
       },
       "offers-bulk-edit": {
@@ -9119,9 +9102,7 @@
       "discounts-discountId": {
         "title": "A discount",
         "about": "What this discount does, how often it was used, what it has cost you, and its dates.",
-        "good": [
-          "Pause stops the discount for new carts. Orders already placed keep it."
-        ],
+        "good": ["Pause stops the discount for new carts. Orders already placed keep it."],
         "related": [
           {
             "label": "Discounts",
@@ -11230,5 +11211,33 @@
     "YE": "Yemen",
     "ZM": "Zambia",
     "ZW": "Zimbabwe"
+  },
+  "support-view": {
+    "banner": "You are looking at <store>{storeName}</store> as Mondapac support, <name>{admin}</name>.",
+    "banner-no-admin": "You are looking at <store>{storeName}</store> as Mondapac support.",
+    "banner-no-store": "You are looking at this store as Mondapac support, <name>{admin}</name>.",
+    "banner-short": "View only: <store>{storeName}</store>",
+    "banner-short-no-store": "View only",
+    "ends-at": "Ends at {time}.",
+    "view-only": "View only, and some pages stay closed.",
+    "close": "Close the panel",
+    "closing": "Closing…",
+    "close-failed": "We couldn't close it. Check your connection and try again.",
+    "enter": {
+      "page-title": "Support view",
+      "title": "Look at a store as Mondapac support",
+      "checking": "Checking the link…",
+      "body": "You opened this from the Mondapac admin panel. You will see the store's panel the way its owner does, and you cannot change anything. The visit and every page you open are recorded.",
+      "continue": "Continue",
+      "missing-title": "Open this from the admin panel",
+      "missing-body": "This page works only from the button on a seller's page in the Mondapac admin panel.",
+      "invalid-title": "This link no longer works",
+      "invalid-body": "It works once, within one minute. Go back to the seller's page in the admin panel and open the panel again.",
+      "closed-title": "The visit has ended",
+      "closed-body": "You are signed out of this store's panel. A visit ends after 30 minutes, or after 15 minutes without use. You can close this tab.",
+      "signed-in": "Someone is signed in to a seller account in this browser. Sign out of it first, or use another browser. Then open the panel again from the admin panel.",
+      "to-panel": "Go to the signed-in panel",
+      "failed": "The panel could not be opened. Check your connection and try again."
+    }
   }
 }

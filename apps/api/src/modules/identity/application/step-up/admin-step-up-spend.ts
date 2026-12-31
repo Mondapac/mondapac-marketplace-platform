@@ -15,6 +15,8 @@ export type AdminStepUpFailure =
 export interface AdminStepUpSpend {
   readonly consumer: StepUpProofConsumer;
   readonly actionKey: string;
+  /** For an action declared `subjectBound` only: the one record the code was given for. */
+  readonly subject?: string;
 }
 
 /**
@@ -27,7 +29,7 @@ export async function spendAdminStepUp(
   spend: AdminStepUpSpend,
   context: CallContext,
 ): Promise<Result<ConsumedStepUp, AdminStepUpFailure>> {
-  const spent = await spend.consumer.consume(context, spend.actionKey);
+  const spent = await spend.consumer.consume(context, spend.actionKey, spend.subject);
   if (spent.ok) return spent;
   const refusal = spent.error;
   if (

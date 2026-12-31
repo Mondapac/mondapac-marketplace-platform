@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { visibleNavItems } from '@mondapac/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -94,6 +94,12 @@ describe('connected account detail', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
     expect(await screen.findByText(/^Closed at Stripe on /)).toBeTruthy();
+    // The state reads as in the seller panel and takes the focus; what Stripe wanted is gone.
+    const state = screen.getByText('Closed');
+    await waitFor(() => expect(document.activeElement?.contains(state)).toBe(true));
+    expect(document.activeElement).not.toBe(document.body);
+    expect(screen.queryByText('Rejected')).toBeNull();
+    expect(screen.queryByText('Requirements past due')).toBeNull();
   });
 
   it('checks the account now, shows what it read and says so', async () => {

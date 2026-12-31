@@ -271,6 +271,7 @@ describe.each(TEST_MARKETS)('ListAdminTeam in market %s (slice 8c)', (code) => {
     };
     const stepUp = new FakeStepUp();
     const common = {
+      acting: fakes.acting,
       stepUpConsumer: stepUp,
       unitOfWork,
       accounts: fakes.accountRepository,

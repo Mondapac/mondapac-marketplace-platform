@@ -111,7 +111,16 @@ describe('closing the account at Stripe', () => {
     mount(closed(report()), [CLOSE, KEY, 'payments.connected-account.follow-up']);
     expect(card()).toBeNull();
     expect(screen.queryByRole('button', { name: 'Check now' })).toBeNull();
-    expect(screen.getByText(/^Settle the open report below/)).toBeTruthy();
+    expect(screen.getByText(/^Reported and closed at Stripe on /)).toBeTruthy();
+    expect(screen.queryByText('Reported: "This wasn\'t me"')).toBeNull();
+    cleanup();
+    mount(closed(report({ state: 'settled', resolution: 'account-closed' })), [KEY]);
+    expect(screen.getByText(/release the hold in Payouts when you are sure/)).toBeTruthy();
+    // A late report about it: nothing is left to pause at Stripe.
+    fireEvent.click(screen.getByRole('button', { name: /^Report for the seller/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/this change was made on is already closed/)).toBeTruthy();
+    expect(within(dialog).queryByText(/paused for up to 14 days/)).toBeNull();
   });
 });
 

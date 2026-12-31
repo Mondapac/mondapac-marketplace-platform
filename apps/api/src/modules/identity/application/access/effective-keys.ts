@@ -23,6 +23,8 @@ export interface RoleGrant {
  */
 export interface PermissionRegistryView {
   keysOf(scope: PermissionScopeOfRole): ReadonlySet<string>;
+  /** The seller keys an admin holds inside a seller's panel; absent, none (fail closed). */
+  keysReadableWhenActingAs?(): ReadonlySet<string>;
 }
 
 /**
@@ -37,6 +39,11 @@ export interface EffectiveKeysSubject {
   readonly accountId: Id<'Account'>;
   readonly sellerId?: Id<'Seller'> | null;
   readonly grant?: RoleGrant | null;
+  /**
+   * An admin inside a seller's panel ("Login as Seller", ADR-0088): the keys are the fixed set of
+   * readable seller keys, never a role's, whatever `grant` says.
+   */
+  readonly actingAs?: boolean;
 }
 
 /**
@@ -63,9 +70,12 @@ export const EMPTY_PERMISSION_REGISTRY: PermissionRegistryView = Object.freeze({
 
 /** The registry as the key rule reads it: the frozen key set of each scope (N-2). */
 export function registryView(
-  registry: Pick<SealedPermissionCatalogue, 'keysOf'>,
+  registry: Pick<SealedPermissionCatalogue, 'keysOf' | 'keysReadableWhenActingAs'>,
 ): PermissionRegistryView {
-  return Object.freeze({ keysOf: (scope: PermissionScopeOfRole) => registry.keysOf(scope) });
+  return Object.freeze({
+    keysOf: (scope: PermissionScopeOfRole) => registry.keysOf(scope),
+    keysReadableWhenActingAs: () => registry.keysReadableWhenActingAs(),
+  });
 }
 
 const SCOPE_OF: Readonly<Record<Population, PermissionScopeOfRole | null>> = Object.freeze({
@@ -82,6 +92,7 @@ const SCOPE_OF: Readonly<Record<Population, PermissionScopeOfRole | null>> = Obj
  * with it, the reviewer-notice recipients are evaluated with it, and the actor summary reports
  * it, so they can never disagree.
  *
+ * An admin inside a seller's panel holds the readable seller keys and no others (ADR-0088).
  * A customer never holds a key (R2). A role of another scope than the population's holds none,
  * and so does a seller's custom role for an account of another seller (R9). A system role
  * holds every key the registry declares in its scope; a default or custom role holds the stored
@@ -91,6 +102,11 @@ export function effectiveKeysOf(
   subject: EffectiveKeysSubject,
   registry: PermissionRegistryView,
 ): ReadonlySet<string> {
+  if (subject.actingAs === true) {
+    return subject.population === 'seller'
+      ? (registry.keysReadableWhenActingAs?.() ?? NO_KEYS)
+      : NO_KEYS;
+  }
   const scope = SCOPE_OF[subject.population];
   const grant = subject.grant ?? null;
   if (scope === null || grant === null || grant.scope !== scope) return NO_KEYS;

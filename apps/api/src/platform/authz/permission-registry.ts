@@ -24,6 +24,8 @@ export interface SealedPermissionCatalogue {
   get(key: string): PermissionDeclaration | undefined;
   list(scope?: PermissionScope): readonly PermissionDeclaration[];
   keysOf(scope: PermissionScope): ReadonlySet<string>;
+  /** The seller keys an admin holds inside a seller's panel ("Login as Seller", SEL-08). */
+  keysReadableWhenActingAs(): ReadonlySet<string>;
 }
 
 const byKey = (a: PermissionDeclaration, b: PermissionDeclaration) =>
@@ -62,6 +64,7 @@ export class PermissionRegistry
   #all: readonly PermissionDeclaration[] = Object.freeze([]);
   #byScope = new Map<PermissionScope, readonly PermissionDeclaration[]>();
   #keysByScope = new Map<PermissionScope, ReadonlySet<string>>();
+  #readableWhenActingAs: ReadonlySet<string> = frozenKeySet();
 
   constructor(retired: readonly string[] = RETIRED_PERMISSION_KEYS) {
     for (const key of retired) {
@@ -95,6 +98,9 @@ export class PermissionRegistry
           key: declaration.key,
           scope: declaration.scope,
           protected: declaration.protected,
+          ...(declaration.readableWhenActingAs === undefined
+            ? {}
+            : { readableWhenActingAs: declaration.readableWhenActingAs }),
         });
       } catch (error) {
         throw new PermissionRegistryError(
@@ -132,6 +138,9 @@ export class PermissionRegistry
       this.#byScope.set(scope, ofScope);
       this.#keysByScope.set(scope, frozenKeySet(ofScope.map((d) => d.key)));
     }
+    this.#readableWhenActingAs = frozenKeySet(
+      all.filter((d) => d.readableWhenActingAs === true).map((d) => d.key),
+    );
     this.#sealed = true;
     for (const check of this.#checks.splice(0)) check(this);
   }
@@ -161,6 +170,11 @@ export class PermissionRegistry
     const keys = this.#keysByScope.get(scope);
     if (keys === undefined) throw new PermissionRegistryError(`Unknown scope "${String(scope)}"`);
     return keys;
+  }
+
+  keysReadableWhenActingAs(): ReadonlySet<string> {
+    this.assertSealed();
+    return this.#readableWhenActingAs;
   }
 
   /**

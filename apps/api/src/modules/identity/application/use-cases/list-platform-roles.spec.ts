@@ -271,6 +271,7 @@ describe.each(TEST_MARKETS)('ListPlatformRoles in market %s (slice 10a)', (code)
     };
     const stepUp = new FakeStepUp();
     const common = {
+      acting: fakes.acting,
       stepUpConsumer: stepUp,
       unitOfWork,
       accounts: fakes.accountRepository,

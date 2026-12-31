@@ -24,6 +24,7 @@ export class OwnOrderLabelsQuery extends UseCase<Input, OrderLabelsAnswer, Order
     rule: { kind: 'permissions', allOf: [ORDERING_SELLER_ORDER_VIEW.key] },
     // A suspended seller still reads its payouts; a reference shows nothing more of the order.
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

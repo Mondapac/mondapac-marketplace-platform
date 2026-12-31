@@ -139,7 +139,7 @@ describe.each(TEST_MARKETS)('own sessions in market %s', (code) => {
     seedSession(IDLE, ADMIN_ID, 400, 90, 'firefox.linux');
     seedSession(SIGNED_OUT, ADMIN_ID, 100, 10, 'edge.windows');
     void fakes.sessionRepository.revoke(
-      market,
+      testCallContext(market, 'system'),
       SIGNED_OUT,
       ADMIN_ID,
       'sign-out',
@@ -297,7 +297,13 @@ describe.each(TEST_MARKETS)('own sessions in market %s', (code) => {
     });
 
     it('changes nothing when the current session was revoked meanwhile', async () => {
-      await fakes.sessionRepository.revoke(market, CURRENT, ADMIN_ID, 'sign-out', START);
+      await fakes.sessionRepository.revoke(
+        testCallContext(market, 'system'),
+        CURRENT,
+        ADMIN_ID,
+        'sign-out',
+        START,
+      );
       const result = await new SignOutOtherSessions(gate, deps()).execute(
         contextOf('admin', ADMIN_ID),
         {},

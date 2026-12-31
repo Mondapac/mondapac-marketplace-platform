@@ -28,6 +28,7 @@ export class OwnPayoutAccountCase extends UseCase<
     name: 'sellers.own-payout-account-case',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   readonly #logger = new Logger('OwnPayoutAccountCase');

@@ -4,6 +4,8 @@ import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { DiscoveryService, MetadataScanner } from '@nestjs/core';
 import { isMarketContextExempt } from '../market-context/market-context.guard';
 import {
+  OPEN_TO_ACTING_AS,
+  OPEN_TO_ACTING_AS_ROUTES,
   READS_SESSION,
   ROUTE_POPULATION,
   routePopulationOf,
@@ -78,6 +80,8 @@ function injectedRuleKinds(controller: ControllerClass): [string, string][] {
  *   before the origin check for such a controller);
  * - `@AcceptsStorefrontOrigin` sits only on a method of a `seller` controller, on a route of
  *   `STOREFRONT_ORIGIN_ROUTES`, and never on a route that reads a session;
+ * - `@OpenToActingAs` sits only on a method of a `seller` controller, on a route of
+ *   `OPEN_TO_ACTING_AS_ROUTES`;
  * - an `agent` controller injects only use cases whose rule is `agent-self` or `anonymous` (no
  *   permission rule on an agent route; ADR-0045 decision 6), and a controller of another
  *   population injects no `agent-self` use case.
@@ -121,6 +125,16 @@ export function routePopulationProblems(controllers: readonly ControllerClass[])
         Reflect.getOwnMetadata(READS_SESSION, handler) === true
       ) {
         problems.push(`${name}.${key} carries @AcceptsStorefrontOrigin and reads a session`);
+      }
+    }
+    if (Reflect.getMetadata(OPEN_TO_ACTING_AS, controller) !== undefined) {
+      problems.push(`${name} carries @OpenToActingAs; it belongs on a listed route only`);
+    }
+    for (const { key, handler } of methods) {
+      if (Reflect.getOwnMetadata(OPEN_TO_ACTING_AS, handler) === undefined) continue;
+      const route = routeKeyOf(controller, handler);
+      if (route === null || population !== 'seller' || !OPEN_TO_ACTING_AS_ROUTES.has(route)) {
+        problems.push(`${name}.${key} carries @OpenToActingAs on a route that is not listed`);
       }
     }
     const readsSession =

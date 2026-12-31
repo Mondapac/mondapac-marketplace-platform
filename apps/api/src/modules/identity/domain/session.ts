@@ -106,7 +106,10 @@ export function sessionIsLive(session: Session, now: Temporal.Instant): boolean 
 }
 
 /** Whether a request at `now` should write `lastSeenAt` (at most once a minute). */
-export function lastSeenIsDue(session: Session, now: Temporal.Instant): boolean {
+export function lastSeenIsDue(
+  session: Pick<Session, 'lastSeenAt'>,
+  now: Temporal.Instant,
+): boolean {
   const due = session.lastSeenAt.add({ seconds: LAST_SEEN_INTERVAL_SECONDS });
   return Temporal.Instant.compare(now, due) >= 0;
 }

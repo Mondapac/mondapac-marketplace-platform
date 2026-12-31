@@ -440,6 +440,7 @@ describe.each(TEST_MARKETS)('payout account over HTTP in market %s', (code) => {
             requirementsPastDue: false,
             coolingOffUntil: UNTIL.toString(),
             payoutsPaused: true,
+            closedAt: null,
             lastReadAt: START.toString(),
             createdAt: START.toString(),
             actions: ['open'],

@@ -27,6 +27,7 @@ export class StoreStatusRead extends UseCase<
     name: 'sellers.store-status-read',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

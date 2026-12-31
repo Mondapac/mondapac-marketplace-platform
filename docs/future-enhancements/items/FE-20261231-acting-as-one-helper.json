@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-acting-as-one-helper",
+  "area": "users",
+  "title": "یک تابع مشترک برای تشخیص بازدید ادمین از پنل فروشنده",
+  "desc": "پنج ماژول (catalog، pricing، ordering، reporting، agents) هنوز خودشان نشانهٔ actingAs را می‌خوانند. همه باید isActingAsSeller هستهٔ مشترک را صدا بزنند.",
+  "src": "بررسی امنیتی PR 2745، docs/adr/0088-login-as-seller-is-a-view-only-visit.md",
+  "date": "2026-12-31",
+  "trig": "وقتی یکی از این فایل‌ها برای کار دیگری تغییر کرد",
+  "prio": "پایین",
+  "status": "موکول"
+}

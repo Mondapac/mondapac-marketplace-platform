@@ -1,6 +1,7 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
+  testActingAsContext,
   FixedClock,
   SequenceIdGenerator,
   testAuthenticatedActor,
@@ -605,11 +606,7 @@ describe.each(['AU', 'ZZ'] as const)('invite links in market %s', (code) => {
   });
 
   it('refuses a Login-as session on every route', async () => {
-    const actingAs = { actingAs: { adminAccountId: id<'Account'>(0xad) } };
-    const as = (context: CallContext): CallContext => ({
-      ...context,
-      actor: { ...context.actor, ...actingAs },
-    });
+    const as = testActingAsContext;
     const token = await drawLink();
     const alice = signUp();
     expect(failure(await uc.view.execute(as(seller(SHOP)), {}))).toBe('access.denied');

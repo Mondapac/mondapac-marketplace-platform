@@ -5,7 +5,8 @@
     "referrals.join",
     "referrals.progress",
     "referrals.reward",
-    "referrals.terms"
+    "referrals.terms",
+    "support-view"
   ],
   "(shell)": [
     "account-menu",
@@ -43,6 +44,7 @@
     "step-up",
     "store-hours",
     "store-status",
+    "support-view",
     "tasks",
     "theme"
   ],

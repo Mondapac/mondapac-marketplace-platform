@@ -150,6 +150,13 @@ export class ConnectedAccountRowBody {
   @ApiProperty()
   payoutsPaused!: boolean;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'When the account was closed at Stripe; null too for one Stripe only rejected.',
+  })
+  closedAt!: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   lastReadAt!: string | null;
 
@@ -160,13 +167,6 @@ export class ConnectedAccountRowBody {
 export class ConnectedAccountDetailBody extends ConnectedAccountRowBody {
   @ApiProperty({ description: '1, and one more for each account that replaced a closed one.' })
   accountNumber!: number;
-
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description: 'When the account was closed at Stripe; null too for one Stripe only rejected.',
-  })
-  closedAt!: string | null;
 
   @ApiProperty({ description: 'There is an account at Stripe that can be closed.' })
   closable!: boolean;
@@ -302,6 +302,7 @@ export const connectedAccountRowBody = (row: ConnectedAccountRow): ConnectedAcco
   requirementsPastDue: row.requirementsPastDue,
   coolingOffUntil: optionalText(row.coolingOffUntil),
   payoutsPaused: row.payoutsPaused,
+  closedAt: optionalText(row.closedAt),
   lastReadAt: optionalText(row.lastReadAt),
   createdAt: text(row.createdAt),
 });
@@ -311,7 +312,6 @@ export const connectedAccountDetailBody = (
 ): ConnectedAccountDetailBody => ({
   ...connectedAccountRowBody(detail),
   accountNumber: detail.accountNumber,
-  closedAt: optionalText(detail.closedAt),
   closable: detail.closable,
   changes: detail.changes.map(changeBody),
 });

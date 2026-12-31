@@ -89,6 +89,39 @@ export function testAuthenticatedActor(
   return mintAuthenticatedActor(market, fields);
 }
 
+/** The Seller Owner {@link testActingAsActor} names when a test does not care who it is. */
+const TEST_OWNER_ID = '01990000-0000-7000-8000-00000000ac70' as Id<'Account'>;
+
+/**
+ * The actor of a "Login as Seller" session (SEL-08). For a seller actor it is a minted one, the
+ * account being the admin's. Of any other population production mints none, so the answer is the
+ * marker on a copy: it proves that a second line of defence refuses it even so.
+ */
+export function testActingAsActor(market: MarketContext, actor: ActorContext): AuthenticatedActor {
+  if (actor.kind === 'authenticated' && actor.population === 'seller' && actor.sellerId !== null) {
+    const { population, accountId, sessionId, sellerId } = actor;
+    const actingAs = { adminAccountId: accountId, sellerId, ownerAccountId: TEST_OWNER_ID };
+    return mintAuthenticatedActor(market, { population, accountId, sessionId, sellerId, actingAs });
+  }
+  const other = '01990000-0000-7000-8000-00000000ac71';
+  return {
+    ...(actor as AuthenticatedActor),
+    actingAs: {
+      adminAccountId: other as Id<'Account'>,
+      sellerId: other as Id<'Seller'>,
+      ownerAccountId: TEST_OWNER_ID,
+    },
+  };
+}
+
+/** The context, with {@link testActingAsActor} of its actor. */
+export function testActingAsContext(context: CallContext): CallContext {
+  const actor = testActingAsActor(context.market, context.actor);
+  return actor.population === 'seller'
+    ? createCallContext(context.market, actor, context.correlationId)
+    : { ...context, actor };
+}
+
 /** The correlation id {@link testCallContext} uses when a test does not name one. */
 export const TEST_CORRELATION_ID = 'test-correlation-0001';
 

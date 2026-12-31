@@ -392,6 +392,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX accounts_market_id_pending_email_requested_at_idx ON identity.accounts USING btree (market_id, pending_email_requested_at) WHERE (pending_email_requested_at IS NOT NULL)',
   'identity.accounts_market_id_signed_up_at_unverified_idx':
     'CREATE INDEX accounts_market_id_signed_up_at_unverified_idx ON identity.accounts USING btree (market_id, signed_up_at) WHERE (email_verified_at IS NULL)',
+  'identity.acting_sessions_one_open_per_admin_key':
+    'CREATE UNIQUE INDEX acting_sessions_one_open_per_admin_key ON identity.acting_sessions USING btree (market_id, admin_account_id) WHERE (ended_at IS NULL)',
   'identity.email_marks_account_idx':
     'CREATE INDEX email_marks_account_idx ON identity.email_marks USING btree (market_id, account_id) WHERE (account_id IS NOT NULL)',
   'identity.email_marks_expires_idx':
@@ -505,6 +507,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // "This wasn't me" (HP-2): a transfer asks whether the seller has an open report.
   'payments.payout_account_change_reports_market_id_seller_id_open_idx':
     'CREATE INDEX payout_account_change_reports_market_id_seller_id_open_idx ON payments.payout_account_change_reports USING btree (market_id, seller_id) WHERE (resolved_at IS NULL)',
+  // Stripe's other fees: one row per Stripe balance transaction.
+  'payments.account_fees_provider_balance_txn_ref_key':
+    "CREATE UNIQUE INDEX account_fees_provider_balance_txn_ref_key ON payments.account_fees USING btree (provider_balance_txn_ref) WHERE (provider_balance_txn_ref <> ''::text)",
   'payments.stripe_events_market_id_received_at_failed_idx':
     "CREATE INDEX stripe_events_market_id_received_at_failed_idx ON payments.stripe_events USING btree (market_id, received_at) WHERE (outcome = 'failed'::text)",
   // Accounting 1.5: the views Refused and Run again of the page Stripe events.

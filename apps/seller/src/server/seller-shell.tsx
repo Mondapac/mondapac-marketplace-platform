@@ -48,6 +48,7 @@ import { StoreStatus } from '../store-status/store-status.tsx';
 import { TasksNavBadge } from '../work-queue/tasks-badge.tsx';
 import { mayHaveTasks } from '../work-queue/queues.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
+import { supportNotice } from '../support/support-notice.tsx';
 import { PanelNavigationProgress } from '../shared/navigation-progress.tsx';
 import { accountMenuOf } from './account-menu.ts';
 import { panelHostFor } from './bff.ts';
@@ -104,7 +105,10 @@ export async function SellerShell({
   // Phone bottom bar (IA 4): Home and Catalogue, only when the caller may see both.
   const tabIds = ['s_home', 's_products'];
   const tabs = tabIds.map((id) => items.find((item) => item.id === id));
-  const bell = session.sellerAccessState === 'approved' && showsNoticeBell(session.permissionKeys);
+  // An admin who looks at the panel (SEL-08) has no notices, assistant or account pages here.
+  const support = session.actingAs != null;
+  const bell =
+    !support && session.sellerAccessState === 'approved' && showsNoticeBell(session.permissionKeys);
   const bottomTabs = tabs.every((item) => item !== undefined)
     ? tabs.map((item) => ({
         id: item.id,
@@ -118,11 +122,12 @@ export async function SellerShell({
   // short read of its state on the Products and Offers pages, none elsewhere. A slow or failed
   // read leaves the button out; the page works as usual.
   const assistant =
+    !support &&
     offersAssistant(session.sellerAccessState, session.permissionKeys) &&
     ASSISTANT_MENU_IDS.includes(activeId) &&
     (await assistantShown());
   const status = await storeStatusShown(session);
-  const accountMenu = await accountMenuOf(session);
+  const accountMenu = support ? null : await accountMenuOf(session);
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   const entries = sellerPaletteEntries(
     session.sellerAccessState,
@@ -143,11 +148,13 @@ export async function SellerShell({
       <NavBadgeProvider>
         <TasksNavBadge
           enabled={session.sellerAccessState === 'approved' && mayHaveTasks(session.permissionKeys)}
+          background={support}
         />
         <SellerHelpProvider>
           <SellerAssistantProvider enabled={assistant}>
             <AppShell
               bottomTabs={bottomTabs}
+              notice={await supportNotice(session)}
               moreActive={bottomTabs?.every((tab) => !tab.active)}
               labels={{
                 menu: t('nav.menu'),
@@ -183,6 +190,7 @@ export async function SellerShell({
                     status ? (
                       <StoreStatus
                         topbar
+                        background={support}
                         sellerId={session.sellerId}
                         csrfToken={session.csrfToken}
                         canManage={session.permissionKeys.includes(STORE_STATUS_MANAGE_PERMISSION)}
@@ -204,7 +212,7 @@ export async function SellerShell({
                           seesOrders={session.permissionKeys.includes(ORDER_VIEW_PERMISSION)}
                         />
                       ) : null}
-                      <UserMenu {...accountMenu} />
+                      {accountMenu === null ? null : <UserMenu {...accountMenu} />}
                     </>
                   }
                 />
