@@ -28,7 +28,7 @@ import {
 } from '../../../platform/list-export';
 import { listPage, MAX_PAGED_ROWS, parseListQuery } from '../../../platform/list-query';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
-import { SECURITY_AUDIT_LOG_VIEW } from '../../security/contracts';
+import { SECURITY_AUDIT_LOG_VIEW } from '../../security';
 import { SellerActivityExported } from '../domain/audit';
 import {
   actionTextOf,
