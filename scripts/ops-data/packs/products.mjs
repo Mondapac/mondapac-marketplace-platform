@@ -7,7 +7,7 @@
 // seller's stock location, regular prices are set, a "was" price becomes a two-week special price,
 // and one price rise is held for the admin. State: state.products[key] = { productId, variantIds }.
 import { findInReviewQueue } from '../lib.mjs';
-import { placeholder } from '../media.mjs';
+import { photoFile, placeholder } from '../media.mjs';
 import { settle, write } from './requests.mjs';
 
 /**
@@ -17,20 +17,37 @@ import { settle, write } from './requests.mjs';
  */
 const ORIGIN_CODES = {
   Australia: 'au',
+  Austria: 'at',
   Belgium: 'be',
+  Brazil: 'br',
+  Canada: 'ca',
   China: 'cn',
   Egypt: 'eg',
+  France: 'fr',
+  Germany: 'de',
   Greece: 'gr',
   Guatemala: 'gt',
   India: 'in',
+  Indonesia: 'id',
   Iran: 'ir',
   Italy: 'it',
   Jordan: 'jo',
   Lebanon: 'lb',
+  Mexico: 'mx',
   Morocco: 'ma',
+  Netherlands: 'nl',
+  'New Zealand': 'nz',
+  Pakistan: 'pk',
+  Philippines: 'ph',
+  Poland: 'pl',
+  Russia: 'ru',
+  'South Africa': 'za',
+  Spain: 'es',
   'Sri Lanka': 'lk',
   Thailand: 'th',
   Turkey: 'tr',
+  'United Arab Emirates': 'ae',
+  'United States': 'us',
   Vietnam: 'vn',
 };
 function originCode(name) {
@@ -56,6 +73,7 @@ const HANDLING = {
   drinks: 'SEALED_ORIGINAL',
   freezer: 'SEALED_ORIGINAL',
   household: 'SEALED_ORIGINAL',
+  'personal-care': 'SEALED_ORIGINAL',
 };
 
 /** The department (level 1) a category sits under. */
@@ -82,8 +100,11 @@ async function ensureProduct(admin, product, scenario, categoryIds, state, save)
     save();
   }
   const base = `/catalog/admin/platform-products/${created.productId}`;
-  if (product.image !== null && created.imageId === null) {
-    const uploaded = await admin.ok('POST', `${base}/images`, { data: placeholder(product.image) });
+  // `photo` names a file outside the repository (trial profile); `image` a placeholder photo.
+  const photo = product.photo ?? null;
+  if ((photo !== null || product.image !== null) && created.imageId === null) {
+    const data = photo === null ? placeholder(product.image) : await photoFile(photo);
+    const uploaded = await admin.ok('POST', `${base}/images`, { data });
     created.imageId = uploaded.imageId ?? uploaded.image?.imageId ?? uploaded.id;
     save();
   }
@@ -96,7 +117,7 @@ async function ensureProduct(admin, product, scenario, categoryIds, state, save)
     // Shipping and safety (core group phase 1): the storage temperature is required at submit.
     storageTemperature:
       product.storage === null || product.storage === 'pantry' ? 'ambient' : product.storage,
-    dangerousGoods: 'none',
+    dangerousGoods: product.dangerousGoods ?? 'none',
     attributeValues: {
       brand: product.brand,
       'country-of-origin': originCode(product.origin),
@@ -133,8 +154,15 @@ async function ensureProduct(admin, product, scenario, categoryIds, state, save)
   if (saved.refusedFields?.length > 0) {
     throw new Error(`${product.key}: refused fields ${JSON.stringify(saved.refusedFields)}`);
   }
-  const submitted = await admin.ok('POST', `${base}/submit`, { replacePending: false });
-  if (!submitted.published) throw new Error(`${product.key}: not published`);
+  // A worker job may touch the same product between the save and the submit (`conflict.stale`).
+  let submitted = await admin.request('POST', `${base}/submit`, { replacePending: false });
+  if (submitted.status === 409 && submitted.body?.code === 'conflict.stale')
+    submitted = await admin.request('POST', `${base}/submit`, { replacePending: false });
+  if (submitted.status >= 300)
+    throw new Error(
+      `${product.key}: submit -> ${submitted.status} ${JSON.stringify(submitted.body).slice(0, 400)}`,
+    );
+  if (!submitted.body.published) throw new Error(`${product.key}: not published`);
   created.published = true;
   save();
   return true;
@@ -156,10 +184,24 @@ export function statusAfterSubmit(answer, sku) {
   throw new Error(`submit offer ${sku}: unexpected answer ${JSON.stringify(answer).slice(0, 200)}`);
 }
 
+/** Every Offer the seller already has, by SKU, page by page (a page holds 50 at most). */
+async function offersBySku(session) {
+  const bySku = new Map();
+  let afterId = null;
+  do {
+    const page = await session.ok(
+      'GET',
+      `/catalog/seller/offers?limit=50${afterId === null ? '' : `&afterId=${encodeURIComponent(afterId)}`}`,
+    );
+    for (const item of page.items) bySku.set(item.sellerSku, item);
+    afterId = page.nextAfterId ?? null;
+  } while (afterId !== null);
+  return bySku;
+}
+
 export async function ensureOffers(admin, reviewer, scenario, seller, session, state, log) {
   const { locale } = scenario;
-  const existing = await session.ok('GET', '/catalog/seller/offers?limit=50');
-  const bySku = new Map(existing.items.map((item) => [item.sellerSku, item]));
+  const bySku = await offersBySku(session);
   const prefix = seller.key.slice(0, 3).toUpperCase();
   const offers = [];
   for (const [index, entry] of scenario.offers[seller.key].entries()) {
@@ -297,6 +339,9 @@ async function heldPrice(sessions, offersBySeller, scenario, state, log) {
   );
 }
 
+/** How many stores are filled at the same time. */
+const STORES_AT_ONCE = 5;
+
 export async function productsPack({
   admin,
   reviewer,
@@ -315,15 +360,22 @@ export async function productsPack({
   const offersBySeller = new Map();
   let offerCount = 0;
   let tagCount = 0;
-  for (const seller of scenario.sellers) {
+  // The API limits what one account sends a minute, so the stores are filled side by side.
+  const fill = async (seller) => {
     const session = sessions.get(seller.key);
-    if (!session || !scenario.offers[seller.key]) continue;
+    if (!session || !scenario.offers[seller.key]) return;
     const offers = await ensureOffers(admin, reviewer, scenario, seller, session, state, log);
-    tagCount += await ensureTags(session, seller, offers, scenario);
+    const tags = await ensureTags(session, seller, offers, scenario);
+    tagCount += tags;
     await ensureStockAndPrices(session, seller, offers, state, scenario);
     offersBySeller.set(seller.key, offers);
     offerCount += offers.length;
-  }
+  };
+  const waiting = [...scenario.sellers];
+  const line = async () => {
+    while (waiting.length > 0) await fill(waiting.shift());
+  };
+  await Promise.all(Array.from({ length: STORES_AT_ONCE }, line));
   log(`  ${offerCount} offers on ${offersBySeller.size} stores (${tagCount} tags added now)`);
   await heldPrice(sessions, offersBySeller, scenario, state, log);
 }

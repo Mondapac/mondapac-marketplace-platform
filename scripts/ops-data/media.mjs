@@ -2,7 +2,7 @@
 // scan of a sample certificate, and the storefront's placeholder product photos
 // (apps/web/public/placeholders; the same photos the sample data showed). Drawn with the API's own
 // `sharp` package, so the loader adds no dependency. Every upload is base64 text, as the panels send.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { ROOT } from './guard.mjs';
@@ -52,6 +52,39 @@ export function certificateScan({ holder, number, issuer, issueDate, expiryDate 
       `<rect x="60" y="60" width="1120" height="1634" fill="none" stroke="#0f766e" stroke-width="8"/>` +
       `${text}</svg>`,
   );
+}
+
+/**
+ * The file of a product picture in TRIAL_PHOTO_DIR, by the start of its name. The folder is outside
+ * the repository on purpose (scenarios/AU/trial-products.mjs).
+ */
+function photoPath(start) {
+  const directory = process.env.TRIAL_PHOTO_DIR;
+  if (!directory) throw new Error('TRIAL_PHOTO_DIR is not set: the folder of the product pictures');
+  const found = readdirSync(directory).filter((name) => name.startsWith(start));
+  if (found.length !== 1)
+    throw new Error(`${found.length} pictures in TRIAL_PHOTO_DIR start with ${start}`);
+  return resolve(directory, found[0]);
+}
+
+/** Every picture of a scenario is there: asked before the loader writes its first row. */
+export function assertPhotos({ products, categoryPhotos = {} }) {
+  const starts = [...products.map((product) => product.photo), ...Object.values(categoryPhotos)];
+  for (const start of new Set(starts)) if (start) photoPath(start);
+}
+
+/**
+ * A product picture from TRIAL_PHOTO_DIR, by the start of its file name. Every picture becomes a
+ * white square of 1000 px, because a few are smaller than the API's least size or are not square.
+ */
+export async function photoFile(start) {
+  const picture = await sharp(photoPath(start))
+    .rotate()
+    .flatten({ background: '#ffffff' })
+    .resize(1000, 1000, { fit: 'contain', background: '#ffffff' })
+    .jpeg({ quality: 86 })
+    .toBuffer();
+  return picture.toString('base64');
 }
 
 /** A placeholder photo of the storefront, by name (apple, bread, meat, ...). */
