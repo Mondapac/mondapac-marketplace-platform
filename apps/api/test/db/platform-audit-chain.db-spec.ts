@@ -36,6 +36,7 @@ import {
 } from '../../src/platform/audit/audit-writer';
 import { CLOCK } from '../../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../../src/platform/market-context/tenant';
+import { PrismaAuditChecks } from '../../src/platform/persistence/audit/prisma-audit-checks';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { RecordingAnchor, RecordingSealerFindings } from '../support/in-memory-audit-chain';
 import { testAppConfig, TEST_MARKETS } from '../support/test-config';
@@ -345,6 +346,45 @@ describe('the audit chain on the database (slice 6b)', () => {
       } finally {
         await operator.close();
       }
+    });
+
+    it('the Integrity page reads the sealing of the opened epoch, above where it started', async () => {
+      const sealing = async () => {
+        const result = await unitOfWork.run(
+          market,
+          async () => ok((await new PrismaAuditChecks().read(market, clock.now())).sealing),
+          { readOnly: true },
+        );
+        if (!result.ok) throw new Error('unreachable');
+        return result.value;
+      };
+      const [id] = await rows(market, 1);
+      await sealerOf().run(context);
+      await rowAt(market, START.subtract({ minutes: 9 }));
+      await expect(sealing()).resolves.toMatchObject({ lastSealedAt: START, waiting: 1 });
+
+      // Epoch 2 starts above both rows: the seal of epoch 1 and the row below count no more.
+      const above = START.subtract({ minutes: 8 });
+      await owner.query(
+        `INSERT INTO platform.audit_chain_epochs
+           (market_id, tenant_id, epoch, reason_code, genesis_epoch, genesis_chain_seq,
+            genesis_prev_hash, genesis_hash_version, start_occurred_at, start_audit_log_id,
+            closed_chain_seq, opened_at, correlation_id)
+         VALUES ($1, $2, 2, 'restore', 1, 1, $3, 1, $4, $5, 1, $4, 'operator-0001')`,
+        [code, market.tenantId, (await headOf(market)).chainHash, above.toString(), id],
+      );
+      await expect(sealing()).resolves.toEqual({
+        lastSealedAt: null,
+        waiting: 0,
+        oldestWaitingAt: null,
+      });
+      const later = START.subtract({ minutes: 7 });
+      await rowAt(market, later);
+      await expect(sealing()).resolves.toEqual({
+        lastSealedAt: null,
+        waiting: 1,
+        oldestWaitingAt: later,
+      });
     });
 
     it('keeps a changed row as a finding with one alert, from the sealer to the security event', async () => {
