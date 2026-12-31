@@ -23,6 +23,8 @@ import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { AUDIT_TRAIL_READER } from '../../platform/audit/audit-trail-reader';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
+import { registerAuditTargetNamer } from '../../platform/audit/audit-target-names';
+import { sellerAuditNamer } from './infrastructure/seller-audit-namer';
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
@@ -2597,6 +2599,7 @@ const REVIEW_DECISION_PORTS = {
       inject: [SELLERS_FACADE],
       useFactory: (facade: SellersFacade) => new FacadeSellerAiSwitch(facade),
     },
+    registerAuditTargetNamer<[SellersFacade]>('sellers', [SELLERS_FACADE], sellerAuditNamer),
     {
       provide: SELLERS_FACADE,
       inject: [

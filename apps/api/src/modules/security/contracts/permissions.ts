@@ -32,8 +32,20 @@ export const SECURITY_ALERTS_SAVED_FILTER_SHARE = definePermission('security', {
   protected: true,
 });
 
+/**
+ * Read the audit of the Market: who did what, when, on which record. Protected, and seeded for the
+ * Platform Administrator only: the audit covers every module, whatever else the reader may see.
+ * Amounts and postcodes of a record also need the owning module's own key.
+ */
+export const SECURITY_AUDIT_LOG_VIEW = definePermission('security', {
+  key: 'security.audit-log.view',
+  scope: 'platform',
+  protected: true,
+});
+
 export const SECURITY_PERMISSIONS = declarePermissions('security', [
   SECURITY_ALERTS_SAVED_FILTER_SHARE,
+  SECURITY_AUDIT_LOG_VIEW,
   SECURITY_RESPOND,
   SECURITY_VIEW,
 ]);
