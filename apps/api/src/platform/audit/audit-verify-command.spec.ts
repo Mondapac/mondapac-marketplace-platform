@@ -74,6 +74,7 @@ describe.each(TEST_MARKETS)('runAuditVerifyCommand for market %s', (code) => {
           anchorsHeld: [],
           closedEpochs: [],
           findingTotals: {},
+          chainFindings: 0,
           totalsAtLeast: [],
           complete: true,
           ...report,

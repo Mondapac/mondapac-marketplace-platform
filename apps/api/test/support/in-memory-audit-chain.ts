@@ -180,7 +180,7 @@ export class InMemoryAuditChainStore implements AuditChainStore {
       sealedIn.flatMap(({ epoch, upTo }) =>
         this.sealsOf(market, epoch)
           .filter((seal) => upTo === null || seal.chainSeq <= upTo)
-          .map((seal) => seal.auditLogId),
+          .map((seal) => `${seal.auditOccurredAt.toString()} ${seal.auditLogId}`),
       ),
     );
     return Promise.resolve(
@@ -188,7 +188,8 @@ export class InMemoryAuditChainStore implements AuditChainStore {
         .filter(
           (row) =>
             inWindow(row, from, upTo) &&
-            !sealed.has(row.id) &&
+            // By time and id, as the seal's unique key: a row that was moved has no seal.
+            !sealed.has(`${row.occurredAt.toString()} ${row.id}`) &&
             (after === undefined || compareKeys(keyOf(row), after) > 0),
         )
         .slice(0, limit),

@@ -24,7 +24,10 @@ outside the server knows. The broken part stays as evidence. Rows above that sea
 All but the last two are a break-in until the opposite is shown: S1, [incident-response.md](../incident-response.md) first.
 An epoch does not remove the cause. While somebody else still has access, they can break the next one too.
 
-**A changed row alone (`audit.row.mismatch`): do not open an epoch.** Sealing goes on, and the finding must stay.
+**Only rows were changed, deleted or added (`audit.row.*`, `audit.seal.time-mismatch`): no epoch.** Sealing goes on, and the
+finding must stay. At a position that was copied outside, a changed row also gives `audit.anchor.mismatch` and
+`audit.checkpoint.mismatch`; the command knows this and refuses with `only-rows-changed`. `operator-error` opens one all the same, so
+use it for a change that you did not make yourself only in the case that section 5 names.
 
 A changed row stays changed. The new epoch seals what the rows above the last good seal say **now**, right or wrong, and then
 the check is clean. So these rows are **unproven**: section 2 compares them with a backup first.
@@ -137,6 +140,7 @@ from then on every check finds a mismatch.
 | `epoch-not-copied` | The newest epoch here is not the one in the copy | Did you open it, and only the copying failed? `audit-chain-copy-epoch`. Nobody opened it? A **forged row**: S1, section 6 |
 | `outside-is-ahead` | The copy knows newer seals than this database | Was it restored? `restore`. If not, rows were cut off: `rows-lost`, and S1 |
 | `nothing-found` | The check is clean, there is nothing to recover from | Nothing. Only `restore` and `operator-error` open one all the same |
+| `only-rows-changed` | Rows were changed, deleted or added, and the chain is whole | Section 1: no epoch. S1, unless `audit.row.noncanonical` is all there is; compare those rows with a backup. Does the backup have the row just as it is now? Then its **seal** is forged: with a yes from Hassan and Ali open one with `operator-error`, and write down why |
 | `no-anchored-seal` | No seal is both intact and in the copy | Nothing vouches for this chain. Ask Hassan and Ali; do not go on alone |
 | `backup-mismatch` | At the position of `--backup-head` the database holds another seal | Wrong Market or a typing error? If not, the restored database is not the one of the backup: S1 |
 | `no-free-number` | Somebody planted many epoch numbers, in the copy or in the database | S1. More than 100 numbers in a row are taken in the copy, and nothing can delete them. Replace the write key, then ask Ali for a release with a higher `MAX_NUMBERS_READ`. No new bucket: it is empty, so nothing would vouch for the chain |

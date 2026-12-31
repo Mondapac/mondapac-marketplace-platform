@@ -82,6 +82,11 @@ export interface VerifyReport {
   readonly findingTotals: Readonly<Partial<Record<AuditAlertCode, number>>>;
   /** Codes whose total is a lower bound: their read stopped at its limit. */
   readonly totalsAtLeast: readonly AuditAlertCode[];
+  /**
+   * How many of them say more than that rows were changed, deleted or added, or wait for the
+   * worker. With none the stored chain is intact and sealing goes on, so there is nothing to recover from.
+   */
+  readonly chainFindings: number;
   /** Why the copy outside was not read to the end (the kind of error); null when it was. */
   readonly anchorsMissing: string | null;
   /** False when the budget ran out or the anchors could not be read (`audit.verify.incomplete`). */
@@ -140,6 +145,18 @@ export interface ClosedEpochReport {
 
 const START_OF_TIME = Temporal.Instant.fromEpochMilliseconds(0);
 
+/** See {@link VerifyReport.chainFindings}. */
+function chainFindingsOf(
+  totals: ReadonlyMap<AuditAlertCode, number>,
+  { explainedByRow, sealChanged }: Run['chain'],
+): number {
+  let count = sealChanged - explainedByRow;
+  for (const [code, total] of totals) {
+    if (!ROW_CODES.includes(code) && code !== 'audit.seal.lagging') count += total;
+  }
+  return count;
+}
+
 function outsideCopyOf(complete: boolean, mode: VerifyMode): VerifyReport['outsideCopy'] {
   if (!complete) return 'incomplete';
   return mode === 'full' ? 'read' : 'recent';
@@ -175,7 +192,23 @@ interface Run {
   readonly settledUntil: Temporal.Instant;
   /** Counted over every epoch the run walks. */
   readonly tally: { sealsChecked: number; lateSeals: number };
+  /**
+   * What the codes alone do not tell (see {@link chainFindingsOf}): other findings that a changed
+   * row explains, and row findings in which the seal itself was changed.
+   */
+  readonly chain: { explainedByRow: number; sealChanged: number };
 }
+
+/** Findings about rows: none of them stops the sealer, and no new epoch mends them. */
+const ROW_CODES: readonly AuditAlertCode[] = [
+  'audit.row.mismatch',
+  'audit.row.missing',
+  'audit.row.noncanonical',
+  'audit.row.unsealed',
+  'audit.row.future',
+  'audit.row.out-of-range',
+  'audit.seal.time-mismatch',
+];
 
 /** What a walk covered. */
 interface Walked {
@@ -303,7 +336,8 @@ export class AuditVerifier {
       return head ?? null;
     });
     const tally = { sealsChecked: 0, lateSeals: 0 };
-    const run: Run = { market, find, overBudget, settledUntil, tally };
+    const chain = { explainedByRow: 0, sealChanged: 0 };
+    const run: Run = { market, find, overBudget, settledUntil, tally, chain };
     const sealed = await this.read(market, () => this.store.watermark(market, epoch));
     const watermark: SealKey | null =
       current.start !== null && (sealed === null || compareKeys(sealed, current.start) < 0)
@@ -538,6 +572,7 @@ export class AuditVerifier {
       findings,
       findingTotals,
       totalsAtLeast: [...atLeast],
+      chainFindings: chainFindingsOf(totals, chain),
       anchorsMissing: missing,
       complete,
       epoch,
@@ -637,6 +672,8 @@ export class AuditVerifier {
           // (c), (g), (k): the row as read back.
           let rowHash = seal.rowHash;
           let rowMismatch = false;
+          /** The row was changed, and the stored chain is whole here all the same. */
+          let onlyRow = false;
           if (row === null) {
             find('audit.row.missing', seal.chainSeq, seal.auditLogId);
           } else {
@@ -659,15 +696,19 @@ export class AuditVerifier {
           const prev = walk.prev;
           if (prev !== null) {
             expected = this.link(seal, prev, rowHash);
+            const viaStored = rowMismatch ? this.link(seal, prev, seal.rowHash) : null;
+            onlyRow = viaStored !== null && sameHash(viaStored, seal.chainHash);
             if (expected === null || !sameHash(expected, seal.chainHash)) {
               // A row already reported as edited is not reported twice when its stored row
               // hash still links: the stored chain is intact, the row is not.
-              const viaStored = rowMismatch ? this.link(seal, prev, seal.rowHash) : null;
-              const storedLinks = viaStored !== null && sameHash(viaStored, seal.chainHash);
-              if (!storedLinks) {
+              if (!onlyRow) {
                 find('audit.chain.broken', seal.chainSeq, seal.auditLogId, seal.chainHash);
                 walk.sound = false;
               }
+            } else if (rowMismatch) {
+              // The row is right and the hash in its seal was changed. At the head the sealer, which
+              // links by the stored one, stops there.
+              run.chain.sealChanged += 1;
             }
           }
           if (seal.chainSeq === 1n && seal.late && walk.lastNonLate === null) {
@@ -713,22 +754,30 @@ export class AuditVerifier {
               checkpoint.hashVersion !== seal.hashVersion)
           ) {
             find('audit.checkpoint.mismatch', seal.chainSeq, seal.auditLogId, checkpoint.chainHash);
+            if (
+              onlyRow &&
+              sameHash(checkpoint.chainHash, seal.chainHash) &&
+              checkpoint.hashVersion === seal.hashVersion
+            ) {
+              run.chain.explainedByRow += 1;
+            }
           }
           checkpoints.delete(seal.chainSeq);
           // Differing versions of one key were reported above; here the first is compared.
           const anchor = anchorsBySeq.get(seal.chainSeq);
+          const agrees =
+            anchor !== undefined &&
+            anchor.damaged !== true &&
+            new Set(anchor.versions).size === 1 &&
+            anchor.versions[0] === chainHashText(seal.chainHash);
           if (
             anchor !== undefined &&
             (atSeq === null || anchor.versions[0] !== chainHashText(atSeq))
           ) {
             // Without the audit id, as the sealer names it: one problem, one finding (8.1).
             find('audit.anchor.mismatch', seal.chainSeq, null);
+            if (onlyRow && agrees) run.chain.explainedByRow += 1;
           }
-          const agrees =
-            anchor !== undefined &&
-            anchor.damaged !== true &&
-            new Set(anchor.versions).size === 1 &&
-            anchor.versions[0] === chainHashText(seal.chainHash);
           if (agrees) agreed.add(seal.chainSeq);
           // An edited row does not stop this: its stored hash still links, and it stays a finding.
           if (

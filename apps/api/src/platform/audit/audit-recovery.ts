@@ -42,6 +42,8 @@ export type EpochRefusal =
   | 'outside-is-ahead'
   /** The check found nothing, so there is nothing to recover from. */
   | 'nothing-found'
+  /** Rows were changed or deleted, the chain is whole: a new epoch would seal them as they are now. */
+  | 'only-rows-changed'
   /** No seal is both intact and copied outside. */
   | 'no-anchored-seal'
   /** The chain does not hold the seal that the backup's manifest names. */
@@ -91,6 +93,7 @@ interface Checked {
   readonly disputedFrom: bigint | null;
   readonly newestAnchor: bigint | null;
   readonly findingTotals: Readonly<Partial<Record<AuditAlertCode, number>>>;
+  readonly chainFindings: number;
   /** Epochs whose genesis is not what the outside copy says. */
   readonly mismatched: ReadonlySet<number | null>;
 }
@@ -152,7 +155,10 @@ export class AuditRecovery {
       return err('outside-is-ahead');
     // Rows that wait for the worker, which is stopped for this, are no reason.
     const found = Object.keys(checked.findingTotals).some((code) => code !== 'audit.seal.lagging');
-    if (!found && reason !== 'restore' && reason !== 'operator-error') return err('nothing-found');
+    if (reason !== 'restore' && reason !== 'operator-error') {
+      if (!found) return err('nothing-found');
+      if (checked.chainFindings === 0) return err('only-rows-changed');
+    }
 
     if (backupHead !== null) {
       const missing = await this.compare(market, epochs, head, backupHead);
@@ -226,6 +232,7 @@ export class AuditRecovery {
     const held = new Map<bigint, HeldAnchor>();
     let newestAnchor: bigint | null = null;
     const totals: Partial<Record<AuditAlertCode, number>> = {};
+    let chainFindings = 0;
     const mismatched = new Set<number | null>();
     for (let reading = 0; reading < MAX_READINGS; reading += 1) {
       const report = await this.verifier.verify(context, 'full');
@@ -238,6 +245,7 @@ export class AuditRecovery {
       if (report.newestAnchor !== null && report.newestAnchor > (newestAnchor ?? 0n)) {
         newestAnchor = report.newestAnchor;
       }
+      chainFindings = Math.max(chainFindings, report.chainFindings);
       // The same finding is met in every part, so the largest count and not the sum.
       for (const [code, count] of Object.entries(report.findingTotals) as [
         AuditAlertCode,
@@ -266,6 +274,7 @@ export class AuditRecovery {
           ),
           newestAnchor,
           findingTotals: totals,
+          chainFindings,
           mismatched,
         };
       }
