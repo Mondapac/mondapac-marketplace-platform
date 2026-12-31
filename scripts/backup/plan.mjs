@@ -62,6 +62,12 @@ export function dueJob(state, now, hourUtc, asked = []) {
   return null;
 }
 
+/** Whether a restored database holds the mark that was written at `markedAt`. Without any known last change
+ *  it does not. */
+export function holdsMark(markedAt, lastChange) {
+  return Date.parse(markedAt) - Date.parse(lastChange) <= 2000;
+}
+
 /** Why the backups cannot be trusted right now, as fixed codes. Empty: all is well. */
 export function problems(state, now, seen) {
   const found = [];

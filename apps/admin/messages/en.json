@@ -239,6 +239,7 @@
     "tags": "Tags",
     "system-requests": "System requests",
     "security": "Security",
+    "backups": "Backups",
     "customer-groups": "Customer groups",
     "deletion-requests": "Deletion requests",
     "customer-attributions": "Suspicious attributions",
@@ -33751,6 +33752,181 @@
     "col": {},
     "empty": {}
   },
+  "backups": {
+    "title": "Backups",
+    "no-access": "You don’t have access to Backups. It needs the permission security.backups.view.",
+    "status": {
+      "label": "Automatic backups",
+      "state": {
+        "silent": "No report",
+        "problem": "Needs attention",
+        "well": "All is well"
+      },
+      "fact": {
+        "backup": "Last full backup",
+        "drill": "Last restore test",
+        "running": "Running now",
+        "reported": "Last report"
+      },
+      "kind": {
+        "backup": "Full backup",
+        "drill": "Restore test",
+        "restore": "Restore"
+      },
+      "never": "Not yet",
+      "nothing": "Nothing",
+      "off-title": "Automatic backups are off",
+      "off": "No backup of this server is made by itself. The documentation says how to switch them on: Developers, Operation, Backup and recovery.",
+      "silent-title": "The backups do not report any more",
+      "silent": "The last report is more than 16 minutes old. Whether backups are made is not known. Somebody with access to the server must look at the backup container.",
+      "problem-title": "The backups need attention",
+      "problem": {
+        "no-backup-yet": "There is no full backup yet. The first one starts by itself.",
+        "backup-too-old": "The last full backup is more than 30 hours old.",
+        "backup-not-in-storage": "The storage does not show the last backup, or did not answer.",
+        "changes-missing": "Some changes were never handed over. A full backup starts by itself and closes the gap.",
+        "changes-not-sent": "Changes wait for more than 15 minutes: the storage is not reached.",
+        "database-not-reached": "The backups cannot reach the database.",
+        "archiving-off": "The database does not hand over its changes. It was started without the backups.",
+        "archiving-stuck": "The database cannot hand over its changes. The disk may be full.",
+        "restore-drill-failed": "The last restore test failed. It is tried again each hour. Until it passes, do not rely on the backups.",
+        "no-restore-drill-yet": "No restore test has passed yet.",
+        "restore-drill-too-old": "The last restore test is more than 35 days old.",
+        "other": "Another problem: {code}."
+      },
+      "unavailable": "The state of the backups can’t be loaded right now."
+    },
+    "runs": {
+      "title": "Runs of the backups",
+      "tabs": "Kinds of runs",
+      "tab": {
+        "all": "All",
+        "backup": "Backups",
+        "drill": "Restore tests",
+        "restore": "Restores",
+        "failed": "Failed"
+      },
+      "filter": {
+        "title": "Filter runs"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "started": "Started",
+          "size": "Size"
+        },
+        "started": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "size": {
+          "first": "Largest first",
+          "second": "Smallest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "kind": "Run",
+        "started": "Started",
+        "finished": "Finished",
+        "result": "Result",
+        "size": "Size",
+        "last-change": "Last change in it",
+        "started-by": "Started by",
+        "backup": "Backup",
+        "database": "Database"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading runs",
+      "match": "{count, plural, one {# run matches} other {# runs match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} runs match. Add a filter to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "The runs can't be loaded right now. Try again in a minute.",
+        "refused": "A filter cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No runs yet",
+        "body": "Each finished backup, restore test and restore is listed here.",
+        "no-match": "No runs match",
+        "no-match-help": "Change the filters, or clear them.",
+        "view-backup": "No full backup is finished yet.",
+        "view-drill": "No restore test is finished yet.",
+        "view-restore": "This database was never restored from a backup.",
+        "view-failed": "No run failed."
+      },
+      "select": {
+        "page": "Select all runs on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# run selected} other {# runs selected}}",
+        "all": "{count, plural, one {The # matching run is selected} other {All # matching runs are selected}}",
+        "all-open": "All matching runs are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# run selected} other {# runs selected}}",
+        "all-open": "All matching runs selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export runs",
+        "body": "The file holds every run the current view and filters match, with the columns on show.",
+        "body-selected": "{count, plural, one {The file holds the # run you ticked} other {The file holds the # runs you ticked}}, with the columns on show.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} runs match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "retry": "Try again",
+      "no-access": "You don’t have access to the backups.",
+      "kind": {
+        "backup": "Full backup",
+        "drill": "Restore test",
+        "restore": "Restore"
+      },
+      "result": {
+        "done": "Done",
+        "failed": "Failed"
+      },
+      "by": {
+        "schedule": "Schedule",
+        "person": "A person"
+      },
+      "step": {
+        "copy": "While copying the database",
+        "confirm": "While checking that the copy is stored",
+        "space": "Before the start: not enough free disk space",
+        "send": "While sending the newest changes",
+        "fetch": "While fetching the backup",
+        "replay": "While reading the changes since the backup",
+        "check": "While checking the restored database"
+      },
+      "row": "{kind}, {when}",
+      "search": {
+        "label": "Search runs",
+        "placeholder": "Search runs"
+      }
+    }
+  },
   "sales-lists": {
     "chip": "{field} is {value}",
     "chip-remove": "Remove filter {filter}",
@@ -37622,6 +37798,21 @@
           {
             "label": "Signed-in devices",
             "href": "/account/sessions"
+          }
+        ]
+      },
+      "security-backups": {
+        "title": "Backups",
+        "about": "The automatic backups of the database on the server: how they stand, and every run that finished. Backups start on the server, not on this page.",
+        "good": [
+          "Dates and times are in your time zone ({zone}). Change it in My profile.",
+          "A restore test proves that the newest backup can be read back. It never touches the live database.",
+          "The list starts when the backups are switched on, and it is part of the database: after a restore it ends where the backup ended."
+        ],
+        "related": [
+          {
+            "label": "Security",
+            "href": "/security/alerts"
           }
         ]
       },
@@ -49452,6 +49643,8 @@
       "security": {
         "alerts-saved-filter": "Alerts saved filter",
         "alerts": "Alerts",
+        "backups-saved-filter": "Backups saved filter",
+        "backups": "Backups",
         "centre": "Centre"
       },
       "sellers": {

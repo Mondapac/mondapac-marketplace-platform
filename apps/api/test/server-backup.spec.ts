@@ -77,6 +77,15 @@ describe('the automatic backups of a server', () => {
     expect(due(failed, '2027-01-11T10:00:00Z')).toBe('drill');
   });
 
+  it.each([
+    ['2027-01-11T09:00:00.500Z', true],
+    ['2027-01-11T08:59:57Z', false],
+    [null, false],
+    ['', false],
+  ])('a restored database whose last change is %s holds the mark of 09:00: %s', (last, holds) => {
+    expect(plan(`plan.holdsMark('2027-01-11T09:00:00Z', ${JSON.stringify(last)})`)).toBe(holds);
+  });
+
   it('makes a restore drill after the first backup and each month, never before a backup', () => {
     expect(due({ backup: well.backup }, '2027-01-10T17:00:00Z')).toBe('drill');
     expect(due(well, '2027-01-11T02:00:00Z')).toBeNull();

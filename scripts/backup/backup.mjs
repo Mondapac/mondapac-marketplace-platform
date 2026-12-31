@@ -24,6 +24,7 @@ import { parseArgs } from 'node:util';
 
 import {
   dueJob,
+  holdsMark,
   isDatabaseName,
   isWalName,
   leavesGap,
@@ -206,9 +207,50 @@ async function auditHeads() {
   );
 }
 
+// --- What the admin panel shows (Audit Logs > Backups)
+
+/** What the job on hand is doing. The panel shows only this fixed word; the reason stays in this log. */
+let step = '';
+
+const text = (value) => (value == null ? 'null' : `'${String(value).replaceAll("'", "''")}'`);
+
+const runRow = (run) => `insert into security.backup_runs
+  (id, kind, outcome, asked, database_name, started_at, finished_at, backup_name, bytes, last_change_at,
+   failed_step)
+  values (${text(run.id)}, ${text(run.kind)}, ${text(run.failedStep ? 'failed' : 'done')},
+    ${run.asked === true}, ${text(run.database)}, ${text(run.startedAt)}, ${text(run.finishedAt)},
+    ${text(run.backup)}, ${run.bytes ?? 'null'}, ${text(run.lastChange)}, ${text(run.failedStep)})
+  on conflict (id) do nothing;`;
+
+/** Writes the runs the database does not have yet, and how it stands. The backups never wait for it: what
+ *  cannot be written now is tried again with the next report. */
+async function report(name, running) {
+  const { unreported = [], health, backup, drill } = readState(name);
+  try {
+    // A version of the platform from before the page has no tables for it.
+    if ((await psql("select to_regclass('security.backup_status') is null")) === 't') return;
+    await psql(`begin; ${unreported.map(runRow).join('')}
+      insert into security.backup_status
+        (id, database_name, reported_at, problems, running_kind, running_since, last_backup_at, last_drill_at)
+      values (1, ${text(name)}, now(), array[${(health?.problems ?? []).map(text)}]::varchar(32)[],
+        ${text(running?.kind)}, ${text(running?.since)}, ${text(backup?.finishedAt)}, ${text(drill?.at)})
+      on conflict (id) do update set database_name = excluded.database_name,
+        reported_at = excluded.reported_at, problems = excluded.problems,
+        running_kind = excluded.running_kind, running_since = excluded.running_since,
+        last_backup_at = excluded.last_backup_at, last_drill_at = excluded.last_drill_at;
+      commit`);
+    const sent = new Set(unreported.map((run) => run.id));
+    const left = (readState(name).unreported ?? []).filter((run) => !sent.has(run.id));
+    saveState(name, { unreported: left.length > 0 ? left : undefined });
+  } catch (error) {
+    say('backup.report-failed', { error: error.message });
+  }
+}
+
 // --- The jobs
 
 async function fullBackup(database) {
+  step = 'copy';
   await checkSame(database);
   const startedAt = new Date().toISOString();
   // The name makes sure that the backup found below is this one.
@@ -223,6 +265,7 @@ async function fullBackup(database) {
     ['backup-push', '--wait-for-archive', '--add-user-data', JSON.stringify({ id, audit })],
     6 * 60 * MINUTE,
   );
+  step = 'confirm';
   const made = (await backups(database)).find((backup) => backup.user_data?.id === id);
   if (!made) throw new Error('the storage does not list the backup that was just made');
   return {
@@ -332,7 +375,7 @@ async function inspect(host) {
     migrations: Number(migrations),
     tables: Number(tables),
     bytes: Number(bytes),
-    lastChange,
+    lastChange: lastChange || null,
     end,
   };
 }
@@ -348,6 +391,7 @@ async function fetchBackup(database, dir, name) {
 /** Restores the newest backup beside the live database, with every change up to now, and checks it. */
 async function drill(database) {
   const started = Date.now();
+  step = 'space';
   fs.rmSync(DRILL_DIR, { recursive: true, force: true });
   try {
     const size = Number(await psql('select sum(pg_database_size(oid)) from pg_database'));
@@ -356,6 +400,7 @@ async function drill(database) {
       throw new Error(
         'not enough free disk space for a drill (needs 1.5 times the database and 1 GB)',
       );
+    step = 'send';
     // A mark in the change log. The restored database must hold it, or changes got lost on the way.
     const mark = await psql(
       `begin; ${MARK}; commit;
@@ -364,19 +409,22 @@ async function drill(database) {
     );
     const [markedAt, segment] = mark.split('\n').slice(-2);
     await stored(database, segment);
+    step = 'fetch';
     const from = pickBackup(await backups(database));
     if (!from) throw new Error('there is no backup to restore');
     fs.mkdirSync(DRILL_DIR, { mode: 0o700 });
     const data = path.join(DRILL_DIR, 'data');
     await fetchBackup(database, data, from.backup_name);
+    step = 'replay';
     const server = await recover(database, data, DRILL_DIR, { within: 6 * HOUR });
     let facts;
+    step = 'check';
     try {
       facts = await inspect(DRILL_DIR);
     } finally {
       await server.stop();
     }
-    if (Date.parse(markedAt) - Date.parse(facts.lastChange) > 2000)
+    if (!holdsMark(markedAt, facts.lastChange))
       throw new Error(`the restored database ends at ${facts.lastChange}, before ${markedAt}`);
     return {
       at: new Date().toISOString(),
@@ -499,9 +547,24 @@ async function service() {
     say('service.started', { database: name, hourUtc: hour });
 
     let job = null;
+    let running = null;
     let nextHealth = 0;
     let nextCheck = 0;
-    const start = (kind) => {
+    const start = (kind, asked) => {
+      running = { kind, since: new Date().toISOString() };
+      const ended = (more) => {
+        const run = {
+          id: randomUUID(),
+          kind,
+          asked,
+          database: name,
+          startedAt: running.since,
+          finishedAt: new Date().toISOString(),
+          ...more,
+        };
+        // A hundred are two days of failures in a row, while the database cannot be reached.
+        saveState(name, { unreported: [...(readState(name).unreported ?? []), run].slice(-100) });
+      };
       fs.rmSync(`${STATE_DIR}/ask-${kind}`, { force: true });
       say(`${kind}.started`);
       job = jobs[kind](name)
@@ -514,15 +577,22 @@ async function service() {
               ? { firstBackupAt: result.finishedAt }
               : {}),
           });
+          ended({
+            backup: result.name ?? result.backup,
+            bytes: result.bytes,
+            lastChange: result.lastChange,
+          });
           say(`${kind}.finished`, result);
         })
         .catch((error) => {
           const failure = { at: new Date().toISOString(), error: error.message };
           saveState(name, { failed: { ...readState(name).failed, [kind]: failure } });
+          ended({ failedStep: step });
           say(`${kind}.failed`, failure);
         })
         .finally(() => {
           job = null;
+          running = null;
           nextHealth = 0;
         });
     };
@@ -538,10 +608,15 @@ async function service() {
         saveState(name, { health: { at: new Date().toISOString(), problems: found } });
         if (found.length === 0) say('backup.healthy');
         else say('backup.unhealthy', { problems: found });
+        await report(name, running);
       }
       if (!job) {
-        const kind = dueJob(readState(name), Date.now(), hour, requests());
-        if (kind) start(kind);
+        const asked = requests();
+        const kind = dueJob(readState(name), Date.now(), hour, asked);
+        if (kind) {
+          start(kind, asked.includes(kind));
+          await report(name, running);
+        }
       }
       await sleep(1000);
     }
@@ -594,6 +669,7 @@ async function restore(args) {
   if (!from) throw new Error('this database has no backup from before that moment');
   say('restore.started', { database, backup: from.backup_name, to: values.to ?? 'latest' });
   undo = emptyDataFolder;
+  const startedAt = new Date().toISOString();
   try {
     await fetchBackup(database, DATA_DIR, from.backup_name);
     // Now, not at the end: a folder left by a crash must never carry on under the old name.
@@ -603,12 +679,30 @@ async function restore(args) {
     let facts;
     try {
       facts = await inspect('/tmp');
+      // The restored database itself tells the admin panel that it is one.
+      await psql(
+        runRow({
+          id: randomUUID(),
+          kind: 'restore',
+          asked: true,
+          database: name,
+          startedAt,
+          finishedAt: new Date().toISOString(),
+          backup: from.backup_name,
+          bytes: facts.bytes,
+          lastChange: facts.lastChange,
+        }),
+        { host: '/tmp' },
+      ).catch((error) => say('restore.not-reported', { error: error.message }));
     } finally {
       await server.stop();
     }
     if (!to && !(await reachedTheEnd(database, facts.end)))
       throw new Error(
-        `a piece of the change log is missing after ${facts.lastChange}. The storage holds later ones that cannot be used. To take what there is: --to ${new Date(Date.parse(facts.lastChange) + 1).toISOString()}`,
+        `a piece of the change log is missing after ${facts.lastChange || 'the backup itself'}. The storage holds later ones that cannot be used.` +
+          (facts.lastChange
+            ? ` To take what there is: --to ${new Date(Date.parse(facts.lastChange) + 1).toISOString()}`
+            : ''),
       );
     fs.rmSync(path.join(DATA_DIR, 'pg_wal/.wal-g'), { recursive: true, force: true });
     undo = null;

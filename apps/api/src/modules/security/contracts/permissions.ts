@@ -32,7 +32,23 @@ export const SECURITY_ALERTS_SAVED_FILTER_SHARE = definePermission('security', {
   protected: true,
 });
 
+/** See the log and the state of the automatic backups. Protected: it tells when a server is unprotected. */
+export const SECURITY_BACKUPS_VIEW = definePermission('security', {
+  key: 'security.backups.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/** Share a saved filter of the backup log with every admin who can see it. */
+export const SECURITY_BACKUPS_SAVED_FILTER_SHARE = definePermission('security', {
+  key: 'security.backups-saved-filter.share',
+  scope: 'platform',
+  protected: true,
+});
+
 export const SECURITY_PERMISSIONS = declarePermissions('security', [
+  SECURITY_BACKUPS_SAVED_FILTER_SHARE,
+  SECURITY_BACKUPS_VIEW,
   SECURITY_ALERTS_SAVED_FILTER_SHARE,
   SECURITY_RESPOND,
   SECURITY_VIEW,

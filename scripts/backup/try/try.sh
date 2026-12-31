@@ -16,6 +16,21 @@ out=$(mktemp)
 quiet() { "$@" > "$out" 2>&1 || { cat "$out"; exit 1; }; }
 sql() { dc exec -T postgres psql -U postgres -d mondapac -qAtc "$1"; }
 step() { printf '%s  %s\n' "$(date +%T)" "$1"; }
+# What the admin panel reads, when the database is from before that page
+panel_tables() {
+  [ "$(sql "select to_regclass('security.backup_runs') is null")" = t ] || return 0
+  sql 'create schema if not exists security'
+  quiet dc exec -T postgres psql -U postgres -d mondapac -v ON_ERROR_STOP=1 \
+    < prisma/migrations/20261225197100_security_backup_reports/migration.sql
+}
+# reported <SQL about r, the newest run in the panel's log>
+reported() {
+  for _ in $(seq 20); do
+    [ "$(sql "select $1 from security.backup_runs r order by finished_at desc limit 1")" = t ] && return
+    sleep 1
+  done
+  fail "the panel's log does not end with: $1"
+}
 fail() { echo "FAILED: $1"; dc logs backup | tail -20; exit 1; }
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 change() { sql "insert into life values ('$1')"; }
@@ -77,6 +92,7 @@ else
   sql 'create table public._prisma_migrations as select now() as finished_at'
 fi
 sql 'create table public.life (word text)'
+panel_tables
 for _ in $(seq 30); do
   echo 's3.bucket.create -name mondapac-backups' | dc exec -T storage weed shell -master localhost:9333 2>&1 |
     grep -q 'created bucket' && break
@@ -89,12 +105,14 @@ wait_for '"drill.finished"' 0
 sleep 2
 [ -z "$(problems)" ] || fail "not healthy: $(problems)"
 first=$(name)
+reported "kind = 'drill' and outcome = 'done' and not asked and bytes > 0 and last_change_at is not null"
 
 step 'a change, then a mistake, then a nightly backup'
 change a-kept
 sleep 1; moment=$(now); sleep 2
 change b-mistake
 ask now '"backup.finished"'
+reported "kind = 'backup' and outcome = 'done' and asked and backup_name is not null"
 
 step 'the storage is away: changes wait, and are sent when it is back'
 quiet dc stop storage-guard
@@ -117,6 +135,9 @@ volume first
 step "a restore to $moment, just before the mistake"
 restored second a-kept --to "$moment"
 second=$(name)
+[ "$(sql "select count(*) from security.backup_runs where kind = 'restore' and database_name = '$second'")" = 1 ] ||
+  fail 'the restore is not in the log of the panel'
+[ "$(sql "select database_name from security.backup_status")" = "$second" ] || fail 'the panel shows the old database'
 [ "$second" != "$first" ] || fail 'the restored database has the old name'
 
 step 'a second restore, of the restored database, right after a last change'
@@ -154,10 +175,11 @@ step 'the server came back from a copy of its disk: the database gets a new name
 old=$(name); before=$(count '"backup.finished"')
 quiet dc stop postgres
 quiet dc run --rm --no-deps --entrypoint sh postgres -c 'cd /var/lib/postgresql/data &&
-  rm -rf "/var/run/postgresql/wal-spool/$(cat mondapac_backup_name)" && rm mondapac_backup_name'
+  name=$(cat mondapac_backup_name) && rm -rf "/var/run/postgresql/wal-spool/${name:?}" && rm mondapac_backup_name'
 quiet dc up -d --no-build postgres; wait_db
 wait_for '"backup.finished"' "$before"
 [ "$(name)" != "$old" ] || fail 'still the old name'
+panel_tables
 
 step 'a piece of the change log is missing in the storage: the drill notices, and the alarm would ring'
 hand_over
@@ -168,6 +190,7 @@ echo "fs.rm /buckets/mondapac-backups/database/$(name)/wal_005/$piece.zst" |
 ask drill '"drill.failed"'
 sleep 2
 [[ "$(problems)" == *restore-drill-failed* ]] || fail "still healthy after a failed drill: $(problems)"
+reported "kind = 'drill' and outcome = 'failed' and asked and failed_step = 'check'"
 
 if dc logs storage-guard | grep REFUSED; then fail 'the backup container tried something the bucket refuses'; fi
 step 'all good'

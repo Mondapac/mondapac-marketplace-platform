@@ -4009,6 +4009,10 @@
     "rule": "system"
   },
   {
+    "name": "security.audit-backup-runs",
+    "rule": "system"
+  },
+  {
     "name": "security.evaluate-security-rules",
     "rule": "system"
   },

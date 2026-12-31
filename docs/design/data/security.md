@@ -51,6 +51,17 @@ table, and the application role holds no DELETE.
 - `security.evaluator_runs`: one row per Market with the end of the last evaluator run and how
   many alerts it opened (the "rules last ran" line of the summary).
 
+Migration `20261225197100_security_backup_reports` adds the two tables of Audit Logs > Backups (ADR-0087). They
+describe the server, not a Market: no `market_id`, one answer for every admin with `security.backups.view`.
+
+- `security.backup_runs`: one row per finished full backup, restore test (`drill`) or restore: result, who asked
+  (`asked`: a person, else the schedule), times, name and size of the backup, the newest change in it, the step a
+  failure stopped at. `audited_in` marks what the job `security.audit-backup-runs` has already read.
+- `security.backup_status`: one row, written again with every report: last backup, last test, what runs, problems.
+- Only the backup container writes them, as the superuser and through the socket of the database. `mondapac_app`
+  has SELECT on both and UPDATE of `audited_in`. A reason of a failure is never stored, only a fixed word: a
+  reason can name paths and addresses. Growth is about 400 rows a year.
+
 Personal data: `alerts.key_value` holds an account id or an IP address for `account` and `ip`
 keys, and `acknowledged_by` and `resolved_by` are account ids. They are PII under the privacy
 review (INTL-52); the list masks an address key and messages carry neither.

@@ -25,6 +25,16 @@ import { ON_CALL_ROSTER } from './application/ports/on-call-roster';
 import { SECURITY_ALERT_REPOSITORY } from './application/ports/security-alert.repository';
 import { ALERT_ROW_KEYS, type AlertListDependencies } from './application/alert-list-flow';
 import type { SecurityDependencies } from './application/security-dependencies';
+import {
+  SECURITY_BACKUP_LISTS,
+  type BackupReportDependencies,
+} from './application/backup-report-flow';
+import { BACKUP_REPORT_REPOSITORY } from './application/ports/backup-report.repository';
+import { AuditBackupRuns } from './application/use-cases/audit-backup-runs.use-case';
+import { ExportBackupRuns } from './application/use-cases/export-backup-runs.use-case';
+import { QueryBackupRuns } from './application/use-cases/query-backup-runs.use-case';
+import { ViewBackupStatus } from './application/use-cases/view-backup-status.use-case';
+import { AdminBackupsController } from './presentation/backups.controller';
 import { SECURITY_ALERT_LISTS } from './application/alert-saved-filter-list';
 import { AlertRespondProbe } from './application/use-cases/alert-respond-probe.use-case';
 import { AcknowledgeSecurityAlert } from './application/use-cases/acknowledge-security-alert.use-case';
@@ -41,6 +51,7 @@ import { ViewSecuritySummary } from './application/use-cases/view-security-summa
 import { SECURITY_AUDIT_ACTIONS, SECURITY_PERMISSIONS } from './contracts';
 import { securityProviders } from './infrastructure/security-providers';
 import {
+  auditBackupRunsJob,
   deliverAlertsJob,
   evaluateRulesJob,
   sendDigestsJob,
@@ -116,6 +127,31 @@ function alertListUseCaseProvider<U>(type: AlertListUseCaseClass<U>): FactoryPro
   };
 }
 
+type BackupUseCaseClass<U> = new (gate: UseCaseGate, deps: BackupReportDependencies) => U;
+
+/** The four use cases of Audit Logs > Backups share one dependency object. */
+function backupUseCaseProvider<U>(type: BackupUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [
+      USE_CASE_GATE,
+      UNIT_OF_WORK,
+      BACKUP_REPORT_REPOSITORY,
+      AUDIT_WRITER,
+      SHEET_WRITER,
+      CLOCK,
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      unitOfWork: BackupReportDependencies['unitOfWork'],
+      backups: BackupReportDependencies['backups'],
+      audit: BackupReportDependencies['audit'],
+      sheetWriter: BackupReportDependencies['sheetWriter'],
+      clock: BackupReportDependencies['clock'],
+    ) => new type(gate, { unitOfWork, backups, audit, sheetWriter, clock }),
+  };
+}
+
 /**
  * Security (the SOC; docs/design/data/security.md): package 2, the rules over the security events
  * of package 1, the alerts they open, their delivery by severity with the s1 escalation, the
@@ -124,7 +160,7 @@ function alertListUseCaseProvider<U>(type: AlertListUseCaseClass<U>): FactoryPro
  */
 @Module({
   imports: [IdentityModule, ListsModule],
-  controllers: [AdminSecurityController],
+  controllers: [AdminSecurityController, AdminBackupsController],
   providers: [
     ...[CountOpenSecurityAlerts].map((type) => ({
       provide: type,
@@ -145,7 +181,7 @@ function alertListUseCaseProvider<U>(type: AlertListUseCaseClass<U>): FactoryPro
     PersistenceModule.securityEventFeedFor('security'),
     registerAuditActions('security', SECURITY_AUDIT_ACTIONS),
     registerPermissions('security', SECURITY_PERMISSIONS),
-    registerLists('security', SECURITY_ALERT_LISTS),
+    registerLists('security', [...SECURITY_ALERT_LISTS, ...SECURITY_BACKUP_LISTS]),
     ...securityProviders,
     { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
     ...[
@@ -164,16 +200,25 @@ function alertListUseCaseProvider<U>(type: AlertListUseCaseClass<U>): FactoryPro
       inject: [USE_CASE_GATE],
       useFactory: (gate: UseCaseGate) => new AlertRespondProbe(gate),
     },
+    ...[ViewBackupStatus, QueryBackupRuns, ExportBackupRuns, AuditBackupRuns].map((type) =>
+      backupUseCaseProvider(type as BackupUseCaseClass<unknown>),
+    ),
     alertListUseCaseProvider(QuerySecurityAlerts),
     alertListUseCaseProvider(ExportSecurityAlerts),
     registerJobsFrom(
       'security',
-      [EvaluateSecurityRules, DeliverSecurityAlerts, SendSecurityDigests],
+      [EvaluateSecurityRules, DeliverSecurityAlerts, SendSecurityDigests, AuditBackupRuns],
       (
         evaluate: EvaluateSecurityRules,
         deliver: DeliverSecurityAlerts,
         send: SendSecurityDigests,
-      ) => [evaluateRulesJob(evaluate), deliverAlertsJob(deliver), sendDigestsJob(send)],
+        audit: AuditBackupRuns,
+      ) => [
+        evaluateRulesJob(evaluate),
+        deliverAlertsJob(deliver),
+        sendDigestsJob(send),
+        auditBackupRunsJob(audit),
+      ],
     ),
   ],
   exports: [SECURITY_WORK_QUEUE_FACADE],

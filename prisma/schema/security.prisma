@@ -111,3 +111,56 @@ model SecurityEvaluatorRun {
   @@map("evaluator_runs")
   @@schema("security")
 }
+
+/// One finished run of the automatic backups (ADR-0087): a full backup, a restore test or a real restore.
+/// Of the whole database, so of no Market. The backup container writes it, as the superuser over the
+/// socket; the platform reads it and only marks what it wrote into the audit log.
+/// @market-scope none: a backup is of the whole database, not of a Market (ADR-0087)
+model BackupRun {
+  /// UUIDv4, from the backup container: a report sent twice is stored once.
+  id           String    @id @db.Uuid
+  /// backup | drill | restore.
+  kind         String    @db.VarChar(16)
+  /// done | failed.
+  outcome      String    @db.VarChar(16)
+  /// A person asked for it on the server; the schedule did not start it.
+  asked        Boolean
+  /// The folder of the database in the storage; for a restore, of the new database.
+  databaseName String    @map("database_name") @db.VarChar(32)
+  startedAt    DateTime  @map("started_at") @db.Timestamptz(6)
+  finishedAt   DateTime  @map("finished_at") @db.Timestamptz(6)
+  /// The stored backup that was made, tested or restored.
+  backupName   String?   @map("backup_name") @db.VarChar(100)
+  /// Compressed size of a backup; size of the database for a test and a restore.
+  bytes        BigInt?
+  /// The last change the tested or restored database holds.
+  lastChangeAt DateTime? @map("last_change_at") @db.Timestamptz(6)
+  /// What was going on when it failed, a fixed code; the reason itself is only in the container's log.
+  failedStep   String?   @map("failed_step") @db.VarChar(16)
+  /// The Markets whose audit log already holds this run.
+  auditedIn    String[]  @default([]) @map("audited_in") @db.VarChar(8)
+
+  @@index([startedAt(sort: Desc), id])
+  @@map("backup_runs")
+  @@schema("security")
+}
+
+/// How the automatic backups stand, renewed every five minutes by the backup container. No row: they were
+/// never switched on.
+/// @market-scope none: a backup is of the whole database, not of a Market (ADR-0087)
+model BackupStatus {
+  /// Always 1.
+  id           Int       @id @db.SmallInt
+  databaseName String    @map("database_name") @db.VarChar(32)
+  reportedAt   DateTime  @map("reported_at") @db.Timestamptz(6)
+  /// Fixed codes (scripts/backup/plan.mjs); empty when all is well.
+  problems     String[]  @db.VarChar(32)
+  /// backup | drill while one runs.
+  runningKind  String?   @map("running_kind") @db.VarChar(16)
+  runningSince DateTime? @map("running_since") @db.Timestamptz(6)
+  lastBackupAt DateTime? @map("last_backup_at") @db.Timestamptz(6)
+  lastDrillAt  DateTime? @map("last_drill_at") @db.Timestamptz(6)
+
+  @@map("backup_status")
+  @@schema("security")
+}
