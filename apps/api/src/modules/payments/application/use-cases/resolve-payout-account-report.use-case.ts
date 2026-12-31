@@ -12,6 +12,8 @@ import {
 } from '../account-report-flow';
 import type { ConnectedAccountDetail } from '../admin-account-flow';
 
+export type { AdminReportFailure } from '../account-report-flow';
+
 /**
  * `payments.resolve-payout-account-change-report`: an admin settles a "this wasn't me", with a two-step
  * code given for this change and this way: `owner-confirmed` only after the owner withdrew it in the

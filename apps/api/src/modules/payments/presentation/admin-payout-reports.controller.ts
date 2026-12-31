@@ -29,10 +29,12 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
-import type { AdminReportFailure } from '../application/account-report-flow';
-import type { ConnectedAccountDetail } from '../application/admin-account-flow';
+import type { ConnectedAccountDetail } from '../application/use-cases/admin-view-connected-account.use-case';
 import { ReportPayoutAccountChangeForSeller } from '../application/use-cases/report-payout-account-change-for-seller.use-case';
-import { ResolvePayoutAccountReport } from '../application/use-cases/resolve-payout-account-report.use-case';
+import {
+  ResolvePayoutAccountReport,
+  type AdminReportFailure,
+} from '../application/use-cases/resolve-payout-account-report.use-case';
 import {
   ConnectedAccountDetailBody,
   ResolvePayoutReportRequest,
