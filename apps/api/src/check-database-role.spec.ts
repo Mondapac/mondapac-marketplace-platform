@@ -17,7 +17,7 @@ describe('databaseRoleAccepted', () => {
     const { logger, errors } = recordingLogger();
 
     await expect(
-      databaseRoleAccepted({ roleProblems: () => Promise.resolve([]) }, logger),
+      databaseRoleAccepted({ roleProblems: () => Promise.resolve([]) }, logger, 'application'),
     ).resolves.toBe(true);
     expect(errors).toEqual([]);
   });
@@ -30,7 +30,11 @@ describe('databaseRoleAccepted', () => {
     ];
 
     await expect(
-      databaseRoleAccepted({ roleProblems: () => Promise.resolve(problems) }, logger),
+      databaseRoleAccepted(
+        { roleProblems: () => Promise.resolve(problems) },
+        logger,
+        'application',
+      ),
     ).resolves.toBe(false);
     expect(errors).toEqual([
       [
@@ -40,11 +44,28 @@ describe('databaseRoleAccepted', () => {
     ]);
   });
 
+  it('judges the login as the one the process should have', async () => {
+    const { logger } = recordingLogger();
+    const asked: string[] = [];
+    const probe = {
+      roleProblems: (login: string) => {
+        asked.push(login);
+        return Promise.resolve([]);
+      },
+    };
+    await databaseRoleAccepted(probe, logger, 'worker');
+    await databaseRoleAccepted(probe, logger, 'application');
+
+    expect(asked).toEqual(['worker', 'application']);
+  });
+
   it('lets an error while running the check propagate, so start-up fails', async () => {
     const { logger } = recordingLogger();
     const failing = { roleProblems: () => Promise.reject(new Error('connection refused')) };
 
-    await expect(databaseRoleAccepted(failing, logger)).rejects.toThrow('connection refused');
+    await expect(databaseRoleAccepted(failing, logger, 'application')).rejects.toThrow(
+      'connection refused',
+    );
   });
 });
 

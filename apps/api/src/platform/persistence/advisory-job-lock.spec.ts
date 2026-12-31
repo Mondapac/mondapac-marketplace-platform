@@ -8,6 +8,7 @@ import type { PrismaRoot } from './prisma-root';
 describe('AdvisoryJobLock', () => {
   it("passes its root's connection wait as the transaction's maxWait, and maxRunMs as timeout", async () => {
     const seen: unknown[] = [];
+    const settings: string[] = [];
     const root = {
       connectionWaitMs: 10_000,
       $transaction: (
@@ -16,7 +17,7 @@ describe('AdvisoryJobLock', () => {
       ): Promise<unknown> => {
         seen.push(options);
         return work({
-          $executeRawUnsafe: () => Promise.resolve(0),
+          $executeRawUnsafe: (text: string) => Promise.resolve(settings.push(text)),
           $queryRaw: () => Promise.resolve([{ locked: true }]),
         });
       },
@@ -26,5 +27,9 @@ describe('AdvisoryJobLock', () => {
       new AdvisoryJobLock(root).runExclusive(1n, 60_000, () => Promise.resolve()),
     ).resolves.toBe('ran');
     expect(seen).toEqual([{ maxWait: 10_000, timeout: 60_000 }]);
+    expect(settings).toEqual([
+      expect.stringContaining('idle_in_transaction_session_timeout'),
+      expect.stringContaining('transaction_timeout'),
+    ]);
   });
 });

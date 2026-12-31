@@ -55,7 +55,8 @@ import { STATE_DIR } from './state.mjs';
 export const BACKUP_DIR = resolve(STATE_DIR, 'backup');
 /** The copies taken before the pilot replaced a database, one directory each; never overwritten. */
 export const PILOT_BACKUPS = resolve(ROOT, '.local/pilot-backups');
-const BOOTSTRAP = '/docker-entrypoint-initdb.d/10-bootstrap-dev.sql';
+/** Sent to psql, not named: the copy mounted in a running container can be an older one. */
+const BOOTSTRAP = resolve(ROOT, 'scripts/db/bootstrap-dev.sql');
 
 /** The migrations of this checkout, in order: what a backup must match to be restored. */
 export function migrationNames(root = ROOT) {
@@ -167,22 +168,8 @@ function recreateDatabase(name) {
 
 function bootstrap(name) {
   const run = compose(
-    [
-      'exec',
-      '-T',
-      'postgres',
-      'psql',
-      '-U',
-      'postgres',
-      '-d',
-      name,
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-q',
-      '-f',
-      BOOTSTRAP,
-    ],
-    { stdio: 'inherit' },
+    ['exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', name, '-v', 'ON_ERROR_STOP=1', '-q'],
+    { input: readFileSync(BOOTSTRAP), stdio: ['pipe', 'inherit', 'inherit'] },
   );
   if (run.status !== 0) throw new Error('bootstrap-dev.sql failed');
 }

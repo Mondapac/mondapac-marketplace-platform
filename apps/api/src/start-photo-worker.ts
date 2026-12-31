@@ -39,7 +39,7 @@ export async function startPhotoWorker(
 
   if (
     !placeholdersAccepted(boundPlaceholders(context.get(ModulesContainer)), config, logger) ||
-    !(await databaseAccepted(context.get(DatabaseProbe), logger))
+    !(await databaseAccepted(context.get(DatabaseProbe), logger, 'application'))
   ) {
     await context.close();
     return undefined;

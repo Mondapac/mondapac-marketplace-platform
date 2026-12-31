@@ -11,8 +11,7 @@ import {
 // ADR-0032 decision 3 and docs/design/domain/platform-audit.md 7.2 (Ali Q2, condition 1):
 // S >= 4 x (MAX_UNIT_TIMEOUT + STATEMENT_TIMEOUT_CEILING). This test fails the build when a
 // ceiling is raised without S. Raising either needs a CTO decision and a change to S in the
-// same change; from the hardening trigger, `transaction_timeout` on the login roles joins the
-// bound (PA 7.2, L4).
+// same change. `transaction_timeout` on the login roles bounds a transaction whatever it does (PA 7.2, L4).
 
 describe('the settle window S (ADR-0032 decision 3)', () => {
   const statementCeiling = ROLE_TIMEOUT_CEILINGS_MS.statement_timeout!;
@@ -26,6 +25,13 @@ describe('the settle window S (ADR-0032 decision 3)', () => {
     expect(statementCeiling).toBe(30_000);
     expect(settleWindowMs()).toBeGreaterThanOrEqual(4 * (MAX_UNIT_TIMEOUT_MS + statementCeiling));
     expect(settleWindowHolds(MAX_UNIT_TIMEOUT_MS, statementCeiling)).toBe(true);
+  });
+
+  it('is at least four times the transaction timeout of the login roles, which bounds any transaction', () => {
+    const transactionCeiling = ROLE_TIMEOUT_CEILINGS_MS.transaction_timeout!;
+    // A unit cut at its own limit is ended by the application first, not by the database.
+    expect(transactionCeiling).toBeGreaterThan(MAX_UNIT_TIMEOUT_MS);
+    expect(settleWindowMs()).toBeGreaterThanOrEqual(4 * transactionCeiling);
   });
 
   it('stops holding when a ceiling is raised without S', () => {

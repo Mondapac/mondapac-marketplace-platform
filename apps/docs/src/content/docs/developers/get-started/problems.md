@@ -15,8 +15,8 @@ Look for what you see. If it is not here, read the first error in the terminal o
 | --- | --- | --- |
 | `APP_ROLE` is missing | There is no default role | Set it to `api`, `worker` or `photo-worker` |
 | `HOSTED_MARKETS` is missing | The API never guesses a Market | Set `HOSTED_MARKETS=AU` |
-| "The database role was refused by the start-up self-check" | `DATABASE_URL` has the wrong login, or the rules of the roles changed | Take the line of `.env.example`, then run `pnpm db:bootstrap` once. If it says that the database is too old, start with an empty one |
-| `MIGRATION_DATABASE_URL: must not be set for the application` | The app may not hold the rights of the owner | Remove the variable from the terminal. In `.env` it may stay |
+| "The database role was refused by the start-up self-check" | `DATABASE_URL` has the wrong login, or the rules of the roles changed. `worker_group_missing` means that the worker has the login of the API | Take the lines `DATABASE_URL` and `WORKER_DATABASE_URL` of `.env.example`, then run `pnpm db:bootstrap` once. If it says that the database is too old, start with an empty one |
+| `MIGRATION_DATABASE_URL: must not be set for the application`, or the same for `WORKER_DATABASE_URL` | The app may not hold the rights of the owner or of another program | Remove the variable from the terminal. In `.env` it may stay |
 | A Stripe key is refused | It is a live key | Use a key that starts with `sk_test_` |
 | `EADDRINUSE` | An old copy still runs on the port | Stop it, then start again |
 
@@ -41,11 +41,12 @@ Look for what you see. If it is not here, read the first error in the terminal o
 
 ## After `git pull`
 
-Run these three. They fix most errors about a missing column, a missing package or a missing type:
+Run these four. They fix most errors about a missing column, a missing package or a missing type:
 
 ```bash
 pnpm install
 pnpm db:generate
+pnpm db:bootstrap
 pnpm db:migrate
 ```
 

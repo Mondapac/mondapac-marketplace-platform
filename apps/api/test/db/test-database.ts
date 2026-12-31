@@ -5,10 +5,13 @@ const REPO_ROOT = path.resolve(__dirname, '../../../..');
 
 /**
  * A variable from the environment or, for local development, from the repository's `.env`.
- * The tests read the two database URLs here only; the application under test gets its
+ * The tests read the database URLs here only; the application under test gets its
  * configuration from an explicit object (docs/design/data/platform.md 10.7, AppConfig).
  */
-function fromEnvironment(name: 'DATABASE_URL' | 'MIGRATION_DATABASE_URL', role: string): string {
+function fromEnvironment(
+  name: 'DATABASE_URL' | 'MIGRATION_DATABASE_URL' | 'WORKER_DATABASE_URL',
+  role: string,
+): string {
   const envFile = path.join(REPO_ROOT, '.env');
   if (!process.env[name] && existsSync(envFile)) process.loadEnvFile(envFile);
   const url = process.env[name];
@@ -29,6 +32,20 @@ export function migrationDatabaseUrl(): string {
 /** The application login's URL; setup keeps its credentials and swaps the database name. */
 export function applicationDatabaseUrl(): string {
   return fromEnvironment('DATABASE_URL', 'the application login');
+}
+
+/** The worker's login (`mondapac_worker_login`), which alone may insert audit seals (11.6). */
+export function workerDatabaseUrl(): string {
+  return fromEnvironment('WORKER_DATABASE_URL', "the worker's login");
+}
+
+/** `url`, one of the application's test databases, opened with the worker's login instead. */
+export function asWorkerLogin(url: string): string {
+  const worker = new URL(workerDatabaseUrl());
+  const result = new URL(url);
+  result.username = worker.username;
+  result.password = worker.password;
+  return result.toString();
 }
 
 function exported(

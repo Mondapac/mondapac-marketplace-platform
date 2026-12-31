@@ -26,7 +26,7 @@ import { PersistenceModule } from '../../src/platform/persistence/persistence.mo
 import { PrismaRoot } from '../../src/platform/persistence/prisma-root';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { testAppConfig, TEST_MARKETS } from '../support/test-config';
-import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { asWorkerLogin, ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 // Identity slice 6a, database half of docs/design/domain/platform-audit.md 16 and the sign-off
 // checklist of docs/design/data/platform.md 11.10: the audit writer in a real unit, and the
@@ -103,6 +103,8 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
   let root: PrismaRoot;
   /** The application login. */
   let sql: Client;
+  /** The worker's login, the only one that may insert a seal or a checkpoint. */
+  let worker: Client;
   /** The owner of the run database: the migration role. */
   let owner: Client;
 
@@ -125,12 +127,15 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
     root = app.get(PrismaRoot);
     sql = new Client({ connectionString: testDatabaseUrl() });
     await sql.connect();
+    worker = new Client({ connectionString: asWorkerLogin(testDatabaseUrl()) });
+    await worker.connect();
     owner = new Client({ connectionString: ownerTestDatabaseUrl() });
     await owner.connect();
   });
 
   afterAll(async () => {
     await owner.end();
+    await worker.end();
     await sql.end();
     await app.close();
   });
@@ -162,7 +167,7 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
     hashVersion?: number;
   }
 
-  function insertSeal(seal: Seal, client: Client = sql) {
+  function insertSeal(seal: Seal, client: Client = worker) {
     return client.query(
       `INSERT INTO platform.audit_log_seal
          (market_id, tenant_id, epoch, chain_seq, audit_log_id, audit_occurred_at, row_hash,
@@ -192,7 +197,7 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
       chainHash?: Buffer;
       hashVersion?: number;
     },
-    client: Client = sql,
+    client: Client = worker,
   ) {
     return client.query(
       `INSERT INTO platform.audit_chain_checkpoint
@@ -599,10 +604,10 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
         const epoch = freshEpoch();
         const a = await auditRowAt(code, '2026-10-08T05:05:00.000Z');
         const b = await auditRowAt(code, '2026-10-08T05:05:00.001Z');
-        const second = new Client({ connectionString: testDatabaseUrl() });
+        const second = new Client({ connectionString: asWorkerLogin(testDatabaseUrl()) });
         await second.connect();
         try {
-          await sql.query('BEGIN');
+          await worker.query('BEGIN');
           await second.query('BEGIN');
           await insertSeal({
             marketId: code,
@@ -623,7 +628,7 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
               second,
             ),
           );
-          await sql.query('COMMIT');
+          await worker.query('COMMIT');
           const outcome = await loser;
           await second.query('ROLLBACK');
 
@@ -644,7 +649,11 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
       (table) => {
         const name = `platform.${table}`;
 
-        it('refuses the application everything but INSERT and SELECT (42501)', async () => {
+        it.each([
+          ['the application', () => sql],
+          ['the worker', () => worker],
+        ])('refuses %s a change, a lock and a drop (42501)', async (_login, clientOf) => {
+          const client = clientOf();
           const statements = [
             `UPDATE ${name} SET tenant_id = tenant_id`,
             `DELETE FROM ${name}`,
@@ -656,12 +665,21 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
             `DROP TABLE ${name}`,
           ];
           const states: Record<string, string> = {};
-          for (const statement of statements) states[statement] = await sqlStateOf(sql, statement);
+          for (const statement of statements)
+            states[statement] = await sqlStateOf(client, statement);
 
           expect(states).toEqual(
             Object.fromEntries(statements.map((statement) => [statement, INSUFFICIENT_PRIVILEGE])),
           );
-          await expect(sqlStateOf(sql, `SELECT count(*) FROM ${name}`)).resolves.toBe('ok');
+          await expect(sqlStateOf(client, `SELECT count(*) FROM ${name}`)).resolves.toBe('ok');
+        });
+
+        it('lets the worker insert and refuses the application (42501)', async () => {
+          // No row: PostgreSQL checks the privilege first, and no constraint is reached.
+          const insert = `INSERT INTO ${name} SELECT * FROM ${name} WHERE false`;
+
+          await expect(sqlStateOf(sql, insert)).resolves.toBe(INSUFFICIENT_PRIVILEGE);
+          await expect(sqlStateOf(worker, insert)).resolves.toBe('ok');
         });
 
         it('refuses its owner UPDATE, DELETE and TRUNCATE through the trigger (23001)', async () => {

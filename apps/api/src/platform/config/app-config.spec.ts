@@ -1533,6 +1533,22 @@ describe('loadAppConfig', () => {
     },
   );
 
+  it("refuses the worker's login beside its own URL, without printing it", () => {
+    expect.assertions(2);
+    try {
+      loadAppConfig({
+        NODE_ENV: 'development',
+        HOSTED_MARKETS: 'AU',
+        WORKER_DATABASE_URL: 'postgresql://mondapac_worker_login:secret@localhost:5432/mondapac',
+      });
+    } catch (error) {
+      expect((error as InvalidConfigError).issues).toContainEqual(
+        expect.stringMatching(/^WORKER_DATABASE_URL: must not be set/),
+      );
+      expect((error as Error).message).not.toContain('secret');
+    }
+  });
+
   it('tells the operator how to start without MIGRATION_DATABASE_URL (BUG-002)', () => {
     expect.assertions(3);
     try {

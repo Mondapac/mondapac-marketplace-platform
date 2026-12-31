@@ -169,10 +169,11 @@ strategy implementation, not in core logic.
 - `pnpm db:migrate` applies migrations; `pnpm db:migrate:dev --name <name>` creates one
   and regenerates the Prisma client (always pass `--name`; then add its `down.sql`); `pnpm db:generate` regenerates the client; `pnpm db:check-reversible` runs up -> down -> up on a throwaway database.
 - Database roles (docs/design/data/platform.md section 10): the API uses `DATABASE_URL`
-  (login `mondapac_api`, group `mondapac_app`) and refuses to start as any other role;
+  (login `mondapac_api`, group `mondapac_app`) and refuses to start as any other role; the worker has
+  its own login (`mondapac_worker_login`, group `mondapac_worker`; `WORKER_DATABASE_URL` in `.env`);
   `pnpm db:*`, `pnpm test:db` and `pnpm verify` use `MIGRATION_DATABASE_URL`
   (`mondapac_migrator`, owner of the database). `pnpm db:bootstrap` re-runs
-  `scripts/db/bootstrap-dev.sql` on an existing Compose volume.
+  `scripts/db/bootstrap-dev.sql` on an existing Compose volume; run it before `pnpm db:migrate` after a pull.
 - `pnpm verify` regenerates the Prisma client, then runs typecheck, lint, boundaries, test, db:check-reversible and test:db.
   It is what CI runs (CI splits it: `pnpm verify:static:no-lint` in the Verify jobs, `node scripts/lint.mjs` and Prettier in three parallel Lint jobs, `pnpm test:api --shard=N/5`, `pnpm test:packages` and `pnpm test:db --shard=N/3`
   in parallel test jobs); run it before saying "done" (rule 3). It needs Postgres running.

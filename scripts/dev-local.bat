@@ -59,6 +59,12 @@ findstr /b /c:"REDIS_URL=" /c:"RATE_LIMIT_STORE=" ".env" >nul 2>nul || (
   echo.>>".env"
   echo REDIS_URL=redis://127.0.0.1:6379>>".env"
 )
+rem An .env from before the worker had its own database login: without it the worker refuses to start.
+findstr /b /c:"WORKER_DATABASE_URL=" ".env" >nul 2>nul || (
+  echo .env has no WORKER_DATABASE_URL: adding the worker's local database login
+  echo.>>".env"
+  echo WORKER_DATABASE_URL=postgresql://mondapac_worker_login:mondapac_worker_login@localhost:5432/mondapac>>".env"
+)
 if not exist "apps\seller\.env.local" (
   echo Creating apps\seller\.env.local from apps\seller\.env.example
   copy /y "apps\seller\.env.example" "apps\seller\.env.local" >nul
@@ -106,6 +112,8 @@ echo [2/5] Starting PostgreSQL, Redis and Mailpit
 docker compose up -d --wait || goto :fail
 
 echo [3/5] Preparing the database and the local Market configuration
+rem The database roles first: a new role must exist before the migration that names it.
+call pnpm db:bootstrap || goto :fail
 call pnpm db:migrate || goto :fail
 if "%OPS%"=="1" (
   set "LOCAL_MAIL_ORIGIN_LIMIT=200"

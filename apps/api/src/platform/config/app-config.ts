@@ -661,6 +661,12 @@ export const REMOVED_AI_VARIABLES = ['ASSISTANT_MODEL_FAST', 'ASSISTANT_MODEL_BA
 export const MIGRATION_DATABASE_URL = 'MIGRATION_DATABASE_URL';
 
 /**
+ * The worker's own login in a local `.env` (load-env-file.ts). A process gets one database URL, its
+ * own, as `DATABASE_URL`; under this name it would hand the worker's login to another role.
+ */
+export const WORKER_DATABASE_URL = 'WORKER_DATABASE_URL';
+
+/**
  * The scheduled jobs `CATALOG_SEED_JOBS_OFF` may switch off: the catalog's starter seeds and
  * nothing else. Roles, permissions and certification types are part of the software and always
  * run (operational test data design, "three kinds of data").
@@ -1531,6 +1537,13 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
         'pnpm db:*, pnpm test:db and pnpm verify only. The application reads the local .env ' +
         'itself and leaves this variable out, so start it without node --env-file and unset ' +
         'the variable in the shell (README, Operator commands)',
+    );
+  }
+  if (WORKER_DATABASE_URL in env) {
+    issues.push(
+      `${WORKER_DATABASE_URL}: must not be set for the application; give the worker its own login ` +
+        'as DATABASE_URL. Only the local .env holds this variable, and the application reads that ' +
+        'file itself, so unset the variable in the shell',
     );
   }
   // The worker writes the audit chain's anchors as info lines (LogAnchorSink, PA 8): a level

@@ -1,9 +1,10 @@
 ---
 title: Database, roles and migrations
 description: How the tables are owned, who may touch them, and how to change them safely.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sources:
   - scripts/db/bootstrap-dev.sql
+  - scripts/db/require-roles.sql
   - scripts/migrate-dev.mjs
   - scripts/check-migrations-reversible.mjs
   - apps/api/src/platform/unit-of-work/**
@@ -12,15 +13,20 @@ sources:
 
 There is one PostgreSQL 17 database. Every module has its own schema in it, and only that module reads and writes there. This page is for a developer who adds a table or a column.
 
-## Three roles
+## The database roles
 
 - **`mondapac_migrator`** owns the tables and changes them. You set it in `MIGRATION_DATABASE_URL`.
-- **`mondapac_api`** is the login of the running program. You set it in `DATABASE_URL`.
+- **`mondapac_api`** is the login of the API and the photo worker. You set it in `DATABASE_URL`.
+- **`mondapac_worker_login`** is the login of the worker. Each program gets one address, its own, as `DATABASE_URL`. On your computer the file `.env` holds the worker's as `WORKER_DATABASE_URL`, and the worker takes it from there.
 - **`mondapac_app`** is the group that holds the rights of the program. It has no login.
+- **`mondapac_worker`** is the group of the worker. It has the rights of `mondapac_app`, and it alone may add to the seals of the audit log. So an API that somebody took over cannot forge a seal.
+- **`mondapac_operator_login`**, with its group `mondapac_operator`, is kept for the operator commands. No program uses it yet.
 
-The program reads and writes rows. It cannot change a table, and on the audit log it can only add. At the start it checks its own role, and it stops when the role is another one. It also stops when it finds `MIGRATION_DATABASE_URL` in its environment, because the program must never hold the rights of the owner.
+The program reads and writes rows. It cannot change a table, and on the audit log it can only add. At the start it checks its own role, and it stops when the role is another one: also when the API has the worker's login, or the worker the API's. It also stops when it finds `MIGRATION_DATABASE_URL` or `WORKER_DATABASE_URL` in its environment, because no program may hold the rights of another.
 
-On your computer, `docker compose up -d` makes the roles. If your local database is older than the roles, delete it with `docker compose down -v` and start again. This deletes your local data. If only the rules of the roles changed, run `pnpm db:bootstrap` once.
+PostgreSQL ends every transaction of these logins after 40 seconds. A timed job may run longer: its lock switches the limit off for itself.
+
+On your computer, `docker compose up -d` makes the roles. If your local database is older than the roles, delete it with `docker compose down -v` and start again. This deletes your local data. If only the rules of the roles changed, run `pnpm db:bootstrap` once, and then `pnpm db:migrate`. It is safe to run again.
 
 ## Add a column, step by step
 
@@ -100,6 +106,7 @@ Redis only counts requests for the busiest public endpoints. No business data is
 | You see | Look at |
 | --- | --- |
 | "The database role was refused by the start-up self-check" | `DATABASE_URL`, then `pnpm db:bootstrap` |
+| "nothing was migrated: the database roles … do not exist yet" | Run `pnpm db:bootstrap`, then `pnpm db:migrate` again. Nothing was changed |
 | `permission denied for table` | The migration has no `GRANT` for `mondapac_app` |
 | The privileges test fails | The new column is not in `expected-privileges.ts` |
 | A query is refused because of the Market | The `where` has no `marketId` |

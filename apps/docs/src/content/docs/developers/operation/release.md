@@ -6,17 +6,19 @@ sources:
   - docker-compose.prod.yml
   - scripts/deploy/Caddyfile
   - scripts/check-migrations-reversible.mjs
+  - scripts/db/bootstrap-staging.sh
+  - scripts/db/require-roles.sql
   - docs/process/speed-mode.md
 ---
 
-A release brings what is on `main` to a server. The most important rule is the order: **tables first, then API and worker, then the panels and the site.** The old program works with new tables, but a new page cannot work with an old API.
+A release brings what is on `main` to a server. The most important rule is the order: **database roles first, then tables, then API and worker, then the panels and the site.** The old program works with new tables, but a new page cannot work with an old API.
 
 The commands are for the setup on [Production stack](/developers/operation/production-stack/).
 
 ## The day before
 
 1. `main` is green in [CI](/developers/quality/ci/).
-2. Read "Before the release" in each pull request that is new since the last time. Write one list in the right order: migrations, settings, switches.
+2. Read "Before the release" in each pull request that is new since the last time. Write one list in the right order: database roles, migrations, settings, switches.
 3. Look for new variables in `.env.example` and prepare their values.
 4. Choose a quiet hour, not the busiest one of the stores.
 5. Tell the team who does it and who watches.
@@ -56,27 +58,39 @@ alias prod='docker compose --env-file .env.production -f docker-compose.prod.yml
 
    Then, on the server, set the same `IMAGE_TAG` and run `prod --profile migrate pull`. A private registry asks for `docker login` first, on both computers. Do not copy the other files yet: they belong to the new version, and an old container that starts again would read them.
 
-4. **Migrate.** Read the output to the end. If a migration fails, stop here. The old program goes on:
+4. **Bring the database roles up to date**, when a pull request on your list says so. The first one is the release that gives the worker its own login. Skip this step for the others.
+
+   Give every new password of `.env.production.example` a value in `.env.production`: `POSTGRES_WORKER_PASSWORD` and `POSTGRES_OPERATOR_PASSWORD`, each made with `openssl rand -hex 24`. Copy `docker-compose.prod.yml` and `scripts/db/bootstrap-staging.sh` to the server now. Then:
+
+   ```bash
+   prod stop worker
+   prod up -d --no-build --wait postgres
+   prod exec -T postgres sh -s < scripts/db/bootstrap-staging.sh
+   ```
+
+   The database starts again and is away for a few seconds. The worker stays off until step 6: emails and timed jobs wait, and nothing is lost. The last command ends with `COMMIT`; lines with `NOTICE` before it are normal. Running it again is safe, and it sets the passwords of the logins to those in `.env.production`.
+
+5. **Migrate.** Read the output to the end. If it says that database roles do not exist, nothing was changed: do step 4. If a migration fails, stop here. The old program goes on:
 
    ```bash
    prod run --rm migrate
    ```
 
-5. **Copy the other files that changed** to the server: `docker-compose.prod.yml`, `scripts/deploy/Caddyfile`, `server-config`, with the automatic backups also `docker-compose.backup.yml` and `scripts/backup/archive-wal.sh`, and new values in `.env.production`. Then **start the API and the worker.** Wait until `prod ps` says that `api` is `healthy` and the log of the worker says `worker.started`. Never leave an old worker beside a new API for long:
+6. **Copy the other files that changed** to the server: `docker-compose.prod.yml`, `scripts/deploy/Caddyfile`, `server-config`, with the automatic backups also `docker-compose.backup.yml` and `scripts/backup/archive-wal.sh`, and new values in `.env.production`. Then **start the API and the worker.** Wait until `prod ps` says that `api` is `healthy` and the log of the worker says `worker.started`. Never leave an old worker beside a new API for long:
 
    ```bash
    prod up -d --no-build api worker
    ```
 
-6. **Start the panels and the site**, and then the proxy again, because it reads its file only when it starts:
+7. **Start the panels and the site**, and then the proxy again, because it reads its file only when it starts:
 
    ```bash
    prod up -d --no-build
    prod up -d --no-build --force-recreate proxy
    ```
 
-7. **Look.** Open the home page, a product and the cart. Sign in to both panels. Open an order. Watch `prod logs -f api` for a quarter of an hour.
-8. **Set the switches** from your list, one after the other. A new feature is off until somebody turns it on.
+8. **Look.** Open the home page, a product and the cart. Sign in to both panels. Open an order. Watch `prod logs -f api` for a quarter of an hour.
+9. **Set the switches** from your list, one after the other. A new feature is off until somebody turns it on.
 
 The worker stops politely: it finishes what it has begun, for up to ten seconds. What is not finished is done again later.
 
@@ -91,6 +105,16 @@ First ask whether you can turn the feature off instead. A switch is faster and s
    prod up -d --no-build api worker
    prod up -d --no-build --force-recreate proxy
    ```
+
+   When the old version is from before the worker had its own login, its worker signs in as the API. Before you start it, give this login back what the worker needs:
+
+   ```bash
+   prod exec -T postgres psql -U postgres -d mondapac \
+     -c 'GRANT INSERT ON platform.audit_log_seal, platform.audit_chain_checkpoint TO mondapac_app' \
+     -c 'ALTER ROLE mondapac_api RESET transaction_timeout'
+   ```
+
+   Before you go to the new version again, take it back, or the API refuses to start: the same command with `REVOKE INSERT … FROM mondapac_app` as its only line, and then step 4 above.
 
 2. **Leave the tables as they are.** They were made so that the old program can use them.
 3. Take a migration back only when it is the cause, and only the newest one first. Its `down.sql` can delete a column with everything in it. Two people decide this, and a backup comes first.
@@ -112,6 +136,7 @@ If the admin panel had come first, its new page would have asked an old API and 
 
 | You see | What to do |
 | --- | --- |
+| "The database role was refused by the start-up self-check" | The words after it say why. `worker_group_missing`: the worker has the login of the API, or step 4 was not done. `audit_seal_insert`: the API may still write seals, so step 5 was not done, or the right was given back to go to an old version. `role_timeouts`: do step 4 |
 | A migration waits and does nothing | A long query holds the table. Find it before you stop anything |
 | A migration failed half way | Do not start it again. Read what it did, correct it, and ask the database designer |
 | `/health/ready` answers `503` | The API does not reach the database |
