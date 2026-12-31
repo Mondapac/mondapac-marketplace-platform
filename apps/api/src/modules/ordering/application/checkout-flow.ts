@@ -1399,7 +1399,7 @@ const HOLDS_NOTHING: ReadonlySet<PaymentIntentState> = new Set(['unpaid', 'cance
 /**
  * Whether a pending order of the customer has a PaymentIntent, not yet authorised on the order,
  * that Stripe says holds, is taking or took the money, or whose state Stripe cannot tell now
- * (BUG-046). Only orders inside their payment window are asked; one whose PaymentIntent never
+ * (BUG-046). One whose PaymentIntent never
  * reached the money (a bank step left, a 3D Secure check failed) is not one: the new checkout
  * supersedes it as before.
  */
@@ -1407,7 +1407,7 @@ async function linkedPaymentMayHoldMoney(
   deps: OrderingDependencies,
   pending: readonly OrderState[],
 ): Promise<boolean> {
-  for (const intentId of unconfirmedCardIntents(pending, deps.clock.now())) {
+  for (const intentId of unconfirmedCardIntents(pending)) {
     const state = await deps.gateway.paymentIntentState(intentId);
     if (!state.ok || !HOLDS_NOTHING.has(state.value)) return true;
   }

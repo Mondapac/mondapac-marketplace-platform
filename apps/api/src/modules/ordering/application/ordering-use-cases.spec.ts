@@ -1543,12 +1543,14 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const second = { ...first, id: id<'Order'>(0x7002), stripePaymentIntentId: 'pi_b' };
       orders.rows.set(first.id, first);
       orders.rows.set(second.id, second);
+      await orders.queueForgottenPayments(market, ownClock.now().add({ hours: 1 }), T0);
       later({ minutes: 11 });
       const claimTry = orders.claimPaymentFinish.bind(orders);
       orders.claimPaymentFinish = (m, waiting, next, state) =>
         waiting.orderId === first.id
           ? Promise.reject(new Error('refused'))
           : claimTry(m, waiting, next, state);
+      orders.queueForgottenPayments = () => Promise.reject(new Error('locked'));
       expect(await claim()).toEqual([{ orderId: second.id, paymentIntentId: 'pi_b' }]);
       orders.claimPaymentFinish = claimTry;
       // An order nobody can read is handed out: payments and the admins' notice go on.

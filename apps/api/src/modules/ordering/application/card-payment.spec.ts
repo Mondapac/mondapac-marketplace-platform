@@ -1646,9 +1646,11 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       async (state) => {
         expect((await pay()).ok).toBe(true);
         gateway.intentStates.set('pi_card_1', state);
-        expect(await pay()).toEqual(
-          err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 30 }),
-        );
+        const refused = err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 30 });
+        expect(await pay()).toEqual(refused);
+        // Also when its payment window is over and its event still did not come.
+        clock.set(onlyOrder().paymentExpiresAt.add({ minutes: 1 }));
+        expect(await pay()).toEqual(refused);
         expect(gateway.tokenReads).toHaveLength(1);
         expect(onlyOrder()).toMatchObject({ status: 'pending-payment' });
       },
@@ -1682,7 +1684,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       expect(gateway.voided).toEqual([]);
     });
 
-    it('still supersedes one that never reached the money, and asks Stripe only inside its window', async () => {
+    it('still supersedes one that never reached the money, also after its window, and only such a one', async () => {
       expect((await pay()).ok).toBe(true);
       expect((await pay()).ok).toBe(true);
       // Asked before anything is reserved and again once the new order is stored (FE-20261128).
@@ -1692,8 +1694,13 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       const [, second] = [...orders.rows.values()];
       clock.set(second!.paymentExpiresAt.add(Temporal.Duration.from({ seconds: 1 })));
       gateway.intentStates.set('pi_card_2', 'money-moving');
+      // Its event may be lost: the worker settles it, a new payment never replaces it.
+      expect(await pay()).toEqual(
+        err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 30 }),
+      );
+      gateway.intentStates.set('pi_card_2', 'unpaid');
       expect((await pay()).ok).toBe(true);
-      expect(gateway.intentReads).toEqual(['pi_card_1', 'pi_card_1']);
+      expect(gateway.voided.at(-1)).toEqual(['pi_card_2', 'void-pi_card_2']);
     });
   });
 

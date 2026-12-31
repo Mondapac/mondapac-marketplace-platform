@@ -150,11 +150,21 @@ export async function claimUnconfirmedPayments(
   deps: OrderingDependencies,
   context: CallContext,
 ): Promise<Result<readonly UnconfirmedPayment[], never>> {
-  await deps.unitOfWork.run<true, never>(context.market, async () => {
-    const now = deps.clock.now();
-    await deps.orders.queueForgottenPayments(context.market, now.subtract(FINISH_AFTER), now);
-    return ok(true as const);
-  });
+  // One row another unit holds makes this fail; the orders that are due go on, the next run tries again.
+  try {
+    await deps.unitOfWork.run<true, never>(context.market, async () => {
+      const now = deps.clock.now();
+      await deps.orders.queueForgottenPayments(context.market, now.subtract(FINISH_AFTER), now);
+      return ok(true as const);
+    });
+  } catch (error: unknown) {
+    logger.error({
+      msg: 'ordering.claim-unconfirmed-payments.queue-failed',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+  }
   const due = await deps.unitOfWork.run<readonly PaymentToConfirm[], never>(
     context.market,
     async () =>
