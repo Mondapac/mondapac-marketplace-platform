@@ -740,11 +740,12 @@ One opening of an approved seller's panel by one admin, and the pages of it that
   At most 30 minutes (CHECK). One row with `ended_at IS NULL` per admin (hand-written partial unique index).
 - Every foreign key is `(market_id, …)` and cascades: the rows have no meaning without the admin session, the accounts
   or the seller's access. The history is the audit log, which refers to none of them.
-- `acting_session_views`: primary key `(market_id, acting_session_id, view, target_id)`; the nil UUID stands for "no
-  record". `INSERT … ON CONFLICT DO NOTHING` decides which of two reads writes the audit row.
+- `acting_session_views`: primary key `(market_id, acting_session_id, view, target_id)`; a page without a
+  record keeps the seller's id there. `INSERT … ON CONFLICT DO NOTHING` decides which of two reads writes the audit row.
 - The application may change only the secret, `redeemed_at`, `last_seen_at` and the end. Who, whose, why and until when
   are fixed by privilege.
-- The nightly purge of expired sessions first ends and deletes the openings, then the admin sessions they refer to.
+- The nightly purge of expired sessions first ends the openings (with their audit row) and deletes the old ones, then
+  the admin sessions they refer to: deleting an admin session cascades to its openings.
 
 ## 4. What is never stored
 

@@ -53,6 +53,7 @@ export default async function CounterPage() {
         status={
           (await storeStatusShown(session)) ? (
             <StoreStatus
+              background={session.actingAs != null}
               sellerId={session.sellerId}
               csrfToken={session.csrfToken}
               canManage={may(STORE_STATUS_MANAGE_PERMISSION)}

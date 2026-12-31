@@ -49046,7 +49046,11 @@
       "weight-eta": "Weight of delivery time",
       "weight-price": "Weight of price",
       "weight-reliability": "Weight of reliability",
-      "weights": "Weights"
+      "weights": "Weights",
+      "acting-session-id": "Visit ID",
+      "owner-account-id": "Owner account ID",
+      "record-id": "Record ID",
+      "view": "Page seen"
     },
     "action": {
       "catalog": {

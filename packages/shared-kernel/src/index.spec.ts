@@ -68,6 +68,7 @@ describe('the public surface of the kernel', () => {
       'holdsBlockedTerm',
       'intersectSpans',
       'intlLocale',
+      'isActingAsSeller',
       'isAuditActionDefinition',
       'isDangerousGoodsClass',
       'isFoodFactsAttribute',

@@ -1860,17 +1860,17 @@ export class IdentityFakes {
     revoke: async (context, id, accountId, reason, now) => {
       const { market } = context;
       const found = this.sessions.get(id);
-      if (
-        found === undefined ||
-        found.session.marketId !== market.marketId ||
-        found.session.accountId !== accountId ||
-        found.session.revokedAt !== null
-      ) {
-        return false;
+      const revoked =
+        found !== undefined &&
+        found.session.marketId === market.marketId &&
+        found.session.accountId === accountId &&
+        found.session.revokedAt === null;
+      if (revoked) {
+        found.session = { ...found.session, revokedAt: now, revokedReason: reason };
       }
-      found.session = { ...found.session, revokedAt: now, revokedReason: reason };
+      // As the real one: an opening ends also when the session was already revoked.
       await endActingSessions(this, context, { adminSessionId: id }, 'admin-session-ended', now);
-      return true;
+      return revoked;
     },
     revokeAllOf: async (context, accountId, reason, now, exceptId) => {
       const { market } = context;

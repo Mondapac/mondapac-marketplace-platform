@@ -34,7 +34,11 @@ import { MissingMarketContextError } from '../market-context/market.decorator';
 import { NoMarketContext } from '../market-context/no-market-context.decorator';
 import { PLATFORM_TENANT_ID } from '../market-context/tenant';
 import { ActorGuard } from './actor.guard';
-import { BACKGROUND_POLL_HEADER, MayPollInBackground } from './background-poll';
+import {
+  BACKGROUND_POLL_HEADER,
+  MAY_POLL_IN_BACKGROUND,
+  MayPollInBackground,
+} from './background-poll';
 import { callContextOf, MissingCorrelationIdError } from './call-context.decorator';
 import { csrfTokenFor, ORIGIN_HEADERS_REQUIRED } from './csrf';
 import { actorOf, attachActor, MissingActorError } from './request-actor';
@@ -253,7 +257,11 @@ describe.each(TEST_MARKETS)('the actor and CallContext of a request in %s', (cod
   afterEach(() => warnings.mockRestore());
 
   describe('an admin inside a seller panel (SEL-08, ADR-0088)', () => {
-    const ask = (method: string, context: (request: object) => ExecutionContext) => {
+    const ask = (
+      method: string,
+      context: (request: object) => ExecutionContext,
+      headers: Record<string, string> = {},
+    ) => {
       authenticator.answer = testActingAsActor(market, actorOfPopulation(market, 'seller'));
       const req = request({
         method,
@@ -262,6 +270,7 @@ describe.each(TEST_MARKETS)('the actor and CallContext of a request in %s', (cod
           origin: originOf('seller'),
           'sec-fetch-site': 'same-origin',
           'x-csrf-token': csrfTokenFor(TOKEN),
+          ...headers,
         },
       });
       return { req, answer: panelGuard.canActivate(context(req)) };
@@ -273,6 +282,20 @@ describe.each(TEST_MARKETS)('the actor and CallContext of a request in %s', (cod
       await expect(answer).resolves.toBe(true);
       expect(actorOf(req as never)).toBe(authenticator.answer);
       expect(authenticator.views).toEqual([{ route: 'seller', recordId: null }]);
+    });
+
+    it("does not take the panel's own poll for a page, on a marked route only", async () => {
+      const poll = { [BACKGROUND_POLL_HEADER]: '1' };
+      await expect(ask('GET', sessionRoute, poll).answer).resolves.toBe(true);
+      expect(authenticator.views).toHaveLength(1);
+      const marked = () => undefined;
+      Reflect.defineMetadata(READS_SESSION, true, marked);
+      Reflect.defineMetadata(MAY_POLL_IN_BACKGROUND, true, marked);
+      const route = (req: object) =>
+        ({ ...sessionRoute(req), getHandler: () => marked }) as ExecutionContext;
+      await expect(ask('GET', route, poll).answer).resolves.toBe(true);
+      expect(authenticator.views).toHaveLength(1);
+      expect(authenticator.background).toEqual([false, true]);
     });
 
     it('answers 503 when the read cannot be recorded', async () => {

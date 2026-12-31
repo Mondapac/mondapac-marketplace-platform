@@ -148,6 +148,7 @@ export async function SellerShell({
       <NavBadgeProvider>
         <TasksNavBadge
           enabled={session.sellerAccessState === 'approved' && mayHaveTasks(session.permissionKeys)}
+          background={support}
         />
         <SellerHelpProvider>
           <SellerAssistantProvider enabled={assistant}>
@@ -189,6 +190,7 @@ export async function SellerShell({
                     status ? (
                       <StoreStatus
                         topbar
+                        background={support}
                         sellerId={session.sellerId}
                         csrfToken={session.csrfToken}
                         canManage={session.permissionKeys.includes(STORE_STATUS_MANAGE_PERMISSION)}

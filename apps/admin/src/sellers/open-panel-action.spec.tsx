@@ -50,8 +50,12 @@ describe('OpenPanelAction', () => {
   it('says that it is view only and recorded, and needs a reason', async () => {
     expect(screen.getByText(/you cannot change anything/).textContent).toContain('audit log');
     await send();
-    expect(screen.getByRole('alert').textContent).toBe('Choose a reason.');
+    const first = screen.getAllByRole('radio')[0]!;
+    expect(document.activeElement).toBe(first);
+    expect(first.getAttribute('aria-describedby')).toBe(screen.getByText('Choose a reason.').id);
     expect(guarded).not.toHaveBeenCalled();
+    pick();
+    expect(screen.queryByText('Choose a reason.')).toBeNull();
   });
 
   it('asks with a code for this seller, then gives a button for a new tab', async () => {
@@ -81,7 +85,7 @@ describe('OpenPanelAction', () => {
     void act(() => vi.advanceTimersByTime(LINK_SECONDS * 1000));
     expect(screen.queryByRole('link', { name: 'Open in a new tab' })).toBeNull();
     expect(screen.getByText(/The minute has passed/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Continue' }));
   });
 
   it.each([

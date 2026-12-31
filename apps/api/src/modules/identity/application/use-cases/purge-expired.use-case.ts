@@ -189,14 +189,8 @@ export class PurgeExpired extends UseCase<
       });
     }
 
-    const purgedSessions = await unitOfWork.run(market, async () =>
-      ok(
-        await sessions.purgeExpired(
-          market,
-          now.subtract({ hours: SESSION_KEPT_AFTER_EXPIRY_HOURS }),
-        ),
-      ),
-    );
+    // Before the admin sessions: deleting one takes its openings with it (cascade), and an opening
+    // that nobody ended must first get its `closed` audit row.
     const { acting, audit } = this.deps;
     const purgedActing =
       acting === undefined || audit === undefined
@@ -210,6 +204,14 @@ export class PurgeExpired extends UseCase<
               ),
             );
           });
+    const purgedSessions = await unitOfWork.run(market, async () =>
+      ok(
+        await sessions.purgeExpired(
+          market,
+          now.subtract({ hours: SESSION_KEPT_AFTER_EXPIRY_HOURS }),
+        ),
+      ),
+    );
     const purgedThrottles = await unitOfWork.run(market, async () =>
       ok(await throttles.purge(market, now.subtract({ hours: THROTTLE_KEPT_HOURS }), now)),
     );

@@ -292,11 +292,18 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
         [OwnCertificateDocumentRead, 'certification.own-certificate-document-read', 'view'],
         [OwnCertificateOptions, 'certification.own-certificate-options', 'view'],
       ] as const;
+      // What an admin who looks at the seller's panel may read (ADR-0088): never a document.
+      const readInVisit: readonly unknown[] = [
+        OwnCertificatesList,
+        OwnCertificateRead,
+        OwnCertificateOptions,
+      ];
       for (const [type, name, key] of rules) {
         expect(type.access).toEqual({
           name,
           rule: { kind: 'permissions', allOf: [`certification.own-certificate.${key}`] },
           whenSellerNotApproved: 'allow',
+          ...(readInVisit.includes(type) ? { whenActingAs: 'allow' } : {}),
         });
       }
     });

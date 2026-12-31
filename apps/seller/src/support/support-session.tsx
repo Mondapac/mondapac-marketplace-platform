@@ -4,8 +4,8 @@ import { Banner, Button } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { FocusHeading } from '../auth/focus-heading.tsx';
 import { useLinkToken } from '../auth/link-token.ts';
+import { useSupportTitle } from './support-title.tsx';
 
 type Problem = 'invalid' | 'signed-in' | 'failed';
 
@@ -44,6 +44,16 @@ export function SupportSession({ closed }: { readonly closed: boolean }) {
     );
   }
 
+  const over =
+    problem === 'invalid'
+      ? 'invalid'
+      : link.state !== 'missing'
+        ? null
+        : closed
+          ? 'closed'
+          : 'missing';
+  useSupportTitle(over === null ? null : t(`${over}-title`));
+
   if (link.state === 'checking') {
     return (
       <p role="status" className="text-fg-muted">
@@ -51,14 +61,8 @@ export function SupportSession({ closed }: { readonly closed: boolean }) {
       </p>
     );
   }
-  if (link.state === 'missing' || problem === 'invalid') {
-    const about = problem === 'invalid' ? 'invalid' : closed ? 'closed' : 'missing';
-    return (
-      <div className="flex flex-col gap-5">
-        <FocusHeading>{t(`${about}-title`)}</FocusHeading>
-        <p className="text-fg-secondary">{t(`${about}-body`)}</p>
-      </div>
-    );
+  if (over !== null || link.state === 'missing') {
+    return <p className="text-fg-secondary">{t(`${over ?? 'missing'}-body`)}</p>;
   }
   return (
     <div className="flex flex-col gap-5">

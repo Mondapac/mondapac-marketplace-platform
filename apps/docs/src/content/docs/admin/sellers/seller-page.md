@@ -89,7 +89,7 @@ Use this when a seller asks for help and you want to see the same page. You only
 A yellow bar at the top names the store and you, and says when the visit ends. That is after 30 minutes, or after 15 minutes without use. Select **Close the panel** when you are done.
 
 - <i class="i-clock"></i> **It is recorded.** The audit log keeps who opened which store, why, every page that was seen, and when the visit ended.
-- <i class="i-lock"></i> **Some pages stay closed.** You do not see customers, discounts, campaigns, the team, costs or the bank account. The assistant and all downloads are off.
+- <i class="i-lock"></i> **Some pages stay closed.** You see the store's orders with their notes, and its certificates. You do not see customers, discounts, campaigns, the team, costs or the bank account. The assistant and all downloads are off.
 - <i class="i-key"></i> **Never ask a seller for a password.** You do not need it.
 
 ## See the customers of a store

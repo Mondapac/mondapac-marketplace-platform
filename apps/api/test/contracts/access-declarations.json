@@ -2300,12 +2300,14 @@
   {
     "name": "languages.read-panel-texts",
     "rule": "own-resources",
-    "whenSellerNotApproved": "allow"
+    "whenSellerNotApproved": "allow",
+    "whenActingAs": "allow"
   },
   {
     "name": "languages.read-panel-texts-version",
     "rule": "own-resources",
-    "whenSellerNotApproved": "allow"
+    "whenSellerNotApproved": "allow",
+    "whenActingAs": "allow"
   },
   {
     "name": "languages.read-reviewed-page-keys",
@@ -3618,12 +3620,6 @@
   },
   {
     "name": "pricing.view-offers-prices",
-    "rule": "permissions",
-    "whenSellerNotApproved": "deny",
-    "whenActingAs": "allow"
-  },
-  {
-    "name": "pricing.view-receive-estimates",
     "rule": "permissions",
     "whenSellerNotApproved": "deny",
     "whenActingAs": "allow"

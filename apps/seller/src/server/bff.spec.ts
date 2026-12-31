@@ -357,6 +357,22 @@ describe('relay', () => {
     expect(sent.has('host')).toBe(false);
   });
 
+  it("passes on that a read is the frame's own for its two reads, and nowhere else", async () => {
+    const fetchImpl = upstreamOk();
+    const sent = async (path: string, value = '1') => {
+      fetchImpl.mockClear();
+      const request = new Request(`https://${sameOrigin.host}/api/${path}`, {
+        headers: { host: sameOrigin.host, 'x-background-poll': value },
+      });
+      expect((await relay(config, request, path.split('/'), fetchImpl)).status).toBe(200);
+      return new Headers(fetchImpl.mock.calls[0]![1]!.headers).get('x-background-poll');
+    };
+    expect(await sent('dashboard/seller/tasks')).toBe('1');
+    expect(await sent('sellers/store-status')).toBe('1');
+    expect(await sent('sellers/store-status', 'yes')).toBeNull();
+    expect(await sent('identity/seller/session')).toBeNull();
+  });
+
   it('relays every Set-Cookie and defaults to no-store', async () => {
     const upstream = new Response('{}', { status: 200 });
     upstream.headers.append('set-cookie', '__Host-session-seller-AU=abc; Path=/; Secure; HttpOnly');

@@ -45,6 +45,8 @@ export function OpenPanelAction({
   const [url, setUrl] = useState<string | null>(null);
   const busy = useRef(false);
   const linkRef = useRef<HTMLSpanElement>(null);
+  const reasonRef = useRef<HTMLDivElement>(null);
+  const continueRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (url === null) return;
@@ -55,6 +57,10 @@ export function OpenPanelAction({
     }, LINK_SECONDS * 1000);
     return () => clearTimeout(timer);
   }, [url]);
+  // The button that had the focus is gone: the one that makes a new address takes it.
+  useEffect(() => {
+    if (error === 'link-expired') continueRef.current?.focus();
+  }, [error]);
 
   function close() {
     if (busy.current) return;
@@ -66,6 +72,7 @@ export function OpenPanelAction({
     if (busy.current) return;
     if (reason === '') {
       setError('reason-invalid');
+      reasonRef.current?.querySelector('input')?.focus();
       return;
     }
     busy.current = true;
@@ -116,7 +123,12 @@ export function OpenPanelAction({
               {t('cancel')}
             </Button>
             {url === null ? (
-              <Button key="continue" loading={pending} onClick={() => void send()}>
+              <Button
+                key="continue"
+                ref={continueRef}
+                loading={pending}
+                onClick={() => void send()}
+              >
                 {t('continue')}
               </Button>
             ) : (
@@ -146,21 +158,20 @@ export function OpenPanelAction({
               <p className="m-0">
                 {t.rich('body', { store: storeName, name: (name) => <bdi>{name}</bdi> })}
               </p>
-              <RadioGroup
-                legend={t('reason')}
-                name="open-panel-reason"
-                value={reason}
-                disabled={pending}
-                options={REASONS.map((value) => ({ value, label: t(`reasons.${value}`) }))}
-                note={
-                  reasonMissing ? (
-                    <span role="alert" className="text-critical-fg">
-                      {t('error.reason-invalid')}
-                    </span>
-                  ) : undefined
-                }
-                onChange={setReason}
-              />
+              <div ref={reasonRef}>
+                <RadioGroup
+                  legend={t('reason')}
+                  name="open-panel-reason"
+                  value={reason}
+                  disabled={pending}
+                  options={REASONS.map((value) => ({ value, label: t(`reasons.${value}`) }))}
+                  error={reasonMissing ? t('error.reason-invalid') : undefined}
+                  onChange={(value) => {
+                    setReason(value);
+                    if (reasonMissing) setError(null);
+                  }}
+                />
+              </div>
             </>
           ) : (
             <p className="m-0" role="status">

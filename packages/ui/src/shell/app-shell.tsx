@@ -163,7 +163,9 @@ export function AppShell({
       <div className="flex min-w-0 flex-col">
         {/* The top bar stays in view while the page scrolls, as the sidebar does. */}
         <div className="sticky top-0 z-30">
-          {notice}
+          {notice === undefined || notice === null ? null : (
+            <div data-shell-notice="">{notice}</div>
+          )}
           <div className="flex items-stretch border-b border-line bg-surface">
             <button
               type="button"

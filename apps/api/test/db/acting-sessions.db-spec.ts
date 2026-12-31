@@ -1,12 +1,20 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
-import { testCallContext } from '@mondapac/shared-kernel/testing';
+import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import { PurgeExpired } from '../../src/modules/identity/application/use-cases/purge-expired.use-case';
 import type { ActingSession } from '../../src/modules/identity/domain/acting-session';
 import { PrismaActingSessionRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-acting-session.repository';
+import { MarketConfigIdentityPolicy } from '../../src/modules/identity/infrastructure/market-config-identity-policy';
+import type { AuditWriter } from '../../src/platform/audit/audit-writer';
+import type { AuthorisationCheck } from '../../src/platform/authz';
+import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
+import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
+import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { prismaSessions } from '../support/acting-sessions';
-import { TEST_MARKETS } from '../support/test-config';
+import { IdentityFakes } from '../support/identity-fakes';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { ids } from './outbox-support';
 import {
   createPersistence,
@@ -19,6 +27,9 @@ import { applicationDatabaseUrl, testDatabaseUrl } from './test-database';
 // "Login as Seller" (SEL-08, ADR-0088) on PostgreSQL, as the application role: a link that works
 // once whatever two tabs do, one opening per admin, the end of an opening written once, the purge
 // next to the admin sessions it refers to, and what the application role may not change.
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const admitAll: AuthorisationCheck = { check: () => Promise.resolve({ allowed: true }) };
 
 describe('the openings of a seller panel (database integration)', () => {
   const NOW = Temporal.Instant.from('2026-12-31T04:00:00Z');
@@ -201,6 +212,66 @@ describe('the openings of a seller panel (database integration)', () => {
       );
       expect(rows).toEqual([]);
       expect(await inUnit(() => acting.findById(market, session.id))).toBeNull();
+    });
+
+    const recording = () => {
+      const closed: unknown[] = [];
+      const audit = {
+        record: (_context: unknown, entry: { after?: unknown }) => {
+          closed.push(entry.after);
+          return Promise.resolve();
+        },
+      };
+      return { closed, audit: audit as unknown as AuditWriter };
+    };
+
+    it.each([
+      ['the admin signs out', 'admin-session-ended'],
+      ['the store is suspended', 'seller-access-changed'],
+    ] as const)('ends when %s', async (_what, reason) => {
+      const { session } = await open();
+      const { closed, audit } = recording();
+      const sessions = prismaSessions(db.service, audit);
+      const context = testCallContext(market, 'system', `db-acting-${randomUUID()}`);
+      await inUnit(async () => {
+        if (reason === 'admin-session-ended') {
+          await sessions.revoke(context, adminSession, admin, 'sign-out', NOW);
+        } else {
+          await sessions.revokeAllOfSeller(context, seller, 'seller-suspended', NOW);
+        }
+      });
+      expect((await inUnit(() => acting.findById(market, session.id)))?.endedAt).not.toBeNull();
+      expect(closed).toMatchObject([{ actingSessionId: session.id, reason }]);
+    });
+
+    it('is closed in the audit log by the purge that deletes the admin session it came from', async () => {
+      const { session } = await open();
+      const { closed, audit } = recording();
+      const fakes = new IdentityFakes();
+      const purge = new PurgeExpired(createUseCaseGate(markets, admitAll), {
+        unitOfWork: db.unitOfWork,
+        sessions: prismaSessions(db.service, audit),
+        acting,
+        audit,
+        throttles: fakes.throttleRepository,
+        records: fakes.recordRepository,
+        links: fakes.linkRepository,
+        challenges: fakes.challengeRepository,
+        invitations: fakes.invitationRepository,
+        retention: fakes.retention,
+        policy: new MarketConfigIdentityPolicy(markets),
+        // Long after both are past their retention, with a purge that never ran in between.
+        clock: new FixedClock(NOW.add({ hours: 24 * 60 })),
+      });
+      expect((await purge.execute(testCallContext(market, 'system'), {})).ok).toBe(true);
+      expect(closed).toContainEqual(
+        expect.objectContaining({ actingSessionId: session.id, reason: 'expired' }),
+      );
+      expect(await inUnit(() => acting.findById(market, session.id))).toBeNull();
+      const { rowCount } = await sql.query(`SELECT 1 FROM identity.sessions WHERE id = $1`, [
+        adminSession,
+      ]);
+      expect(rowCount).toBe(0);
     });
 
     it('keeps who, whose, why and until when from the application role, and half an hour at most', async () => {

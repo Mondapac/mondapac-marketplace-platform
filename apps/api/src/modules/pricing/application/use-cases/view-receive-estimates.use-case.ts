@@ -96,7 +96,6 @@ export class ViewReceiveEstimates extends UseCase<
       allOf: [PRICING_PRICE_VIEW.key, COMMISSION_PAYOUTS_EARNINGS_VIEW.key],
     },
     whenSellerNotApproved: 'deny',
-    whenActingAs: 'allow',
   };
 
   readonly #logger = new Logger('ViewReceiveEstimates');

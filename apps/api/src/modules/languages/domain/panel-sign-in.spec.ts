@@ -46,6 +46,7 @@ const SECTIONS: Readonly<Record<Panel, readonly string[]>> = {
     'panel',
     'route',
     'showcase',
+    'support-view',
   ],
 };
 

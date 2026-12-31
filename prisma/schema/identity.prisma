@@ -1053,7 +1053,7 @@ model IdentityActingSessionView {
   marketId        String                @map("market_id") @db.VarChar(8)
   tenantId        String                @map("tenant_id")
   actingSessionId String                @map("acting_session_id") @db.Uuid
-  /// `<controller>.<handler>` in kebab case: a code from our own source, never a URL.
+  /// A page code from our own closed list (`SellerPanelView`), never a URL.
   view            String                @db.VarChar(100)
   /// The record of the page, or the seller for a page with none.
   targetId        String                @map("target_id") @db.Uuid

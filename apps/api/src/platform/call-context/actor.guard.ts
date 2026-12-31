@@ -179,13 +179,13 @@ export class ActorGuard implements CanActivate {
       refuse(REQUEST_CSRF, 'csrf-token');
     }
 
+    const background =
+      request.headers[BACKGROUND_POLL_HEADER] === '1' &&
+      this.reflector.get<boolean | undefined>(MAY_POLL_IN_BACKGROUND, context.getHandler()) ===
+        true;
     let authenticated;
     try {
       const credential = { token: cookie.value, transport: 'cookie' } as const;
-      const background =
-        request.headers[BACKGROUND_POLL_HEADER] === '1' &&
-        this.reflector.get<boolean | undefined>(MAY_POLL_IN_BACKGROUND, context.getHandler()) ===
-          true;
       authenticated = background
         ? await this.authenticator.authenticate(market, credential, { background })
         : await this.authenticator.authenticate(market, credential);
@@ -210,7 +210,8 @@ export class ActorGuard implements CanActivate {
           context.getHandler(),
         );
         if (open !== true) refuse(ACTING_AS_REFUSED, 'acting-as-changes-nothing');
-      } else {
+      } else if (!background) {
+        // A read the panel's frame makes by itself is no page the admin opened (ADR-0088).
         try {
           await this.authenticator.recordActingView(callContextOf(request), viewOf(context));
         } catch {

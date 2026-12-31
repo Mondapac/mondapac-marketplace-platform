@@ -29,6 +29,8 @@ interface StoreStatusProps {
   readonly canManage: boolean;
   /** In the top bar: between a phone and a desktop only the word shows; the menu has the rest. */
   readonly topbar?: boolean;
+  /** In a support visit (SEL-08): the reads do not count as use of the session. */
+  readonly background?: boolean;
 }
 
 /**
@@ -36,9 +38,14 @@ interface StoreStatusProps {
  * open, busy, paused or closed for days, and the menu that changes it. Drawn only while the
  * Market's switch of store hours is on.
  */
-export function StoreStatus({ sellerId, topbar = false, ...rest }: StoreStatusProps) {
+export function StoreStatus({
+  sellerId,
+  topbar = false,
+  background = false,
+  ...rest
+}: StoreStatusProps) {
   const t = useTranslations('store-status');
-  const { view, failed } = useStoreStatus(sellerId);
+  const { view, failed } = useStoreStatus(sellerId, background);
   if (view === null) {
     return failed ? (
       <Button variant="secondary" onClick={() => void refreshStoreStatus()}>
@@ -59,7 +66,7 @@ function Control({
   csrfToken,
   canManage,
   topbar,
-}: Omit<StoreStatusProps, 'sellerId'> & { readonly view: StoreStatusNow }) {
+}: Omit<StoreStatusProps, 'sellerId' | 'background'> & { readonly view: StoreStatusNow }) {
   const now = useNow();
   const words = useStatusWords(view.zone, now);
   const { t, when } = words;

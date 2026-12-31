@@ -32,7 +32,9 @@ review of SEL-08. Decides what ADR-0034 decision 12 left open and what the ident
    fragment is a secret of 256 bits: it works once, for 60 seconds, and never reaches a server log. The page
    `/support-session` swaps it for the session cookie only after a press on Continue, and never replaces the session of
    a seller who is signed in there.
-7. **Lifetime.** 30 minutes, 15 minutes without use, and never longer than the admin session it came from.
+7. **Lifetime.** 30 minutes, 15 minutes without use, and never longer than the admin session it came from. The two
+   reads the frame of the panel repeats by itself (the task count and the store status) say so in a header, as the admin
+   panel's bell does. They are no use of the visit, and no page in the audit log.
 8. **The end.** Every trigger of the 8 October ruling ends the visit in its own unit. The authenticator checks the admin,
    the permission, the admin session, the owner and the access of the store again on every request.
 9. **The audit log.** `identity.seller-panel.opened` (with the reason), `.viewed` (one row per page and record of a visit,

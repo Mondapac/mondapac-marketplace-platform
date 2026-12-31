@@ -1087,6 +1087,17 @@ const FORWARDED_REQUEST_HEADERS = [
   'user-agent',
 ] as const;
 
+/**
+ * The two reads the frame of the panel makes by itself. Only on these does the header that says so
+ * cross to the API, which then does not count the request as use of the session. The panel sends it
+ * in a support visit only (SEL-08), so that a visit nobody uses ends.
+ */
+const BACKGROUND_POLL_HEADER = 'x-background-poll';
+const BACKGROUND_POLLS: ReadonlySet<string> = new Set([
+  'dashboard/seller/tasks',
+  'sellers/store-status',
+]);
+
 /** Response headers that cross back to the browser (Set-Cookie is handled on its own). */
 const FORWARDED_RESPONSE_HEADERS = [
   'content-type',
@@ -1229,6 +1240,13 @@ export async function relay(
     if (!(error instanceof MissingClientAddressError)) throw error;
     log({ msg: 'panel.relay.client-address-missing', method: request.method, path: target });
     return jsonError(503, 'access.unavailable');
+  }
+  if (
+    request.method === 'GET' &&
+    BACKGROUND_POLLS.has(target) &&
+    request.headers.get(BACKGROUND_POLL_HEADER) === '1'
+  ) {
+    outgoing.set(BACKGROUND_POLL_HEADER, '1');
   }
   let upstream: Response;
   try {

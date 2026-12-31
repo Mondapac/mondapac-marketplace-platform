@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { AuthFrame } from '../../../src/auth/auth-frame.tsx';
 import { SupportSession } from '../../../src/support/support-session.tsx';
+import { SupportTitle, SupportTitleProvider } from '../../../src/support/support-title.tsx';
 
 export async function generateMetadata() {
   const t = await getTranslations('support-view.enter');
@@ -13,10 +14,12 @@ export default async function SupportSessionPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const t = await getTranslations('support-view.enter');
-  const { closed } = await searchParams;
+  const closed = (await searchParams).closed === '1';
   return (
-    <AuthFrame title={t('title')}>
-      <SupportSession closed={closed === '1'} />
-    </AuthFrame>
+    <SupportTitleProvider>
+      <AuthFrame title={<SupportTitle first={t(closed ? 'closed-title' : 'title')} />}>
+        <SupportSession closed={closed} />
+      </AuthFrame>
+    </SupportTitleProvider>
   );
 }

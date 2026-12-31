@@ -251,6 +251,8 @@ export class PrismaActingSessionRepository implements ActingSessionRepository {
     const open = await this.prisma.tx(market).identityActingSession.findMany({
       where: { marketId: market.marketId, endedAt: null, ...where },
       select: { id: true, adminAccountId: true, sellerId: true, ownerAccountId: true },
+      // One order for every ender, so two of them never wait for each other.
+      orderBy: { id: 'asc' },
     });
     const ended: EndedActingSession[] = [];
     for (const row of open) {

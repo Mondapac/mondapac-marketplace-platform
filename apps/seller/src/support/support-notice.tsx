@@ -6,11 +6,14 @@ import { SupportBanner } from './support-banner.tsx';
 /** The support banner of this session (SEL-08), or nothing for the seller's own people. */
 export async function supportNotice(session: SellerSession) {
   if (session.actingAs == null) return undefined;
+  const endsAt = session.session?.absoluteExpiresAt ?? null;
   return (
     <SupportBanner
       storeName={await readStoreNameForSupport()}
       adminName={session.actingAs.adminName ?? null}
-      endsAt={session.session?.absoluteExpiresAt ?? null}
+      endsAt={endsAt}
+      // By the server's clock: the one of the admin's computer may be wrong.
+      msLeft={endsAt === null ? null : Date.parse(endsAt) - Date.now()}
       csrfToken={session.csrfToken}
     />
   );
