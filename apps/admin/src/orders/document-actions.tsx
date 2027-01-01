@@ -1,7 +1,7 @@
 'use client';
 
 import { BackLink, Button, PageHeader } from '@mondapac/ui';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 
 /**
  * Opens the browser's print dialog. With a file name, the page title is that name while the dialog
@@ -53,7 +53,8 @@ export function DocumentActions({
     window.history.replaceState(window.history.state, '', url);
     printAs(fileName);
   }, [fileName]);
-  useEffect(() => {
+  // A layout effect: the page listens from the moment it is on the screen, not a moment later.
+  useLayoutEffect(() => {
     // Paper is white and browsers leave backgrounds out: the dark theme's light text could not be
     // read, so the page prints in the light theme and comes back after.
     const root = window.document.documentElement;
