@@ -78,6 +78,7 @@ const detail = (currency: string, patch: object = {}) => ({
   rejectReason: null,
   stage: 'preparing',
   deliveryAttention: null,
+  deliveryDelay: null,
   pickup: null,
   refunds: [],
   lines: [
@@ -655,6 +656,12 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
           deliveryMethod: 'scheduled',
           deliveryWindow: { start: START.add({ hours: 24 }), end: START.add({ hours: 26 }) },
           deliveryAttention: 'no-carrier',
+          deliveryDelay: {
+            dueAt: START.add({ hours: 26 }),
+            estimatedArrivalAt: START.add({ hours: 27 }),
+            lateMinutes: 60,
+            zone: 'Pacific/Chatham',
+          },
         }),
       );
 
@@ -665,6 +672,12 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
         deliveryWindowStart: START.add({ hours: 24 }).toString(),
         deliveryWindowEnd: START.add({ hours: 26 }).toString(),
         deliveryAttention: 'no-carrier',
+        deliveryDelay: {
+          dueAt: START.add({ hours: 26 }).toString(),
+          estimatedArrivalAt: START.add({ hours: 27 }).toString(),
+          lateMinutes: 60,
+          zone: 'Pacific/Chatham',
+        },
       });
     });
 
