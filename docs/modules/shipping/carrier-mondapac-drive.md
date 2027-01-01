@@ -65,6 +65,10 @@ per-seller settings plug in there). Drive receives the window as `window`
 An unknown status is recorded as taken and changes nothing. A final state is never left, and a
 cancellation after pickup is ignored.
 
+Open before Drive is switched on: Drive can send the courier back to the door after `DELIVERY_FAILED`
+(`PICKED_UP`, then `DELIVERED`). We ignore that second attempt, because `exception` is final here
+(FE-20270101-drive-second-attempt-after-failure).
+
 ## The fee at checkout (delivery quotes)
 
 Owner decision (delivery models, package 5): the buyer pays the fleet quote plus the admin-set
