@@ -38,6 +38,8 @@ export type DriveProof = HandoverProof & { readonly deliveredAt: Temporal.Instan
 
 export interface DriveStatusChanged extends DriveDeliveryEvent {
   readonly status: string;
+  /** When it happened at Drive; null when it cannot be read, which never refuses the status. */
+  readonly occurredAt: Temporal.Instant | null;
   /** Only of a DELIVERED status, and only when it can be read. */
   readonly proof: DriveProof | null;
 }
@@ -173,6 +175,7 @@ export function parseDriveWebhook(payload: Uint8Array, now: Temporal.Instant): P
     event: {
       ...about,
       status: data.status,
+      occurredAt: instant(body.occurredAt, now),
       proof: data.status === 'DELIVERED' ? proofOf(data.proof, now) : null,
     },
   };

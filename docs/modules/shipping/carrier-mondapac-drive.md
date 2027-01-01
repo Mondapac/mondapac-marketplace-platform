@@ -62,12 +62,16 @@ per-seller settings plug in there). Drive receives the window as `window`
 | DELIVERY_FAILED, RETURNING, RETURNED        | exception | unchanged (an admin follows up) |
 | CANCELLED                                   | cancelled | unchanged                       |
 
-An unknown status is recorded as taken and changes nothing. A final state is never left, and a
-cancellation after pickup is ignored.
+An unknown status is recorded as taken and changes nothing. A final state is never left, with one
+exception below, and a cancellation after pickup is ignored.
 
-Open before Drive is switched on: Drive can send the courier back to the door after `DELIVERY_FAILED`
-(`PICKED_UP`, then `DELIVERED`). We ignore that second attempt, because `exception` is final here
-(FE-20270101-drive-second-attempt-after-failure).
+**A second attempt.** Drive can send the courier back to the door after `DELIVERY_FAILED`. It tells it
+with `delivery.status-changed` to `PICKED_UP` (`previousStatus` `DELIVERY_FAILED`), then `AT_DROPOFF` and
+`DELIVERED`. Webhooks come in no order, so from `exception` a Drive booking goes back to `picked-up` only
+with an event whose `occurredAt` is later than our last change of the booking. `DELIVERED` is always
+taken. A newer failure or return is stored too, without a new event of ours. The seller order keeps its
+`carrier-exception` flag until it is delivered, so an admin keeps an eye on the second attempt. Other
+fleets keep the old rule: their `exception` is final.
 
 ## The fee at checkout (delivery quotes)
 

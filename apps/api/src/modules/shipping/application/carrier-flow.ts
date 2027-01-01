@@ -992,7 +992,7 @@ export async function receiveCarrierWebhook(
       advanced = delayBooking(booking, parsed.event.delay);
     } else {
       // The common status first (Drive's words stop here).
-      const { status, proof } = parsed.event;
+      const { status, proof, occurredAt } = parsed.event;
       const fleetStatus = toFleetStatus(status);
       // A status this version does not know yet is taken (so it is not sent again) and ignored.
       if (fleetStatus === null) return ok('ignored');
@@ -1001,6 +1001,8 @@ export async function receiveCarrierWebhook(
         {
           progress: progressOfFleetStatus(fleetStatus),
           carrierStatus: status,
+          // Drive can send the courier back to the door after DELIVERY_FAILED.
+          triesAgain: { occurredAt },
           ...(proof === null ? {} : { proof }),
         },
         now,

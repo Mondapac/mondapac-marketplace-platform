@@ -206,6 +206,77 @@ describe('parseCarrierStop', () => {
   });
 });
 
+describe('a second attempt after a failed one', () => {
+  const failed = booking({
+    progress: 'exception',
+    carrierStatus: 'DELIVERY_FAILED',
+    updatedAt: T0,
+    pickedUpAt: T0,
+    delay: { dueAt: T0, estimatedArrivalAt: T1, lateMinutes: 5, reportedAt: T0 },
+  });
+  const LATER = T0.add({ seconds: 1 });
+  const report = (
+    progress: CarrierBooking['progress'],
+    carrierStatus: string,
+    occurredAt: Temporal.Instant | null,
+  ) => advanceBooking(failed, { progress, carrierStatus, triesAgain: { occurredAt } }, T1);
+
+  it('goes on with what happened after the failure, without the delay of the first attempt', () => {
+    expect(report('picked-up', 'PICKED_UP', LATER)).toMatchObject({
+      progress: 'picked-up',
+      carrierStatus: 'PICKED_UP',
+      version: failed.version + 1,
+      pickedUpAt: T0,
+      delay: null,
+    });
+    expect(report('picked-up', 'AT_DROPOFF', LATER)?.progress).toBe('picked-up');
+  });
+
+  it('ignores a late copy of an older status, one without a time, and a cancellation', () => {
+    expect(report('picked-up', 'AT_DROPOFF', T0)).toBeNull();
+    expect(report('picked-up', 'PICKED_UP', null)).toBeNull();
+    expect(report('booked', 'ASSIGNED', LATER)).toBeNull();
+    expect(report('cancelled', 'CANCELLED', LATER)).toBeNull();
+    expect(report('exception', 'DELIVERY_FAILED', T0)).toBeNull();
+  });
+
+  it('is delivered whenever the fleet says so, also when the steps between were lost', () => {
+    for (const at of [LATER, T0, null]) {
+      expect(report('delivered', 'DELIVERED', at)).toMatchObject({
+        progress: 'delivered',
+        deliveredAt: T1,
+      });
+    }
+  });
+
+  it('takes a newer failure or return, so an older second attempt cannot reopen it', () => {
+    const again = report('exception', 'DELIVERY_FAILED', LATER)!;
+    expect(again).toMatchObject({ progress: 'exception', updatedAt: T1 });
+    expect(report('exception', 'RETURNING', LATER)?.carrierStatus).toBe('RETURNING');
+    const between = { occurredAt: LATER };
+    expect(
+      advanceBooking(
+        again,
+        { progress: 'picked-up', carrierStatus: 'PICKED_UP', triesAgain: between },
+        T1,
+      ),
+    ).toBeNull();
+  });
+
+  it('never reopens a delivered or cancelled delivery, nor one of a fleet that does not try again', () => {
+    for (const progress of ['delivered', 'cancelled'] as const) {
+      const over = { ...failed, progress };
+      for (const to of ['picked-up', 'delivered', 'exception'] as const) {
+        const said = { progress: to, carrierStatus: 'X', triesAgain: { occurredAt: LATER } };
+        expect(advanceBooking(over, said, T1)).toBeNull();
+      }
+    }
+    for (const to of ['picked-up', 'delivered'] as const) {
+      expect(advanceBooking(failed, { progress: to, carrierStatus: 'X' }, T1)).toBeNull();
+    }
+  });
+});
+
 describe('parseDriveWebhook', () => {
   const parse = (payload: Uint8Array) => parseDriveWebhook(payload, T1);
   const event = (overrides: Record<string, unknown> = {}, data: Record<string, unknown> = {}) =>
@@ -236,6 +307,7 @@ describe('parseDriveWebhook', () => {
           deliveryId: '01990000-0000-7000-8000-0000000000d1',
           externalReference: '01990000-0000-7000-8000-0000000000a1',
           status: 'PICKED_UP',
+          occurredAt: T0,
           proof: null,
         },
       });

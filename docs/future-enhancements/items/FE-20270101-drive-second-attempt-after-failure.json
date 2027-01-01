@@ -2,10 +2,10 @@
   "id": "FE-20270101-drive-second-attempt-after-failure",
   "area": "orders",
   "title": "تلاش دوم تحویل در Drive پس از تحویل ناموفق",
-  "desc": "در Drive وضعیت DELIVERY_FAILED پایانی نیست: با reattempt_started به PICKED_UP برمی‌گردد و ممکن است DELIVERED شود. در مارکت‌پلیس exception وضعیت پایانی است (carrier-booking.ts)، پس تحویل موفق بار دوم، مدرک تحویل و تأخیر آن نادیده گرفته می‌شود و سفارش ناموفق می‌ماند. پیشنهاد: برای Drive از exception به picked-up و delivered اجازهٔ حرکت داده شود.",
+  "desc": "در Drive وضعیت DELIVERY_FAILED پایانی نیست: با reattempt_started به PICKED_UP برمی‌گردد و ممکن است DELIVERED شود. در مارکت‌پلیس exception وضعیت پایانی است (carrier-booking.ts)، پس تحویل موفق بار دوم، مدرک تحویل و تأخیر آن نادیده گرفته می‌شود و سفارش ناموفق می‌ماند. پیشنهاد: برای Drive از exception به picked-up و delivered اجازهٔ حرکت داده شود. انجام شد در ۱ ژانویه ۲۰۲۷ (advanceBooking، triesAgain).",
   "src": "PR 2775 (سجاد و باقر)",
   "date": "2027-01-01",
   "trig": "پیش از روشن شدن Drive",
   "prio": "بالا",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

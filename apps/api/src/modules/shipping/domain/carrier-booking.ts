@@ -111,9 +111,9 @@ export function progressOfFleetStatus(status: FleetDeliveryStatus): CarrierProgr
 /**
  * The booking after the carrier reported `progress` (and its raw status): null when nothing
  * changes. Progress only moves forward, because webhooks arrive at least once and in no order: an
- * older status after a newer one is ignored, and a final state is never left. A cancellation
- * after pickup is not possible at the carrier, so it is ignored too. A repeat of the same status
- * changes nothing.
+ * older status after a newer one is ignored, and a final state is never left (but see
+ * `triesAgain`). A cancellation after pickup is not possible at the carrier, so it is ignored too. A
+ * repeat of the same status changes nothing.
  */
 export function advanceBooking(
   booking: CarrierBooking,
@@ -124,15 +124,24 @@ export function advanceBooking(
     readonly proofOfDelivery?: boolean;
     /** How and when it was handed over, from a fleet that tells it. */
     readonly proof?: HandoverProof & { readonly deliveredAt: Temporal.Instant };
+    /**
+     * Only of a fleet that can go back to the door after a failed attempt: when the status happened
+     * there (null: not known). A failed delivery can then go on; see {@link afterFailure}.
+     */
+    readonly triesAgain?: { readonly occurredAt: Temporal.Instant | null };
   },
   now: Temporal.Instant,
 ): CarrierBooking | null {
   const from = booking.progress;
   const to = report.progress;
-  if (isFinalProgress(from)) return null;
-  if (RANK[to] < RANK[from]) return null;
+  const goesOn =
+    from === 'exception' &&
+    report.triesAgain !== undefined &&
+    afterFailure(booking, to, report.triesAgain.occurredAt);
+  if (isFinalProgress(from) && !goesOn) return null;
+  if (!goesOn && RANK[to] < RANK[from]) return null;
   if (to === 'cancelled' && RANK[from] >= RANK['picked-up']) return null;
-  if (to === from && report.carrierStatus === booking.carrierStatus) return null;
+  if (to === from && report.carrierStatus === booking.carrierStatus && !goesOn) return null;
   const proof = to === 'delivered' ? (report.proof ?? null) : null;
   // A handover without a PIN or a photo is delivered, but it is no proof.
   const provedAt =
@@ -156,9 +165,27 @@ export function advanceBooking(
           },
     pickedUpAt: booking.pickedUpAt ?? (to === 'picked-up' ? now : null),
     deliveredAt: booking.deliveredAt ?? (to === 'delivered' ? now : null),
+    // What was said about the failed attempt is no news about the next one.
+    delay: goesOn && to === 'picked-up' ? null : booking.delay,
     version: booking.version + 1,
     updatedAt: now,
   };
+}
+
+/**
+ * Whether a failed delivery goes on with this status. Delivered always does: a fleet that tries again
+ * has no failure after it. Any other status must have happened after we heard of the last failure
+ * (`updatedAt`), so the late copy of an older one never reopens it. A newer failure or return is
+ * taken too, which moves that line; a cancellation is not.
+ */
+function afterFailure(
+  booking: CarrierBooking,
+  to: CarrierProgress,
+  occurredAt: Temporal.Instant | null,
+): boolean {
+  if (to === 'delivered') return true;
+  if (to !== 'picked-up' && to !== 'exception') return false;
+  return occurredAt !== null && occurredAt.epochMilliseconds > booking.updatedAt.epochMilliseconds;
 }
 
 /**
