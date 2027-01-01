@@ -44,6 +44,20 @@ interface Seen {
 /** What the fake answers next, in order; when empty it behaves as Drive does. */
 type Scripted = { readonly status: number; readonly body?: unknown } | 'hang';
 
+/** The top-level fields of Drive's strict `createDeliveryBody` (its delivery.schemas.ts). */
+const DRIVE_BOOKING_FIELDS: ReadonlySet<string> = new Set([
+  'externalReference',
+  'pickup',
+  'dropoff',
+  'expectedTotal',
+  'checkoutFee',
+  'prepMinutes',
+  'parcel',
+  'mode',
+  'window',
+  'vehicle',
+]);
+
 class FakeDrive {
   readonly seen: Seen[] = [];
   readonly script: Scripted[] = [];
@@ -87,8 +101,10 @@ class FakeDrive {
     if (req.headers.authorization !== `Bearer ${KEY}`) return send(401, { error: 'auth' });
     const market = req.headers['x-market-id'];
     if (req.method === 'POST' && req.url === '/delivery/deliveries') {
-      // Drive's merchant API is strict: the merchant is the key's, never a field.
-      if ('merchantId' in body) return send(400, { code: 'validation.failed' });
+      // Drive's createDeliveryBody is strict: any other field (a merchant, too) is refused.
+      if (Object.keys(body).some((field) => !DRIVE_BOOKING_FIELDS.has(field))) {
+        return send(400, { code: 'validation.failed' });
+      }
       const key = `${String(market)}|${String(body.externalReference)}`;
       const existing = this.deliveries.get(key);
       if (existing !== undefined) return send(200, existing);
@@ -275,12 +291,12 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
     ).toBe(true);
     expect(drive.seen[0]!.body).toMatchObject({
       mode: 'scheduled',
-      scheduledWindow: { start: '2026-10-26T01:00:00Z', end: '2026-10-26T03:00:00Z' },
+      window: { start: '2026-10-26T01:00:00Z', end: '2026-10-26T03:00:00Z' },
     });
 
     drive.seen.length = 0;
     expect((await carrier.book(market, request)).ok).toBe(true);
-    expect(drive.seen[0]!.body).not.toHaveProperty('scheduledWindow');
+    expect(drive.seen[0]!.body).not.toHaveProperty('window');
   });
 
   it('keeps a quote for five minutes, so a repeated checkout asks Drive once', async () => {
@@ -331,6 +347,7 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
         carrierReference: expect.stringMatching(/^01990000-/) as unknown,
         carrierStatus: 'SCHEDULED',
         trackingUrl: null,
+        price: null,
       },
     });
     expect(drive.seen).toHaveLength(1);
@@ -597,6 +614,7 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
         status: 'SCHEDULED',
         externalReference: request.externalReference,
         trackingUrl: 'https://track.drive.example/e1',
+        quote: { total: { amount: '1130', currency: 'AUD' }, tax: { amount: '103' } },
       },
     });
     expect(await carrier.book(market, request)).toEqual({
@@ -605,8 +623,22 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
         carrierReference: '01990000-0000-7000-8000-0000000000e1',
         carrierStatus: 'SCHEDULED',
         trackingUrl: 'https://track.drive.example/e1',
+        price: { amount: 1130n, currency: 'AUD' },
       },
     });
+  });
+
+  it('keeps a booking whose price cannot be read, without a price', async () => {
+    drive.script.push({
+      status: 201,
+      body: {
+        id: '01990000-0000-7000-8000-0000000000e2',
+        status: 'SCHEDULED',
+        externalReference: request.externalReference,
+        quote: { total: { amount: '11.30', currency: 'AUD' } },
+      },
+    });
+    expect(await carrier.book(market, request)).toMatchObject({ ok: true, value: { price: null } });
   });
 });
 
