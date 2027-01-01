@@ -76,11 +76,19 @@ const INSTANT = /^\d{4}-\d{2}-\d{2}T[0-9:.]{5,18}(?:Z|[+-]\d{2}:\d{2})$/;
 const MAX_LATE_MINUTES = 100_000;
 const MAX_ATTEMPT = 1_000;
 const MAX_CELSIUS = 100;
+/** How far from now a time of a delivery may lie. Farther ones may not even fit the database. */
+const MAX_DISTANCE_HOURS = 366 * 24;
 
-function instant(value: unknown): Temporal.Instant | null {
+/** An instant no farther from `now` than a delivery can be; null otherwise. */
+function instant(value: unknown, now: Temporal.Instant): Temporal.Instant | null {
   if (typeof value !== 'string' || !INSTANT.test(value)) return null;
   try {
-    return Temporal.Instant.from(value);
+    const at = Temporal.Instant.from(value);
+    const limit = { hours: MAX_DISTANCE_HOURS };
+    const near =
+      Temporal.Instant.compare(at, now.subtract(limit)) >= 0 &&
+      Temporal.Instant.compare(at, now.add(limit)) <= 0;
+    return near ? at : null;
   } catch {
     return null;
   }
@@ -90,10 +98,10 @@ const wholeIn = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 
 /** The proof of a DELIVERED body; null when absent or malformed, which never refuses the status. */
-function proofOf(value: unknown): DriveProof | null {
+function proofOf(value: unknown, now: Temporal.Instant): DriveProof | null {
   if (!isObject(value)) return null;
   const method = value.method === null ? null : PROOF_METHODS.find((m) => m === value.method);
-  const deliveredAt = instant(value.deliveredAt);
+  const deliveredAt = instant(value.deliveredAt, now);
   const celsius = value.temperatureCelsius ?? null;
   if (method === undefined || deliveredAt === null || !wholeIn(value.attempt, 1, MAX_ATTEMPT)) {
     return null;
@@ -109,8 +117,11 @@ function proofOf(value: unknown): DriveProof | null {
   };
 }
 
-/** Reads a signed webhook body. Ids must be lower-case UUIDs; the status an upper-case code. */
-export function parseDriveWebhook(payload: Uint8Array): ParsedDriveWebhook {
+/**
+ * Reads a signed webhook body. Ids must be lower-case UUIDs; the status an upper-case code. A delay
+ * stamped later than `now` counts as told now, so a wrong clock cannot shut out the later ones.
+ */
+export function parseDriveWebhook(payload: Uint8Array, now: Temporal.Instant): ParsedDriveWebhook {
   const body = json(payload);
   if (body === null || typeof body.id !== 'string' || !UUID.test(body.id)) {
     return { kind: 'invalid' };
@@ -137,18 +148,20 @@ export function parseDriveWebhook(payload: Uint8Array): ParsedDriveWebhook {
     externalReference: data.externalReference,
   };
   if (delayed) {
-    const dueAt = instant(data.dueAt);
-    const estimatedArrivalAt = instant(data.estimatedArrivalAt);
-    const reportedAt = instant(body.occurredAt);
+    const dueAt = instant(data.dueAt, now);
+    const estimatedArrivalAt = instant(data.estimatedArrivalAt, now);
+    const occurredAt = instant(body.occurredAt, now);
     const { lateMinutes } = data;
     if (
       dueAt === null ||
       estimatedArrivalAt === null ||
-      reportedAt === null ||
+      occurredAt === null ||
+      Temporal.Instant.compare(estimatedArrivalAt, dueAt) < 0 ||
       !wholeIn(lateMinutes, 0, MAX_LATE_MINUTES)
     ) {
       return { kind: 'invalid' };
     }
+    const reportedAt = Temporal.Instant.compare(occurredAt, now) > 0 ? now : occurredAt;
     return {
       kind: 'delayed',
       event: { ...about, delay: { dueAt, estimatedArrivalAt, lateMinutes, reportedAt } },
@@ -160,7 +173,7 @@ export function parseDriveWebhook(payload: Uint8Array): ParsedDriveWebhook {
     event: {
       ...about,
       status: data.status,
-      proof: data.status === 'DELIVERED' ? proofOf(data.proof) : null,
+      proof: data.status === 'DELIVERED' ? proofOf(data.proof, now) : null,
     },
   };
 }

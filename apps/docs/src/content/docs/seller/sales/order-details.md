@@ -36,7 +36,7 @@ The order page holds everything about one order: what to pack, what to do next, 
 4. Select **Mark ready**. This acts at once and cannot be undone. Do not wait too long: if an order is not marked ready in time, Mondapac cancels it and refunds the customer in full, and the refund comes out of your earnings.
 5. For a delivery, Mondapac arranges the courier. Keep the order packed, and chilled or frozen goods cold, until the courier has it. The status then becomes **Shipped**. If nobody comes, contact Mondapac with the order number. For a pickup, [check the customer's code](/seller/sales/pickup/) when they come.
 
-Sometimes the page says "The courier is running late" with a new expected time. The customer sees the same time on their order. If the courier has not collected the order yet, keep it packed and cold.
+Sometimes the page says "The courier is running late" with a new expected time. The customer sees the same time on their order. If the courier has not collected the order yet, keep it packed and cold. This is off by default: it starts when Mondapac Drive is switched on.
 
 You may see **Mark as delivered** on an order that is already shipped. Use it only when you know that the customer has the order. It is recorded at once and cannot be undone.
 

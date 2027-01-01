@@ -24,7 +24,7 @@ Each store prepares its own part of your order. So one order can come in two del
 3. While it is **Out for delivery**, select **Track delivery** if you see the button. It opens the page of the courier.
 4. The courier hands it over. The status becomes **Delivered**.
 
-If the courier will be late and tells us, the page of the order says so: "This delivery is running late", with the new expected time.
+If the courier will be late and tells us, the page of the order says so: "This delivery is running late", with the new expected time. This is off by default today: no courier sends it yet.
 
 If nobody is at home, write **Delivery instructions** with your address, for example "leave it at the front door". For cold food somebody should be there. Put it in the fridge at once. If it arrives warm, do not eat it, and tell us: see [Refunds and problems](/buyer/after-you-buy/refunds-and-problems/).
 

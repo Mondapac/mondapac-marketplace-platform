@@ -406,15 +406,20 @@ export async function listShipments(
       ? { available: true, progress: new Map<Id<'SellerOrder'>, ShipmentCarrierProgress>() }
       : settled(context, 'carrier-progress', progressAnswer);
   // Only what was asked for: an id the answer adds is never shown.
-  const progressOf = (sellerOrderId: Id<'SellerOrder'>) =>
-    (progress?.available === true ? progress.progress.get(sellerOrderId) : undefined) ?? null;
+  const progressOf = (record: (typeof records)[number]): ShipmentCarrierProgress | null => {
+    const found = progress?.available === true ? progress.progress.get(record.sellerOrderId) : null;
+    if (found === undefined || found === null) return null;
+    // The part may be over (delivered by hand, cancelled) before its courier says so: not late.
+    const over = record.cancelledAt !== null || record.fulfilment === 'delivered';
+    return over ? { ...found, delay: null } : found;
+  };
   return ok({
     rows: records.map((record) => ({
       ...record,
       stage: shipmentStage(record),
       storeName: storeNames?.get(record.sellerId) ?? null,
       customer: customers?.get(record.accountId) ?? null,
-      carrierProgress: progressOf(record.sellerOrderId),
+      carrierProgress: progressOf(record),
       // A ready pickup only (never one refunded in full: nothing is left to collect).
       collectBy:
         rules === null || !record.autoCancelApplies || shipmentStage(record) !== 'ready'

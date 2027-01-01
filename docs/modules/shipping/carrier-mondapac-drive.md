@@ -183,7 +183,8 @@ the format Drive's notifications package emits (Drive `docs/notifications/webhoo
   booking's progress, `carrier_status` and `updated_at` stay as they are and nothing is published.
 - Stored on the booking: `due_at`, `estimated_arrival_at`, `late_minutes` and `delayed_at` (the
   event's `occurredAt`). The newest prediction counts; an older one that arrives later changes
-  nothing, and so does a delay after the delivery has ended.
+  nothing, and so does a delay after the delivery has ended. An `occurredAt` in the future counts as
+  now. A time more than a year away, or an arrival before `dueAt`, answers 400 (in a proof: no proof).
 - Every check of a status event holds here too: signature, Market, a booking of Drive with the same
   delivery id, each event once, save by version.
 - Shown while the delivery is open, with the new time in the delivery's zone (the seller's operating

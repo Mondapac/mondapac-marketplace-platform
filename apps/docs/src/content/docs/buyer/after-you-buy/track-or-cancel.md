@@ -37,7 +37,7 @@ The page of an order shows what you bought, what you paid, and how far each stor
 | **Cancelled** | You or Mondapac cancelled this part | Nothing. If you paid, your money is on its way back |
 | **Not fulfilled in time, refunded** | The store did not answer or was not ready in time, or a pickup was not collected | Nothing. Your money is on its way back |
 
-If the courier is late and tells us, the new expected time stands at that part of the order.
+If the courier is late and tells us, the new expected time stands at that part of the order. This is off by default today.
 
 We also send you an email at each important step.
 

@@ -347,7 +347,12 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
       carrierStatus: 'PICKED_UP',
       updatedAt: T0.add({ minutes: 5 }),
       proofOfDelivery: false,
-      delay: null,
+      delay: {
+        dueAt: T0,
+        estimatedArrivalAt: T0.add({ minutes: 25 }),
+        lateMinutes: 25,
+        zone: 'Pacific/Chatham',
+      },
       fleet: 'acme',
     });
 
@@ -361,7 +366,7 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
     expect(header).toBe(
       'Order ID,Seller order ID,Stage,Delivery problem,Store,Seller ID,Customer,Customer email,' +
         'Paid,Delivery method,Window start,Window end,Carrier,Tracking reference,' +
-        'Carrier progress,Carrier status,Carrier updated,Fleet,Accept by,Accepted,Ready,' +
+        'Carrier progress,Carrier status,Carrier updated,New expected time,Fleet,Accept by,Accepted,Ready,' +
         'Collect by,Shipped,Delivered,Cancelled,Cancelled by,Reject reason,' +
         'Delivery fee (incl. tax),Delivery fee (incl. tax) currency,' +
         'Total (incl. tax),Total (incl. tax) currency,Refunded (incl. tax),' +
@@ -388,6 +393,7 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
         'picked-up',
         'PICKED_UP',
         zonedText(T0.add({ minutes: 5 }), zone),
+        zonedText(T0.add({ minutes: 25 }), zone),
         'acme',
         zonedText(T0.add({ minutes: 30 }), zone),
         at,
@@ -511,10 +517,11 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
     if (!first.ok) throw new Error(first.error.code);
     const [header, withBooking, without] = await linesOf(first.value.chunks);
     expect(header).toBe(
-      'Order ID,Stage,Delivery problem,Carrier progress,Carrier status,Carrier updated',
+      'Order ID,Stage,Delivery problem,Carrier progress,Carrier status,Carrier updated,' +
+        'New expected time',
     );
-    expect(withBooking!.endsWith(`,booked,,${zonedText(T0, zone)}`)).toBe(true);
-    expect(without!.endsWith(',to-prepare,,,,')).toBe(true);
+    expect(withBooking!.endsWith(`,booked,,${zonedText(T0, zone)},`)).toBe(true);
+    expect(without!.endsWith(',to-prepare,,,,,')).toBe(true);
 
     carrierProgress.denied = true;
     const denied = await exportShipments.execute(context, { columns: 'carrierProgress' });

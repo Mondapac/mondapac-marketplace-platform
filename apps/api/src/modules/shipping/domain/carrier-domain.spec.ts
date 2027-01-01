@@ -207,6 +207,7 @@ describe('parseCarrierStop', () => {
 });
 
 describe('parseDriveWebhook', () => {
+  const parse = (payload: Uint8Array) => parseDriveWebhook(payload, T1);
   const event = (overrides: Record<string, unknown> = {}, data: Record<string, unknown> = {}) =>
     new TextEncoder().encode(
       JSON.stringify({
@@ -227,7 +228,7 @@ describe('parseDriveWebhook', () => {
 
   it('reads the ids, the Market and the status of the three delivery types', () => {
     for (const type of ['delivery.booked', 'delivery.status-changed', 'delivery.cancelled']) {
-      expect(parseDriveWebhook(event({ type }))).toEqual({
+      expect(parse(event({ type }))).toEqual({
         kind: 'delivery',
         event: {
           eventId: '01990000-0000-7000-8000-0000000000e1',
@@ -239,7 +240,7 @@ describe('parseDriveWebhook', () => {
         },
       });
     }
-    expect(parseDriveWebhook(event({ type: 'courier.location-updated' }))).toEqual({
+    expect(parse(event({ type: 'courier.location-updated' }))).toEqual({
       kind: 'other',
     });
   });
@@ -251,7 +252,7 @@ describe('parseDriveWebhook', () => {
     temperatureCelsius: 3.46,
   };
   const proofOf = (payload: Uint8Array) => {
-    const parsed = parseDriveWebhook(payload);
+    const parsed = parse(payload);
     if (parsed.kind !== 'delivery') throw new Error(parsed.kind);
     return parsed.event.proof;
   };
@@ -281,6 +282,8 @@ describe('parseDriveWebhook', () => {
     ['an unknown method', { ...PROOF, method: 'signature' }],
     ['no method', { ...PROOF, method: undefined }],
     ['no time', { ...PROOF, deliveredAt: 'yesterday' }],
+    ['a time the database refuses', { ...PROOF, deliveredAt: '0000-01-01T00:00:00Z' }],
+    ['a time it cannot give back', { ...PROOF, deliveredAt: '9999-12-31T23:59:59-05:00' }],
     ['attempt zero', { ...PROOF, attempt: 0 }],
     ['a text temperature', { ...PROOF, temperatureCelsius: '4' }],
     ['an impossible temperature', { ...PROOF, temperatureCelsius: 400 }],
@@ -296,7 +299,7 @@ describe('parseDriveWebhook', () => {
   };
 
   it('reads a delay as its own kind, never as a status', () => {
-    expect(parseDriveWebhook(event({ type: 'delivery.delayed' }, DELAY))).toEqual({
+    expect(parse(event({ type: 'delivery.delayed' }, DELAY))).toEqual({
       kind: 'delayed',
       event: {
         eventId: '01990000-0000-7000-8000-0000000000e1',
@@ -314,6 +317,14 @@ describe('parseDriveWebhook', () => {
     expect(toFleetStatus('DELAYED')).toBeNull();
   });
 
+  it('counts a delay stamped in the future as told now, so it cannot shut out the next one', () => {
+    const occurredAt = T1.add({ hours: 24 }).toString();
+    expect(parse(event({ type: 'delivery.delayed', occurredAt }, DELAY))).toMatchObject({
+      kind: 'delayed',
+      event: { delay: { reportedAt: T1 } },
+    });
+  });
+
   it.each([
     ['no due time', { dueAt: undefined }, {}],
     ['a bad new time', { estimatedArrivalAt: '2026-13-40T99:00:00Z' }, {}],
@@ -321,10 +332,13 @@ describe('parseDriveWebhook', () => {
     ['a negative delay', { lateMinutes: -1 }, {}],
     ['a delay no column holds', { lateMinutes: 100_001 }, {}],
     ['no time of its own', {}, { occurredAt: undefined }],
+    ['a due time the database refuses', { dueAt: '0000-01-01T00:00:00Z' }, {}],
+    ['a new time it cannot give back', { estimatedArrivalAt: '9999-12-31T23:59:59-05:00' }, {}],
+    ['a new time before the due one', { estimatedArrivalAt: '2026-10-24T00:00:00Z' }, {}],
   ])('refuses a delay with %s', (_label, data, body) => {
-    expect(
-      parseDriveWebhook(event({ type: 'delivery.delayed', ...body }, { ...DELAY, ...data })),
-    ).toEqual({ kind: 'invalid' });
+    expect(parse(event({ type: 'delivery.delayed', ...body }, { ...DELAY, ...data }))).toEqual({
+      kind: 'invalid',
+    });
   });
 
   it.each([
@@ -338,7 +352,7 @@ describe('parseDriveWebhook', () => {
     ['a bad reference', event({}, { externalReference: 'SO-1' })],
     ['a bad status', event({}, { status: 'picked up' })],
   ])('refuses %s', (_label, payload) => {
-    expect(parseDriveWebhook(payload)).toEqual({ kind: 'invalid' });
+    expect(parse(payload)).toEqual({ kind: 'invalid' });
   });
 });
 

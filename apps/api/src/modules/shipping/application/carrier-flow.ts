@@ -967,13 +967,13 @@ export async function receiveCarrierWebhook(
     await recordSignatureFailure(deps, context, input.clientAddress ?? null);
     return err({ code: 'shipping.signature-invalid' });
   }
-  const parsed = parseDriveWebhook(input.payload);
+  const now = deps.clock.now();
+  const parsed = parseDriveWebhook(input.payload, now);
   if (parsed.kind === 'invalid') return err({ code: 'validation.failed' });
   if (parsed.kind === 'other') return ok('ignored');
   const event = parsed.event;
   if (event.marketId !== market.marketId) return err({ code: 'shipping.event-refused' });
   const sellerOrderId = event.externalReference as Id<'SellerOrder'>;
-  const now = deps.clock.now();
 
   return deps.unitOfWork.run<ReceiveWebhookOutcome, ReceiveWebhookFailure>(market, async () => {
     const booking = await deps.bookings.findBySellerOrder(market, sellerOrderId);

@@ -238,6 +238,11 @@ describe('a late delivery and how it was handed over', () => {
     show({ delivery: answer(detail({ delay, progress: 'delivered' })) });
     expect(screen.queryByText('Late')).toBeNull();
     expect(valueOf('Last expected time')).toMatch(/4:10/);
+    cleanup();
+    // Delivered by hand, before the courier says so.
+    const over = part({ fulfilment: 'delivered' });
+    show({ part: over, delivery: answer(detail({ delay })) });
+    expect(screen.queryByText('Late')).toBeNull();
   });
 
   it('says how it was handed over, the attempt and the temperature', () => {

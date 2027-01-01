@@ -81,7 +81,7 @@ export function DeliverySection({
         : problem
           ? { tone: 'attention' as const, text: t('status.needs-courier') }
           : { tone: 'neutral' as const, text: t('status.no-courier') };
-  const late = isLate(detail);
+  const late = isLate(part, detail);
   const line =
     detail === null
       ? kind === 'unavailable'
@@ -115,7 +115,7 @@ export function DeliverySection({
         ) : (
           <>
             <CourierSteps detail={detail} />
-            <CourierCard detail={detail} />
+            <CourierCard detail={detail} late={late} />
             {detail.fleetCost === null && detail.feesPaid === null ? null : (
               <FleetCostCard detail={detail} cost={detail.fleetCost} locale={locale} />
             )}
@@ -126,8 +126,10 @@ export function DeliverySection({
   );
 }
 
-/** The fleet said it will be late and the delivery is not over. */
-const isLate = (detail: PartDelivery | null): boolean =>
+/** The fleet said it will be late and neither the delivery nor the part is over. */
+const isLate = (part: SellerPart, detail: PartDelivery | null): boolean =>
+  part.fulfilment !== 'delivered' &&
+  part.cancelledAt === null &&
   detail !== null &&
   (detail.delay ?? null) !== null &&
   (detail.progress === 'booked' || detail.progress === 'picked-up');
@@ -169,7 +171,7 @@ const stepDot = (step: CourierStep): string =>
         : 'bg-success-fg'
   }`;
 
-function CourierCard({ detail }: { readonly detail: PartDelivery }) {
+function CourierCard({ detail, late }: { readonly detail: PartDelivery; readonly late: boolean }) {
   const statusOf = useCourierStatus();
   const instant = useInstant();
   const t = useTranslations('orders.delivery');
@@ -211,7 +213,7 @@ function CourierCard({ detail }: { readonly detail: PartDelivery }) {
       : [
           { label: t('courier.due'), value: inZone(delay.dueAt, delay.zone) },
           {
-            label: t(isLate(detail) ? 'courier.new-time' : 'courier.last-new-time'),
+            label: t(late ? 'courier.new-time' : 'courier.last-new-time'),
             value: t('courier.late-by', {
               when: inZone(delay.estimatedArrivalAt, delay.zone),
               minutes: delay.lateMinutes,

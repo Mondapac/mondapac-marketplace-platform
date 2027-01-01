@@ -585,6 +585,7 @@ describe.each([
     const stored = () => [...bookings.rows.values()][0]!;
 
     it('keeps the newest delay of an open delivery, moves nothing and announces nothing', async () => {
+      clock.advance(Temporal.Duration.from({ minutes: 10 }));
       const first = delayed(25, T0.add({ minutes: 2 }));
       expect(await receive(first)).toEqual(ok('applied'));
       expect(await receive(first)).toEqual(ok('duplicate'));
