@@ -704,10 +704,15 @@ export async function placeOrder<T>(
           locality: address.value.suburb,
           region: address.value.region,
         };
-  const goods =
+  // A pickup needs no courier, so nothing is read for it.
+  const delivering =
     dropoff === null
+      ? []
+      : planned.plan.sellers.filter((seller) => choiceOf(seller.sellerId).method !== 'pickup');
+  const goods =
+    delivering.length === 0
       ? new Map<Id<'Seller'>, readonly DeliveryGoods[]>()
-      : await goodsOfSellers(deps, context, planned.plan.sellers);
+      : await goodsOfSellers(deps, context, delivering);
   // Unreadable goods are never priced as ordinary ones: chilled food would get a warm van.
   if (goods === null) return err({ code: 'ordering.check-unavailable' });
   const charges = new Map<Id<'Seller'>, QuotedDelivery>();

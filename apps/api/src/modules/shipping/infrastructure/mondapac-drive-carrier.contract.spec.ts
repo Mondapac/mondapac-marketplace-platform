@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { MarketId } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
@@ -648,6 +649,49 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
       methods: ['instant'],
       prohibitedClasses: ['alcohol', 'hazardous-materials'],
     });
+  });
+
+  it('logs why Drive refused by its code alone, as a warning when the fault is ours', async () => {
+    const info = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const warning = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      const refuse = async (status: number, body: unknown) => {
+        info.mockClear();
+        warning.mockClear();
+        drive.script.push({ status, body });
+        expect((await carrier.quote(market, quote)).ok).toBe(false);
+        return { info: info.mock.calls.flat(), warning: warning.mock.calls.flat() };
+      };
+      const entry = (status: number, code_: string) => ({
+        msg: 'shipping.drive-refused',
+        call: 'quote',
+        status,
+        code: code_,
+        marketId: market.marketId,
+      });
+      expect(await refuse(422, { code: 'quote.no-vehicle' })).toEqual({
+        info: [entry(422, 'quote.no-vehicle')],
+        warning: [],
+      });
+      expect(await refuse(409, { code: 'quote.price-changed' })).toMatchObject({ warning: [] });
+      for (const [status, code_] of [
+        [400, 'validation.failed'],
+        [401, 'access.unauthenticated'],
+        [403, 'api.scope-missing'],
+      ] as const) {
+        expect(await refuse(status, { code: code_ })).toEqual({
+          info: [],
+          warning: [entry(status, code_)],
+        });
+      }
+      // Anything that is not a code of Drive's stays out of the log.
+      for (const body of [{ code: 'Aisha 0412345678' }, { message: 'x' }, null, 'text']) {
+        expect(await refuse(422, body)).toEqual({ info: [], warning: [entry(422, 'unknown')] });
+      }
+    } finally {
+      info.mockRestore();
+      warning.mockRestore();
+    }
   });
 
   it('asks again once the quote it kept is past Drive’s own expiry', async () => {

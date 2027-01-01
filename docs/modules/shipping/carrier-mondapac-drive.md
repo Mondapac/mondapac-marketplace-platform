@@ -128,6 +128,11 @@ Weight, volume and temperature come from the products (`shipping/domain/delivery
 - The booking sends `displayReference`, the seller order's number as the buyer knows it
   (`MP-7K3D-9QXA-2`): Drive's SMS and tracking page show it instead of our id. Drive's webhooks and
   our keys keep `externalReference`.
+- Any 4xx but a 429 means that Drive did not do it: the next fleet is tried, or there is no price. It is
+  logged as `shipping.drive-refused` with the status and Drive's error code only. A 422 about the trip
+  (`quote.no-vehicle`: over 500 kg, 3,000 litres or 100 km in AU; `service-area.*`, `schedule.*`,
+  `address.*`) or a 409 (the delivery moved on) is information. Everything else is a warning to look into: `validation.failed` is our
+  request, `access.*` and `api.*` are the key, its permission or a switch.
 - `POST /delivery/deliveries/:id/cancel` with `{ "reason": "..." }`. A 409 (picked up already)
   is taken as not cancellable.
 - The booking also names, when it is known: `prepMinutes: 0` for a parcel that is ready (without it

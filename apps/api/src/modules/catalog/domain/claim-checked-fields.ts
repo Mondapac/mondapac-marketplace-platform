@@ -332,8 +332,10 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   },
   SellUnitChange: { noCustomerText: 'the same fields as SellUnitState, as requested' },
   OfferShippingSafety: {
-    noCustomerText: 'two codes from the kernel lists (storage temperature, dangerous goods)',
+    noCustomerText:
+      'two codes from the kernel lists (storage temperature, dangerous goods) and the sizes by variant id',
   },
+  VariantShippingSize: { noCustomerText: 'whole numbers: a weight and three sides' },
   FoodFacts: {
     noCustomerText:
       'codes from the kernel lists and numbers read from attribute values; the ingredients text is an attribute value and is claim-checked as one',
