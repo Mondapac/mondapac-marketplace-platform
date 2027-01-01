@@ -4822,6 +4822,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           }
           await readyAndBook(order, SELLER_A);
           expect(shipping.carrierRequests[0]!.parcel).toMatchObject(shipping.parcel);
+          // The buyer's own order number, never an id of ours.
+          expect(shipping.carrierRequests[0]!.displayReference).toMatch(
+            /^MP-[0-9A-Z]{4}-[0-9A-Z]{4}-1$/,
+          );
         });
 
         it('prices nothing while the goods cannot be read', async () => {

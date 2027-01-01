@@ -121,8 +121,13 @@ Weight, volume and temperature come from the products (`shipping/domain/delivery
   `parcel` and, from the Market config, `mode`. No `point`: the marketplace stores no coordinates,
   so Drive geocodes the address.
 - `POST /delivery/quotes` with `pickup` and `dropoff` as `{ postcode, address }` (both the
-  postcode), `parcel` and `mode`. Only `total` (`{ amount, currency }`, minor units
-  as decimal text) is read.
+  postcode), `parcel` and `mode`. `total` (`{ amount, currency }`, minor units
+  as decimal text), `expiresAt` (our quote never holds longer than Drive's) and `dropoffEtaMinutes`
+  (shown to the buyer for an instant delivery) are read. `expectedTotal` is not sent at the booking:
+  the buyer has paid by then, so a dearer delivery is booked and not refused.
+- The booking sends `displayReference`, the seller order's number as the buyer knows it
+  (`MP-7K3D-9QXA-2`): Drive's SMS and tracking page show it instead of our id. Drive's webhooks and
+  our keys keep `externalReference`.
 - `POST /delivery/deliveries/:id/cancel` with `{ "reason": "..." }`. A 409 (picked up already)
   is taken as not cancellable.
 - The booking also names, when it is known: `prepMinutes: 0` for a parcel that is ready (without it

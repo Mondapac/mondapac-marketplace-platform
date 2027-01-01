@@ -221,6 +221,7 @@ export async function bookCarrierDelivery(
     readonly rebook?: unknown;
     readonly ready?: unknown;
     readonly buyerPaidMinor?: unknown;
+    readonly displayReference?: unknown;
   },
 ): Promise<Result<CarrierBookingOutcome, CarrierDeliveryFailure>> {
   const rebook = input?.rebook === true;
@@ -359,6 +360,7 @@ export async function bookCarrierDelivery(
     ready: input.ready === true,
     dropoffLanguage: typeof language === 'string' ? language : null,
     buyerPaid: paid === null ? null : money(BigInt(paid as number), deps.policy.currency(market)),
+    displayReference: typeof input.displayReference === 'string' ? input.displayReference : null,
   };
   const routed = await routeBooking(deps, context, {
     sellerOrderId,

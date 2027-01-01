@@ -268,6 +268,7 @@ describe.each([
         ready: false,
         dropoffLanguage: null,
         buyerPaid: null,
+        displayReference: null,
       });
       expect([...bookings.rows.values()]).toEqual([
         expect.objectContaining({
