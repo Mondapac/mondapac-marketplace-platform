@@ -38,9 +38,10 @@ per-seller settings plug in there). Drive receives the window as `window`
    Drive books once per merchant and `externalReference` (the seller order id), so a retry after a
    lost answer gets the first delivery back.
    Whichever comes last, the booking or the seller's "ready", tells the courier that the parcel is
-   ready (`shipping.signalCarrierReady`): ordering reads the seller order afresh after a booking, and
-   again on `ordering.seller-order-ready.v1`. A repeat is harmless. A fleet without such a signal is
-   left alone. An admin's rebook sends `ready` in the booking itself.
+   ready (`shipping.signalCarrierReady`): ordering reads the seller order afresh when shipping
+   reports a booking (`shipping.carrier-delivery-progressed.v1`, an admin's rebook too), and for a
+   `scheduled` one on `ordering.seller-order-ready.v1`. A repeat is harmless. A fleet without such a
+   signal is left alone, and so is a seller order refunded in full or on its way to it.
 3. Drive's signed webhooks move the booking forward only. Each change of progress publishes
    `shipping.carrier-delivery-progressed.v1` (ids only). Ordering's subscriber
    `ordering.record-carrier-progress` reads the current state and records picked up as shipped
@@ -238,12 +239,12 @@ others (`CarrierGateway`: `fleet`, `capabilities(market)`, `book`, `quote`, `can
   the fallback `fleetCost` (charged and booked fleet, prices, what the platform absorbs, cap,
   over-cap) and `feesPaid` (sum of `fleet_fees`). One read-only unit: the booking row, the
   `delivery_fallbacks` row and a `groupBy` sum of `fleet_fees`, all by `(market_id,
-  seller_order_id)`. `ordering` reads it through `GET ordering/admin/orders/:orderId/delivery`
+seller_order_id)`. `ordering` reads it through `GET ordering/admin/orders/:orderId/delivery`
   (`ordering.admin-view-order-delivery`), one call per part; a refusal or failure answers
   `available: false`, never "no courier".
 - **Carrier progress for admin lists (2026-11-16).** Facade `carrierProgressOf(context,
-  sellerOrderIds)` (use case `shipping.carrier-progress-of`, rule `permissions
-  [shipping.carrier-delivery.view]`: a plain key of scope `platform`, not protected, held by the Viewer seed role from
+sellerOrderIds)` (use case `shipping.carrier-progress-of`, rule `permissions
+[shipping.carrier-delivery.view]`: a plain key of scope `platform`, not protected, held by the Viewer seed role from
   version 36). Ids are deduplicated, then capped at `MAX_CARRIER_PROGRESS_IDS` (100), else
   `validation.failed`. One `findMany` in a read-only unit on the unique
   `(market_id, seller_order_id)` index, selecting only the seller order id, `fleet`, `progress`,

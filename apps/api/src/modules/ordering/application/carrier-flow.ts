@@ -202,11 +202,6 @@ async function bookSellerOrders(
       booked += 1;
       await recordCourierBooked(deps, context, sellerOrder.id);
     }
-    if (answer.value === 'booked' || answer.value === 'already-booked') {
-      if (!(await signalReady(deps, context, order.id, sellerOrder.id))) {
-        return err({ code: 'ordering.try-again' });
-      }
-    }
     if (answer.value === 'no-carrier' || answer.value === 'refused') {
       await recordAttention(deps, context, order.id, sellerOrder.id, 'no-carrier');
     }
@@ -234,9 +229,10 @@ async function buyerLanguageOf(
 }
 
 /**
- * Tells the courier that the parcel is ready, when the seller has said so. Called after a booking
- * and after the seller marks an order ready, and read afresh each time: whichever of the two comes
- * last sees the other, so the courier is told once the delivery exists and the parcel is ready.
+ * Tells the courier that the parcel is ready, when the seller has said so. Called when shipping
+ * reports a booking (an admin's rebook too) and when the seller marks a scheduled order ready, and
+ * read afresh each time: whichever of the two comes last sees the other. Never for a seller order
+ * that is cancelled, refunded in full or on its way to it: no courier is hurried to it.
  * Returns false when it must be tried again (a repeat is harmless).
  */
 async function signalReady(
@@ -248,16 +244,22 @@ async function signalReady(
   const { market } = context;
   const fresh = await deps.unitOfWork.run(
     market,
-    async () => ok(await deps.orders.findById(market, orderId)),
+    async () =>
+      ok({
+        order: await deps.orders.findById(market, orderId),
+        target: await deps.refunds.findTarget(market, sellerOrderId, orderId),
+      }),
     { readOnly: true },
   );
   if (!fresh.ok) return false;
-  const current = fresh.value?.sellerOrders.find((s) => s.id === sellerOrderId);
+  const { order, target } = fresh.value;
+  const current = order?.sellerOrders.find((s) => s.id === sellerOrderId);
   if (
     current === undefined ||
     current.readyAt === null ||
     current.cancelledAt !== null ||
-    current.fulfilment !== 'to-ship'
+    current.fulfilment !== 'to-ship' ||
+    (target !== null && refundedInFull(target, 'not-failed'))
   ) {
     return true;
   }
@@ -450,7 +452,8 @@ export async function bookAcceptedCarrierDelivery(
  * carrier's id as the tracking reference, with `ordering.order-shipped.v1`) and delivered as
  * delivered (shipped first when the pickup was never reported). An exception or a cancellation
  * changes no fulfilment: the seller order is flagged `carrier-exception` or `carrier-cancelled`
- * for an admin (a later delivery clears it).
+ * for an admin (a later delivery clears it). A new booking changes nothing either; its courier is
+ * told when the parcel is ready already.
  */
 export async function recordCarrierProgress(
   deps: OrderingDependencies,
@@ -476,6 +479,13 @@ export async function recordCarrierProgress(
     return err({ code: 'ordering.try-again' });
   }
   const { progress } = shipment.value;
+  // A new booking of a parcel that is ready already: its courier is told.
+  if (
+    progress === 'booked' &&
+    !(await signalReady(deps, context, orderId.value, sellerOrderId.value))
+  ) {
+    return err({ code: 'ordering.try-again' });
+  }
   const parsed = parseShipment({
     carrier: shipment.value.carrierName,
     trackingRef: shipment.value.trackingRef,
