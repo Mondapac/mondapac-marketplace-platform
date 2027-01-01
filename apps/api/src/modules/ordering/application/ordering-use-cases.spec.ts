@@ -4832,6 +4832,13 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           });
           expect(result).toEqual(err({ code: 'ordering.check-unavailable' }));
           expect(shipping.chargeRequests).toEqual([]);
+
+          // A pickup needs no courier, so it does not wait for them.
+          const pickup = await start(customer, {
+            addressId: ADDRESS,
+            deliveryMethods: methodsOf({ method: 'pickup' }),
+          });
+          expect(pickup.ok).toBe(true);
         });
 
         it('tells the courier of a scheduled order once it is ready, whichever came first', async () => {
