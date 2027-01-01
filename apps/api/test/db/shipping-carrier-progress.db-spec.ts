@@ -148,11 +148,13 @@ describe.each(TEST_MARKETS)('carrier progress read in market %s (database)', (co
     }
     expect(rows.find((row) => row.sellerOrderId === mine)).toEqual({
       sellerOrderId: mine,
+      sellerId: expect.any(String) as string,
       fleet: 'uber_direct',
       progress: 'booked',
       carrierStatus: 'SCHEDULED',
       updatedAt: T0.add({ minutes: 41 }),
       podRecordedAt: T0.add({ minutes: 40 }),
+      delay: null,
     });
     expect(rows.find((row) => row.sellerOrderId === shared)?.carrierStatus).toBe('MINE');
     expect(await inUnit(market, () => repository.progressOfSellerOrders(market, []))).toEqual([]);
@@ -166,6 +168,7 @@ describe.each(TEST_MARKETS)('carrier progress read in market %s (database)', (co
     const deps = {
       unitOfWork: db.unitOfWork,
       bookings: repository,
+      policy: { timeZone: () => markets.get(market.marketId).timezone },
     } as unknown as ShippingDependencies;
     const admin: CallContext = testCallContext(
       market,
@@ -190,6 +193,7 @@ describe.each(TEST_MARKETS)('carrier progress read in market %s (database)', (co
       carrierStatus: 'OUT_FOR_DELIVERY',
       updatedAt: T0.add({ minutes: 41 }),
       proofOfDelivery: true,
+      delay: null,
     });
   });
 
@@ -216,7 +220,7 @@ describe.each(TEST_MARKETS)('carrier progress read in market %s (database)', (co
     const reads = recorder.statements.filter((text) => /carrier_bookings/.test(text));
     expect(reads).toHaveLength(1);
     const statement = reads[0]!;
-    // Only the six columns (and the id Prisma adds, which never leaves the mapping); never the
+    // Only the eleven columns (and the id Prisma adds, which never leaves the mapping); never the
     // carrier reference or the tracking link.
     expect(statement).not.toMatch(/carrier_reference|tracking_url/);
     const selectList = /^\s*SELECT\s+(.*?)\s+FROM\s/is.exec(statement)?.[1] ?? '';
@@ -227,10 +231,15 @@ describe.each(TEST_MARKETS)('carrier progress read in market %s (database)', (co
     expect(selected).toEqual(
       [
         'carrier_status',
+        'delayed_at',
+        'due_at',
+        'estimated_arrival_at',
         'fleet',
         'id',
+        'late_minutes',
         'pod_recorded_at',
         'progress',
+        'seller_id',
         'seller_order_id',
         'updated_at',
       ].sort(),

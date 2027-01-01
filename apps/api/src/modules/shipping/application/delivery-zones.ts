@@ -12,9 +12,9 @@ export async function deliveryZones(
   context: CallContext,
   sellerIds: readonly Id<'Seller'>[],
 ): Promise<ZoneOf> {
-  const fallback = deps.policy.timeZone(context.market);
-  if (sellerIds.length === 0) return () => fallback;
+  const fallback = () => deps.policy.timeZone(context.market);
+  if (sellerIds.length === 0) return fallback;
   const read = await deps.pickups.zonesOf(context, [...new Set(sellerIds)]).catch(() => null);
   const zones = read !== null && read.ok ? read.value : null;
-  return (sellerId) => zones?.get(sellerId) ?? fallback;
+  return (sellerId) => zones?.get(sellerId) ?? fallback();
 }

@@ -251,19 +251,18 @@ describe.each(['AU', 'ZZ'] as const)('carrier progress of seller orders in marke
   });
 
   it("answers a delay in the seller's zone while the delivery is open, and reads no zone without one", async () => {
-    const delay = {
+    const shown = {
       dueAt: T0.add({ hours: 1 }),
       estimatedArrivalAt: T0.add({ minutes: 85 }),
       lateMinutes: 25,
-      reportedAt: T0,
     };
+    const delay = { ...shown, reportedAt: T0 };
     book(market, SO1, { progress: 'delivered', delay });
     const over = await facade.carrierProgressOf(admin, [SO1]);
     expect(over.ok && over.value.get(SO1)?.delay).toBeNull();
     expect(zoneReads).toBe(0);
 
     book(market, SO2, { progress: 'picked-up', delay });
-    const { reportedAt: _reportedAt, ...shown } = delay;
     const late = await facade.carrierProgressOf(admin, [SO1, SO2]);
     expect(late.ok && late.value.get(SO2)?.delay).toEqual({ ...shown, zone: 'Pacific/Chatham' });
     expect(zoneReads).toBe(1);
