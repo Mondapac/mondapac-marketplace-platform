@@ -34,6 +34,11 @@ export interface CarrierBooking {
   readonly progress: CarrierProgress;
   /** The carrier's last status code as received (`PICKED_UP`), for an admin. */
   readonly carrierStatus: string;
+  /**
+   * When the newest known status happened at the fleet, from a fleet that says so; else null. It only
+   * moves on, so a status that arrives late can be told from a new one.
+   */
+  readonly statusAt: Temporal.Instant | null;
   /** Raised by each change; the version of the event that announces it. */
   readonly version: number;
   /** The fleet's tracking link for the buyer: https only ({@link safeTrackingUrl}), else null. */
@@ -112,7 +117,7 @@ export function progressOfFleetStatus(status: FleetDeliveryStatus): CarrierProgr
  * The booking after the carrier reported `progress` (and its raw status): null when nothing
  * changes. Progress only moves forward, because webhooks arrive at least once and in no order: an
  * older status after a newer one is ignored, and a final state is never left (but see
- * `triesAgain`). A cancellation after pickup is not possible at the carrier, so it is ignored too. A
+ * `timed`). A cancellation after pickup is not possible at the carrier, so it is ignored too. A
  * repeat of the same status changes nothing.
  */
 export function advanceBooking(
@@ -125,23 +130,31 @@ export function advanceBooking(
     /** How and when it was handed over, from a fleet that tells it. */
     readonly proof?: HandoverProof & { readonly deliveredAt: Temporal.Instant };
     /**
-     * Only of a fleet that can go back to the door after a failed attempt: when the status happened
-     * there (null: not known). A failed delivery can then go on; see {@link afterFailure}.
+     * Only of a fleet that says when each status happened (null: not readable) and that can go back to
+     * the door after a failed attempt. An older status is then ignored by its time, and a failed
+     * delivery can go on; see {@link goesOnAfterFailure}.
      */
-    readonly triesAgain?: { readonly occurredAt: Temporal.Instant | null };
+    readonly timed?: { readonly occurredAt: Temporal.Instant | null };
   },
   now: Temporal.Instant,
 ): CarrierBooking | null {
   const from = booking.progress;
   const to = report.progress;
+  const at = report.timed?.occurredAt ?? null;
+  const statusAt = latest(booking.statusAt, at);
+  // A failure, or a status of the same progress, that happened before the newest one we know.
+  const late = at !== null && statusAt !== null && !at.equals(statusAt);
+  if (late && (to === 'exception' || to === from)) return null;
   const goesOn =
-    from === 'exception' &&
-    report.triesAgain !== undefined &&
-    afterFailure(booking, to, report.triesAgain.occurredAt);
+    from === 'exception' && report.timed !== undefined && goesOnAfterFailure(booking, to, at);
   if (isFinalProgress(from) && !goesOn) return null;
   if (!goesOn && RANK[to] < RANK[from]) return null;
   if (to === 'cancelled' && RANK[from] >= RANK['picked-up']) return null;
-  if (to === from && report.carrierStatus === booking.carrierStatus && !goesOn) return null;
+  if (to === from && report.carrierStatus === booking.carrierStatus) {
+    // The same status once more, but later: only its time is new (a second pickup, a second failure).
+    const moved = statusAt !== null && !(booking.statusAt?.equals(statusAt) ?? false);
+    return moved ? { ...booking, statusAt, version: booking.version + 1 } : null;
+  }
   const proof = to === 'delivered' ? (report.proof ?? null) : null;
   // A handover without a PIN or a photo is delivered, but it is no proof.
   const provedAt =
@@ -154,6 +167,7 @@ export function advanceBooking(
     ...booking,
     progress: to,
     carrierStatus: report.carrierStatus,
+    statusAt,
     podRecordedAt: booking.podRecordedAt ?? provedAt,
     proof:
       proof === null
@@ -172,20 +186,28 @@ export function advanceBooking(
   };
 }
 
+/** The later of two instants; null only when neither is known. */
+function latest(a: Temporal.Instant | null, b: Temporal.Instant | null): Temporal.Instant | null {
+  if (a === null || b === null) return a ?? b;
+  return b.epochMilliseconds > a.epochMilliseconds ? b : a;
+}
+
 /**
  * Whether a failed delivery goes on with this status. Delivered always does: a fleet that tries again
- * has no failure after it. Any other status must have happened after we heard of the last failure
- * (`updatedAt`), so the late copy of an older one never reopens it. A newer failure or return is
- * taken too, which moves that line; a cancellation is not.
+ * has no failure after it. A pickup must have happened after the newest failure we know (after our
+ * last change when that time is not known), so the late copy of an older one never reopens it. A
+ * failure or return is taken to keep the newest; a cancellation is not.
  */
-function afterFailure(
+function goesOnAfterFailure(
   booking: CarrierBooking,
   to: CarrierProgress,
   occurredAt: Temporal.Instant | null,
 ): boolean {
   if (to === 'delivered') return true;
-  if (to !== 'picked-up' && to !== 'exception') return false;
-  return occurredAt !== null && occurredAt.epochMilliseconds > booking.updatedAt.epochMilliseconds;
+  if (to === 'exception') return occurredAt !== null;
+  if (to !== 'picked-up' || occurredAt === null) return false;
+  const since = booking.statusAt ?? booking.updatedAt;
+  return occurredAt.epochMilliseconds > since.epochMilliseconds;
 }
 
 /**
@@ -227,6 +249,7 @@ export function newBooking(input: {
     carrierReference: input.carrierReference,
     progress: 'booked',
     carrierStatus: input.carrierStatus,
+    statusAt: null,
     version: 1,
     trackingUrl: safeTrackingUrl(input.trackingUrl),
     podRecordedAt: null,

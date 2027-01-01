@@ -96,6 +96,9 @@ function instant(value: unknown, now: Temporal.Instant): Temporal.Instant | null
   }
 }
 
+const notAfter = (at: Temporal.Instant | null, now: Temporal.Instant): Temporal.Instant | null =>
+  at !== null && Temporal.Instant.compare(at, now) > 0 ? now : at;
+
 const wholeIn = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 
@@ -120,7 +123,7 @@ function proofOf(value: unknown, now: Temporal.Instant): DriveProof | null {
 }
 
 /**
- * Reads a signed webhook body. Ids must be lower-case UUIDs; the status an upper-case code. A delay
+ * Reads a signed webhook body. Ids must be lower-case UUIDs; the status an upper-case code. An event
  * stamped later than `now` counts as told now, so a wrong clock cannot shut out the later ones.
  */
 export function parseDriveWebhook(payload: Uint8Array, now: Temporal.Instant): ParsedDriveWebhook {
@@ -152,18 +155,17 @@ export function parseDriveWebhook(payload: Uint8Array, now: Temporal.Instant): P
   if (delayed) {
     const dueAt = instant(data.dueAt, now);
     const estimatedArrivalAt = instant(data.estimatedArrivalAt, now);
-    const occurredAt = instant(body.occurredAt, now);
+    const reportedAt = notAfter(instant(body.occurredAt, now), now);
     const { lateMinutes } = data;
     if (
       dueAt === null ||
       estimatedArrivalAt === null ||
-      occurredAt === null ||
+      reportedAt === null ||
       Temporal.Instant.compare(estimatedArrivalAt, dueAt) < 0 ||
       !wholeIn(lateMinutes, 0, MAX_LATE_MINUTES)
     ) {
       return { kind: 'invalid' };
     }
-    const reportedAt = Temporal.Instant.compare(occurredAt, now) > 0 ? now : occurredAt;
     return {
       kind: 'delayed',
       event: { ...about, delay: { dueAt, estimatedArrivalAt, lateMinutes, reportedAt } },
@@ -175,7 +177,7 @@ export function parseDriveWebhook(payload: Uint8Array, now: Temporal.Instant): P
     event: {
       ...about,
       status: data.status,
-      occurredAt: instant(body.occurredAt, now),
+      occurredAt: notAfter(instant(body.occurredAt, now), now),
       proof: data.status === 'DELIVERED' ? proofOf(data.proof, now) : null,
     },
   };

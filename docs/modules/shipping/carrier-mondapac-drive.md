@@ -67,9 +67,13 @@ exception below, and a cancellation after pickup is ignored.
 
 **A second attempt.** Drive can send the courier back to the door after `DELIVERY_FAILED`. It tells it
 with `delivery.status-changed` to `PICKED_UP` (`previousStatus` `DELIVERY_FAILED`), then `AT_DROPOFF` and
-`DELIVERED`. Webhooks come in no order, so from `exception` a Drive booking goes back to `picked-up` only
-with an event whose `occurredAt` is later than our last change of the booking. `DELIVERED` is always
-taken. A newer failure or return is stored too, without a new event of ours. The seller order keeps its
+`DELIVERED`. Webhooks come in no order, so the booking keeps the `occurredAt` of the newest status
+(`carrier_status_at`; one in the future counts as now). From `exception` a Drive booking goes back to
+`picked-up` only with a later event, and a failure older than that line is ignored. `DELIVERED` is always
+taken. A newer failure or return moves the line, without a new event of ours. Before an admin's rebook we
+cancel the old delivery; when Drive refuses and says that it is moving or delivered, the rebook is refused
+(`shipping.rebook-not-allowed`). Open: a failed parcel that Drive still holds can be rebooked and tried
+again there (FE-20270101-rebook-while-drive-holds-parcel). The seller order keeps its
 `carrier-exception` flag until it is delivered, so an admin keeps an eye on the second attempt. Other
 fleets keep the old rule: their `exception` is final.
 

@@ -341,6 +341,14 @@ export async function bookCarrierDelivery(
     if (dropped !== null && !dropped.ok && dropped.error.code === 'carrier.unavailable') {
       return err(UNAVAILABLE);
     }
+    // Not dropped: its courier may be on the way to the door again. Then a second courier is wrong.
+    if (earlier !== undefined && dropped !== null && !dropped.ok) {
+      const now = await earlier.status(market, old.carrierReference);
+      if (!now.ok && now.error.code === 'carrier.unavailable') return err(UNAVAILABLE);
+      if (now.ok && !['failed', 'returned', 'cancelled'].includes(now.value.status)) {
+        return err({ code: 'shipping.rebook-not-allowed' });
+      }
+    }
   }
   let exclude: readonly FleetCode[] = [];
   if (rebook) {
@@ -1002,7 +1010,7 @@ export async function receiveCarrierWebhook(
           progress: progressOfFleetStatus(fleetStatus),
           carrierStatus: status,
           // Drive can send the courier back to the door after DELIVERY_FAILED.
-          triesAgain: { occurredAt },
+          timed: { occurredAt },
           ...(proof === null ? {} : { proof }),
         },
         now,

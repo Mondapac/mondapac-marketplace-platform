@@ -21,7 +21,7 @@ Everything about one order stands on one page: what was bought from which store,
 
 ![One order: the progress of the store, the goods, and the customer and the activity beside them](../../../../assets/admin/daily/order.webp)
 
-On the way What the page holds
+## What the page holds
 
 - <i class="i-package"></i> **One card for each store**, "Seller order 1 of 2". It holds the goods, the progress and the delivery of that store.
 - <i class="i-wallet"></i> **Payment**: the state, what was paid by card, and what with store credit. **Payment reference** is the number to search for at Stripe. The refunds of the order are listed here too.
@@ -31,7 +31,7 @@ On the way What the page holds
 - <i class="i-lock"></i> **Audit log**: links at the top, on the part of each store and on each refund. They show who changed what. You see them only if your role may open the [audit log](/admin/audit-logs/activity/).
 - <i class="i-pencil"></i> **Internal notes**: only admins see them. The buyer and the store never do.
 
-On the way Help a delivery that is stuck
+## Help a delivery that is stuck
 
 The part shows **Delivery needs a look** and says why.
 
@@ -55,11 +55,11 @@ Only Mondapac Drive sends delays, the way of handing over and a second attempt, 
 The buyer never pays more. If the new courier costs more than the buyer paid, Mondapac pays the difference.
 :::
 
-On the way Give a new pickup code
+## Give a new pickup code
 
 The buyer collects an order with a code. If the code is lost, or was typed wrongly too often, select **Issue a new pickup code…** on that part, then **Issue new code**. You type your two-step code. The old code stops working. The buyer reads the new one on the page of the order. You do not see it, so never promise to read it out.
 
-On the way Cancel the whole order
+## Cancel the whole order
 
 While no store has marked its part ready, you can stop everything at once.
 
@@ -70,11 +70,11 @@ While no store has marked its part ready, you can stop everything at once.
 
 Every item and the delivery fee go back the way the buyer paid. The buyer gets an email when the money has gone back. The stores can no longer mark their part ready. If a store has already marked its part ready, you cannot select it and the menu says why. Then refund each part. See [Refunds](/admin/sales/refunds/).
 
-On the way Write a note
+## Write a note
 
 Type under **Internal notes** and select **Add note**, for example "Buyer called at 3 pm, parcel stands at the neighbour." Write only what the next person needs. A note stays with the order and has your name.
 
-On the way Print the papers
+## Print the papers
 
 1. Under **Documents**, select **View**. The order confirmation opens as a page.
 2. Select **Print**, or **Download PDF**.
@@ -83,11 +83,11 @@ On the way Print the papers
 
 The order confirmation is not a tax invoice, and it says so. Real invoices are explained in [Invoices of an order](/admin/accounting/invoices-of-an-order/).
 
-On the way Example
+## Example
 
 A buyer writes that nothing came. You open the order. The part of Kedron Family Butchers says "The courier could not deliver this order, or it is being returned." You call the store and ask whether the parcel is back. It is, so you select **Book another courier…**, and the answer is "Another courier has the delivery now." You add the note "Second courier booked, buyer told", and write to the buyer that a new courier is on the way.
 
-On the way If something goes wrong
+## If something goes wrong
 
 | You see | Why | What to do |
 | --- | --- | --- |
