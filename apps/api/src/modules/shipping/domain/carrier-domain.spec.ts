@@ -285,7 +285,7 @@ describe('a second attempt after a failed one', () => {
     expect(advanceBooking(kept, failure, T1)).toBeNull();
     expect(advanceBooking(moving, { ...failure, timed: { occurredAt: null } }, T1)).toMatchObject({
       progress: 'exception',
-      statusAt: T0,
+      statusAt: T1,
     });
 
     // A failure stored without its time: our own last change is the line.

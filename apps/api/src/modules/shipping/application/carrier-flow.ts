@@ -37,7 +37,11 @@ import {
   UNREADABLE,
 } from './fleet-router';
 import { deliveryZones } from './delivery-zones';
-import type { CarrierBookingRequest, CarrierGateway } from './ports/carrier-gateway';
+import type {
+  CarrierBookingRequest,
+  CarrierFailure,
+  CarrierGateway,
+} from './ports/carrier-gateway';
 import type { OpenAttempt } from './ports/carrier-booking.repository';
 import type { DeliveryFallbackRecord } from './ports/fleet-ledger.repository';
 import type { ShippingDependencies } from './shipping-dependencies';
@@ -56,6 +60,12 @@ const idOf = <K extends string>(value: unknown): Id<K> | null => {
 };
 
 const UNAVAILABLE = { code: 'shipping.carrier-unavailable' } as const;
+
+/** Nobody at the fleet has answered: where its courier is stays unknown. */
+const notAnswered = (failure: CarrierFailure): boolean =>
+  failure.code === 'carrier.unavailable' ||
+  failure.code === 'carrier.not-sent' ||
+  failure.code === 'carrier.unauthorized';
 
 /** The event of a booking at its current version, for the unit that stores the change. */
 export const progressed = (booking: CarrierBooking) =>
@@ -338,13 +348,11 @@ export async function bookCarrierDelivery(
     const earlier = deps.fleets.get(old.fleet);
     const dropped =
       earlier === undefined ? null : await earlier.cancel(market, old.carrierReference);
-    if (dropped !== null && !dropped.ok && dropped.error.code === 'carrier.unavailable') {
-      return err(UNAVAILABLE);
-    }
+    if (dropped !== null && !dropped.ok && notAnswered(dropped.error)) return err(UNAVAILABLE);
     // Not dropped: its courier may be on the way to the door again. Then a second courier is wrong.
     if (earlier !== undefined && dropped !== null && !dropped.ok) {
       const now = await earlier.status(market, old.carrierReference);
-      if (!now.ok && now.error.code === 'carrier.unavailable') return err(UNAVAILABLE);
+      if (!now.ok && notAnswered(now.error)) return err(UNAVAILABLE);
       if (now.ok && !['failed', 'returned', 'cancelled'].includes(now.value.status)) {
         return err({ code: 'shipping.rebook-not-allowed' });
       }

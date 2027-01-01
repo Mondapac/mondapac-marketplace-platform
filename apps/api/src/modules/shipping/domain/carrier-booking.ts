@@ -141,7 +141,9 @@ export function advanceBooking(
   const from = booking.progress;
   const to = report.progress;
   const at = report.timed?.occurredAt ?? null;
-  const statusAt = latest(booking.statusAt, at);
+  // A failure without a time counts as now, so an older pickup cannot reopen it.
+  const failedNow = report.timed !== undefined && at === null && to === 'exception' ? now : null;
+  const statusAt = latest(booking.statusAt, at ?? failedNow);
   // A failure, or a status of the same progress, that happened before the newest one we know.
   const late = at !== null && statusAt !== null && !at.equals(statusAt);
   if (late && (to === 'exception' || to === from)) return null;

@@ -700,8 +700,19 @@ describe.each([
         drive.statusAnswer = ok({ status, carrierStatus: 'X' });
         expect(await rebook()).toEqual(err({ code: 'shipping.rebook-not-allowed' }));
       }
-      drive.statusAnswer = err({ code: 'carrier.unavailable' });
-      expect(await rebook()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+      // The fleet cannot be asked: nobody knows where its courier is.
+      for (const code of [
+        'carrier.unavailable',
+        'carrier.not-sent',
+        'carrier.unauthorized',
+      ] as const) {
+        drive.statusAnswer = err({ code });
+        expect(await rebook()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+        drive.statusAnswer = ok({ status: 'failed', carrierStatus: 'X' });
+        drive.cancelAnswer = err({ code });
+        expect(await rebook()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+        drive.cancelAnswer = err({ code: 'carrier.refused' });
+      }
       expect(uber.booked).toEqual([]);
       expect(bookings.history).toEqual([]);
 
