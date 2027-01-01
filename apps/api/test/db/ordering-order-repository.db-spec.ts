@@ -436,6 +436,13 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
           fleet: 'uber_direct',
           quoteAmount: 1000n,
           marginAmount: 150n,
+          parcel: {
+            weightGrams: 7400,
+            heaviestItemGrams: 2500,
+            volumeLitres: 24,
+            temperature: 'frozen',
+            classes: ['aerosol', 'hazardous-materials'],
+          },
           quotedAt: T0,
           expiresAt: T0.add({ minutes: 10 }),
         },

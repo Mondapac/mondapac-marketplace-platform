@@ -90,6 +90,13 @@ describe.each(TEST_MARKETS)(
           margin: money(150n, currency),
           total: money(1150n, currency),
         },
+        parcel: {
+          weightGrams: 7400,
+          heaviestItemGrams: 2500,
+          volumeLitres: 24,
+          temperature: 'frozen',
+          classes: ['aerosol', 'hazardous-materials'],
+        },
         etaMinutes: 40,
         fleetExpiresAt: null,
         now: at,

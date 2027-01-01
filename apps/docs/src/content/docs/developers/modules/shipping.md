@@ -7,6 +7,7 @@ covers:
 sources:
   - apps/api/src/modules/shipping/domain/fleet.ts
   - apps/api/src/modules/shipping/domain/fleet-selection.ts
+  - apps/api/src/modules/shipping/domain/delivery-parcel.ts
   - apps/api/src/modules/shipping/contracts/shipping.facade.ts
 ---
 
@@ -18,6 +19,7 @@ sources:
 - <i class="i-store"></i> **Fleet.** One courier company, or Mondapac Drive. Every fleet is behind the same interface.
 - <i class="i-sliders"></i> **Selection model.** How a fleet is chosen: the cheapest, by points for price, time and reliability, or in a fixed order.
 - <i class="i-tag"></i> **Quote.** The price a buyer saw at checkout. It is kept, so the buyer pays what they saw, also when the courier asks more later.
+- <i class="i-package"></i> **Parcel.** What the basket weighs, its size, the coldest temperature it needs and its dangerous goods, read from the products. It decides which couriers are asked and is sent with the quote and the booking. What a product does not state is taken from the Market's default.
 - <i class="i-receipt"></i> **Courier invoice.** What the courier charges us, compared with the rides line by line.
 
 ## What talks to it

@@ -117,6 +117,8 @@ export function carrierRequestOf(
         .filter((line) => line.sellerOrderId === sellerOrder.id)
         .reduce((count, line) => count + line.quantity, 0),
       declaredValueMinor: Number(sellerOrder.subtotal),
+      // The parcel that was priced; an older order takes the Market's defaults.
+      ...(sellerOrder.deliveryQuote?.parcel ?? {}),
     },
   };
 }

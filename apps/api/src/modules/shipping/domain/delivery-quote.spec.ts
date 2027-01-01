@@ -23,6 +23,14 @@ const scope: QuoteScope = {
   dropoffPostcode: '4031',
 };
 
+const PARCEL = {
+  weightGrams: 5000,
+  heaviestItemGrams: 5000,
+  volumeLitres: 20,
+  temperature: 'ambient',
+  classes: [],
+} as const;
+
 describe('how long a quote holds', () => {
   it('holds 10 minutes when the fleet gives no expiry', () => {
     expect(QUOTE_TTL_MINUTES).toBe(10);
@@ -54,6 +62,7 @@ describe.each([['AUD'], ['JPY']] as const)('a delivery quote in %s', (currency) 
       scope,
       fleet: 'fake_test',
       priced,
+      parcel: PARCEL,
       etaMinutes: 45,
       fleetExpiresAt,
       now: NOW,
@@ -87,6 +96,7 @@ describe.each([['AUD'], ['JPY']] as const)('a delivery quote in %s', (currency) 
       scope,
       fleet: 'fake_test',
       priced,
+      parcel: PARCEL,
       etaMinutes: null,
       fleetExpiresAt: NOW,
       now: NOW,

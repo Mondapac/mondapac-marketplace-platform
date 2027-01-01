@@ -4,6 +4,7 @@ import type { AdminCarrierDetailView } from '../domain/admin-carrier-detail';
 import type { CarrierProgressView } from '../domain/carrier-progress';
 import type { DeliveryCostView } from '../domain/delivery-cost';
 import type { PricedDelivery } from '../domain/delivery-margin';
+import type { DeliveryGoods } from '../domain/delivery-parcel';
 import type { QuotedDelivery, SellerDeliveryQuotes } from '../domain/delivery-quote';
 import type { ChoiceRefusal, SellerDeliveryAvailability } from '../domain/delivery-settings';
 
@@ -69,6 +70,9 @@ export interface CarrierDeliveryRequest {
    */
   readonly parcel?: {
     readonly itemCount?: number;
+    /** The heaviest single item, in grams; absent: the whole weight. */
+    readonly heaviestItemGrams?: number;
+    readonly volumeLitres?: number;
     /** The seller order's total, in minor units of the Market currency. */
     readonly declaredValueMinor?: number;
     readonly weightGrams?: number;
@@ -148,12 +152,14 @@ export interface QuoteDropoff {
   readonly region: string | null;
 }
 
-/** One seller order a quote is asked for: its parcel is the Market's default size with these. */
+/** One seller order a quote is asked for. */
 export interface QuoteSeller {
   readonly sellerId: Id<'Seller'>;
   readonly itemCount: number;
   /** The seller order's goods total in minor units of the Market currency, for fleet limits. */
   readonly declaredValueMinor: number;
+  /** What the catalog says about each line (weight, size, temperature, dangerous goods). */
+  readonly goods: readonly DeliveryGoods[];
 }
 
 export type QuoteFailure =

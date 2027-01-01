@@ -313,6 +313,81 @@ describe.each([
       expect(drive.quoted.length).toBeGreaterThan(first);
     });
 
+    describe('with what the catalog says of the goods', () => {
+      const goods = (over: object = {}) => ({
+        quantity: 2,
+        weightGrams: 1500,
+        sizeMm: { length: 200, width: 100, height: 100 },
+        temperature: 'ambient',
+        dangerousGoods: 'none',
+        ...over,
+      });
+      const basket = (...lines: object[]) =>
+        sellers(SELLER).map((seller) => ({ ...seller, goods: lines }));
+      const instantOf = async (...lines: object[]) => {
+        const result = await ask(buyer(), basket(...lines));
+        if (!result.ok) throw new Error(result.error.code);
+        return result.value.get(SELLER)!.quotes.instant!;
+      };
+
+      it('asks for the price of the real weight and size, and keeps the parcel', async () => {
+        const answer = await instantOf(goods());
+        expect(drive.quoted[0]!.parcel).toMatchObject({
+          weightGrams: 3000,
+          volumeLitres: 4,
+          temperature: 'ambient',
+        });
+        expect(answer).toMatchObject({
+          kind: 'quoted',
+          quote: { parcel: { weightGrams: 3000, heaviestItemGrams: 1500, classes: [] } },
+        });
+      });
+
+      it('gives frozen goods only to a fleet that carries them frozen', async () => {
+        drive.declared = { ...drive.declared!, temperatures: ['ambient'] };
+        uber.declared = { ...uber.declared!, temperatures: ['ambient', 'frozen'] };
+        expect(await instantOf(goods(), goods({ temperature: 'frozen' }))).toMatchObject({
+          quote: { fleet: 'uber_direct' },
+        });
+        uber.declared = { ...uber.declared, temperatures: ['ambient'] };
+        expect(await instantOf(goods({ temperature: 'frozen', quantity: 9 }))).toEqual({
+          kind: 'no-fleet',
+        });
+      });
+
+      it('never gives dangerous goods to a fleet that refuses hazardous materials', async () => {
+        for (const fleet of [drive, uber]) {
+          fleet.declared = { ...fleet.declared!, prohibitedClasses: ['hazardous-materials'] };
+        }
+        expect(await instantOf(goods({ dangerousGoods: 'flammable' }))).toEqual({
+          kind: 'no-fleet',
+        });
+      });
+
+      it('asks again for another basket, and charges the old price for none of it', async () => {
+        const first = await instantOf(goods());
+        if (first.kind !== 'quoted') throw new Error('no quote');
+        const asked = drive.quoted.length;
+        await instantOf(goods());
+        expect(drive.quoted.length).toBe(asked);
+
+        drive.price = money(1400);
+        const heavier = basket(goods({ quantity: 5 }))[0];
+        const charged = await charge({ quoteId: first.quote.quoteId, seller: heavier });
+        expect(charged).toMatchObject({
+          ok: false,
+          error: { code: 'shipping.quote-changed', quote: { quote: money(1400) } },
+        });
+      });
+
+      it('refuses goods that are not well formed', async () => {
+        expect(await ask(buyer(), basket(goods({ temperature: 'hot' })))).toMatchObject({
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path: 'sellers.0.goods' }] },
+        });
+      });
+    });
+
     it('says no fleet when none can carry the trip, and failed when a fleet gives no price', async () => {
       const outside = await ask(buyer(), sellers(SELLER), unserved);
       expect(outside.ok && outside.value.get(SELLER)!.quotes).toMatchObject({

@@ -104,6 +104,7 @@ import {
 } from './application/ports/carrier-progress.reader';
 import { ORDER_TAX_CATEGORIES } from './application/ports/order-tax-categories';
 import { ORDER_SOURCES } from './application/ports/order-sources';
+import { ORDER_GOODS } from './application/ports/order-goods';
 import { ORDER_PRODUCTS } from './application/ports/order-products';
 import { ORDER_REPOSITORY, type OrderRepository } from './application/ports/order.repository';
 import { PAYMENT_ATTEMPT_LIMITS } from './application/ports/payment-attempt-limits';
@@ -475,6 +476,7 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['taxCategories', ORDER_TAX_CATEGORIES],
   ['platformDiscountTax', PLATFORM_DISCOUNT_TAX_RULE],
   ['products', ORDER_PRODUCTS],
+  ['goods', ORDER_GOODS],
   ['promotions', PROMOTIONS_FACADE],
   ['wallet', WALLET_FACADE],
   ['identity', IDENTITY_FACADE],

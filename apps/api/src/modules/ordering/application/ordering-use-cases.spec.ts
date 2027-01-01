@@ -1,4 +1,5 @@
 import {
+  FakeOrderGoods,
   FakeOrderProducts,
   FakePromotions,
 } from '../../../../test/support/ordering-promotions-fakes';
@@ -269,6 +270,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       taxCategories,
       platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
+      goods: new FakeOrderGoods(),
       orderSources: new FakeOrderSources(),
       promotions,
       outbox: {
@@ -2718,9 +2720,19 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         locality: 'Sunnybank',
         region: 'QLD',
       });
-      expect(shipping.quoteRequests[0]!.sellers).toEqual([
-        { sellerId: SELLER_A, itemCount: 3, declaredValueMinor: 2099 },
-        { sellerId: SELLER_B, itemCount: 3, declaredValueMinor: 750 },
+      expect(shipping.quoteRequests[0]!.sellers).toMatchObject([
+        {
+          sellerId: SELLER_A,
+          itemCount: 3,
+          declaredValueMinor: 2099,
+          goods: [{ quantity: 2 }, { quantity: 1 }],
+        },
+        {
+          sellerId: SELLER_B,
+          itemCount: 3,
+          declaredValueMinor: 750,
+          goods: [{ quantity: 3 }],
+        },
       ]);
       // One tax call for every quoted price (3 methods x 2 sellers), taxed as inclusive.
       expect(tax.calls).toHaveLength(1);
@@ -4789,6 +4801,36 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             expect(carrierRequestOf(order, part, 'instant', shipTo).buyerPaidMinor).toBe(paid);
           },
         );
+
+        it('asks the price of the real goods and books the parcel that was priced', async () => {
+          const frozen = { weightGrams: 900, temperature: 'frozen' as const };
+          const goods = deps.goods as FakeOrderGoods;
+          for (const line of cart.lines) goods.byOffer.set(line.offerId, frozen);
+          shipping.parcel = {
+            weightGrams: 1800,
+            heaviestItemGrams: 900,
+            volumeLitres: 3,
+            temperature: 'frozen',
+            classes: [],
+          };
+          const order = await paidWith(methodsOf({ method: 'instant' }));
+          expect(shipping.chargeRequests.length).toBeGreaterThan(0);
+          for (const request of shipping.chargeRequests) {
+            expect(request.goods[0]).toMatchObject(frozen);
+          }
+          await readyAndBook(order, SELLER_A);
+          expect(shipping.carrierRequests[0]!.parcel).toMatchObject(shipping.parcel);
+        });
+
+        it('prices nothing while the goods cannot be read', async () => {
+          (deps.goods as FakeOrderGoods).fail = true;
+          const result = await start(customer, {
+            addressId: ADDRESS,
+            deliveryMethods: methodsOf({ method: 'instant' }),
+          });
+          expect(result).toEqual(err({ code: 'ordering.check-unavailable' }));
+          expect(shipping.chargeRequests).toEqual([]);
+        });
 
         it('tells the courier of a scheduled order once it is ready, whichever came first', async () => {
           const order = await paidScheduled();

@@ -21,9 +21,34 @@ import type {
   RedemptionSettlement,
   RedemptionSweepFailure,
 } from '../../src/modules/promotions';
+import type {
+  GoodsLine,
+  OrderGoods,
+} from '../../src/modules/ordering/application/ports/order-goods';
+import type { DeliveryGoods } from '../../src/modules/shipping';
 import type { OrderProducts } from '../../src/modules/ordering/application/ports/order-products';
 
 /** The product of each Offer as checkout reads it from catalog: `product-<offer>` unless set. */
+/** What the catalog says of the goods, per Offer; nothing stated unless a test says so. */
+export class FakeOrderGoods implements OrderGoods {
+  readonly byOffer = new Map<Id<'Offer'>, Partial<Omit<DeliveryGoods, 'quantity'>>>();
+  fail = false;
+
+  goodsOf(_context: CallContext, lines: readonly GoodsLine[]): Promise<readonly DeliveryGoods[]> {
+    if (this.fail) return Promise.reject(new Error('goods'));
+    return Promise.resolve(
+      lines.map(({ offerId, quantity }) => ({
+        weightGrams: null,
+        sizeMm: null,
+        temperature: null,
+        dangerousGoods: null,
+        ...this.byOffer.get(offerId),
+        quantity,
+      })),
+    );
+  }
+}
+
 export class FakeOrderProducts implements OrderProducts {
   readonly byOffer = new Map<Id<'Offer'>, Id<'Product'>>();
   readonly unknown = new Set<Id<'Offer'>>();

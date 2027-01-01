@@ -69,6 +69,7 @@ describe.each(TEST_MARKETS)('catalog offer shipping and safety in market %s (dat
     tax: string;
     temperature: string | null;
     dangerous: string | null;
+    size?: readonly (number | null)[];
   }
 
   /** A product with an Offer; `published` becomes the published revision, `draft` a newer one. */
@@ -152,6 +153,10 @@ describe.each(TEST_MARKETS)('catalog offer shipping and safety in market %s (dat
         option_key: 'size=l',
         option_values: '{"size":"l"}',
         labels: JSON.stringify(spec.labels),
+        shipping_weight_grams: spec.size?.[0] ?? null,
+        shipping_length_mm: spec.size?.[1] ?? null,
+        shipping_width_mm: spec.size?.[2] ?? null,
+        shipping_height_mm: spec.size?.[3] ?? null,
       });
       return revisionId;
     };
@@ -195,6 +200,7 @@ describe.each(TEST_MARKETS)('catalog offer shipping and safety in market %s (dat
     expect(answer.get(a.offerId)).toEqual({
       storageTemperature: 'chilled',
       dangerousGoods: 'none',
+      variants: new Map([[a.variantId, { weightGrams: null, sizeMm: null }]]),
     });
     expect(JSON.stringify([...answer])).not.toMatch(/frozen|aerosol/);
   });
@@ -204,8 +210,16 @@ describe.each(TEST_MARKETS)('catalog offer shipping and safety in market %s (dat
     const b = await unit(market, spec('frozen'));
     const answer = await read([a.offerId, b.offerId]);
     expect(Object.fromEntries(answer)).toEqual({
-      [a.offerId]: { storageTemperature: 'ambient', dangerousGoods: 'lithium-batteries' },
-      [b.offerId]: { storageTemperature: 'frozen', dangerousGoods: null },
+      [a.offerId]: {
+        storageTemperature: 'ambient',
+        dangerousGoods: 'lithium-batteries',
+        variants: new Map([[a.variantId, { weightGrams: null, sizeMm: null }]]),
+      },
+      [b.offerId]: {
+        storageTemperature: 'frozen',
+        dangerousGoods: null,
+        variants: new Map([[b.variantId, { weightGrams: null, sizeMm: null }]]),
+      },
     });
   });
 
@@ -214,6 +228,15 @@ describe.each(TEST_MARKETS)('catalog offer shipping and safety in market %s (dat
     expect((await read([a.offerId])).get(a.offerId)).toEqual({
       storageTemperature: null,
       dangerousGoods: null,
+      variants: new Map([[a.variantId, { weightGrams: null, sizeMm: null }]]),
+    });
+  });
+
+  it('answers the weight and the whole size of a variant of the published revision', async () => {
+    const a = await unit(market, { ...spec('chilled'), size: [750, 200, 150, 80] });
+    expect((await read([a.offerId])).get(a.offerId)!.variants.get(a.variantId)).toEqual({
+      weightGrams: 750,
+      sizeMm: { length: 200, width: 150, height: 80 },
     });
   });
 

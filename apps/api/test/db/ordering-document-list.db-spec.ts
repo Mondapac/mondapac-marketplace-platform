@@ -1,4 +1,8 @@
-import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
+import {
+  FakeOrderGoods,
+  FakeOrderProducts,
+  FakePromotions,
+} from '../support/ordering-promotions-fakes';
 import {
   testAreas,
   testAcceptance,
@@ -162,6 +166,7 @@ describe.each(TEST_MARKETS)('admin document list in market %s (database)', (code
       taxCategories: new FakeTaxCategories('taxable'),
       platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
+      goods: new FakeOrderGoods(),
       orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
       outbox: { append: () => Promise.resolve() },

@@ -260,6 +260,9 @@ model ShippingDeliveryQuote {
   marginAmount    BigInt    @map("margin_amount")
   totalAmount     BigInt    @map("total_amount")
   currency        String    @db.VarChar(3)
+  /// The parcel the price is for: weightGrams, heaviestItemGrams, volumeLitres, temperature and
+  /// classes (an object, CHECK). Null on a quote stored before it was kept: never charged again.
+  parcel          Json?     @db.JsonB
   etaMinutes      Int?      @map("eta_minutes")
   quotedAt        DateTime  @map("quoted_at") @db.Timestamptz(6)
   /// The fleet's own expiry when it gave one, else null.

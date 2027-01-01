@@ -93,11 +93,31 @@ margin. The seller flat fee is removed.
   has no implementation of it; an adapter that learns of one calls the hook with its
   `externalRef` (deduplicated per fleet).
 
+## The parcel
+
+Weight, volume and temperature come from the products (`shipping/domain/delivery-parcel.ts`):
+
+- Ordering reads each line's shipping weight and size (variant), storage temperature and dangerous
+  goods class (product) through `catalog.offerShippingSafety` and hands them to shipping as `goods`.
+  When the catalog cannot be read, no price is given (`ordering.check-unavailable`).
+- Weights and volumes add up; the coldest temperature of the basket holds for all of it. What a
+  product does not state never makes the parcel lighter or smaller than the Market's default
+  (`shipping.realTimeCarrier.parcel`). A dangerous class is sent to the fleet choice under its own
+  name and as `hazardous-materials`.
+- The fleet choice uses the parcel: a fleet that does not carry its weight, temperature or class is
+  not asked. Drive's temperatures are `shipping.realTimeCarrier.temperatures` of the Market (the
+  default parcel's temperature when it is not stated).
+- The quote keeps its parcel (`shipping.delivery_quote.parcel`) and is charged only for the same
+  parcel; otherwise the fleets are asked again, and another total answers `shipping.quote-changed`.
+- The order keeps the parcel it was priced on (`delivery_parcel`), and the booking sends that one,
+  also when the seller edits the product later. Orders from before this column use the default.
+- Drive's contract has no field for a dangerous goods class, so only the fleet choice sees it.
+
 ## Drive API calls
 
 - `POST /delivery/deliveries` with `externalReference`, `pickup` and `dropoff`
-  (`address` as one line, `postcode`, `contactName`, `contactPhone`, optional `notes`), and
-  `parcel` and `mode` from the Market config. No `point`: the marketplace stores no coordinates,
+  (`address` as one line, `postcode`, `contactName`, `contactPhone`, optional `notes`),
+  `parcel` and, from the Market config, `mode`. No `point`: the marketplace stores no coordinates,
   so Drive geocodes the address.
 - `POST /delivery/quotes` with `pickup` and `dropoff` as `{ postcode, address }` (both the
   postcode), `parcel` and `mode`. Only `total` (`{ amount, currency }`, minor units

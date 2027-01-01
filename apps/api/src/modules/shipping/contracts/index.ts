@@ -26,6 +26,11 @@ export {
   type QuotedDelivery,
   type SellerDeliveryQuotes,
 } from '../domain/delivery-quote';
+export {
+  parseStoredParcel,
+  type DeliveryGoods,
+  type DeliveryParcel,
+} from '../domain/delivery-parcel';
 export { FLEET_FEE_REASONS, type FleetFeeReason } from '../domain/fleet-fee';
 export { DELIVERY_METHODS, type DeliveryMethod } from '../domain/delivery-methods';
 export type {

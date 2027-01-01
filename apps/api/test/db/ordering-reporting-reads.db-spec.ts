@@ -1,5 +1,9 @@
 import { PLATFORM_DISCOUNT_TAX } from '../../src/modules/ordering/domain/discounts';
-import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
+import {
+  FakeOrderGoods,
+  FakeOrderProducts,
+  FakePromotions,
+} from '../support/ordering-promotions-fakes';
 import {
   testAreas,
   testAcceptance,
@@ -200,6 +204,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       taxCategories: new FakeTaxCategories('taxable'),
       platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
+      goods: new FakeOrderGoods(),
       orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
       outbox: { append: () => Promise.resolve() },
@@ -498,6 +503,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     fleet: 'uber_direct',
     quoteAmount: 400n,
     marginAmount: shipping - 400n,
+    parcel: null,
     quotedAt: T0,
     expiresAt: T0.add({ minutes: 15 }),
   });

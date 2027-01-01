@@ -250,6 +250,9 @@ model OrderingSellerOrder {
   deliveryMarginAmount   BigInt?                         @map("delivery_margin_amount")
   deliveryQuotedAt       DateTime?                       @map("delivery_quoted_at") @db.Timestamptz(6)
   deliveryQuoteExpiresAt DateTime?                       @map("delivery_quote_expires_at") @db.Timestamptz(6)
+  /// The parcel the delivery was priced for (weight, size, temperature, classes; an object, CHECK),
+  /// so the same one is booked. Null with no quote, and on orders placed before it was kept.
+  deliveryParcel         Json?                           @map("delivery_parcel") @db.JsonB
   /// Whether the paid seller order is the buyer's first paid order in the Market, and the buyer's
   /// first paid order with this seller (dashboards v2: new and returning customers). Decided once,
   /// in the unit that confirms the payment, from the buyer's claims (buyer_first_orders and

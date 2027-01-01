@@ -20,6 +20,7 @@ import { carrierModeOf, parseBookingService } from '../domain/booking-service';
 import { parseCarrierStop } from '../domain/carrier-stop';
 import { auditCode, CarrierAttemptCleared } from '../domain/audit';
 import { parseDriveWebhook, toFleetStatus } from '../domain/drive-webhook-event';
+import { MAX_PARCEL_GRAMS, MAX_PARCEL_LITRES } from '../domain/delivery-parcel';
 import { assessFallback } from '../domain/delivery-fallback';
 import { CarrierDeliveryProgressed, DeliveryFallbackOverCap } from '../domain/events';
 import { isFleetCode, TEMPERATURES, type FleetCode, type FleetNeed } from '../domain/fleet';
@@ -84,6 +85,7 @@ function parcelOf(
       readonly ok: true;
       readonly parcel: CarrierBookingRequest['parcel'];
       readonly classes: string[];
+      readonly heaviestItemGrams: number;
     }
   | { readonly ok: false; readonly fields: { path: string; code: string }[] } {
   const defaults = deps.carrierPolicy.parcelDefaults(context.market);
@@ -98,7 +100,10 @@ function parcelOf(
     }
     return entry;
   };
-  const weightGrams = whole('weightGrams', defaults.weightGrams, 1, 1_000_000);
+  const weightGrams = whole('weightGrams', defaults.weightGrams, 1, MAX_PARCEL_GRAMS);
+  // Without it the whole parcel counts as one item, as before the goods had weights.
+  const heaviestItemGrams = whole('heaviestItemGrams', weightGrams, 1, MAX_PARCEL_GRAMS);
+  const volumeLitres = whole('volumeLitres', defaults.volumeLitres, 1, MAX_PARCEL_LITRES);
   const itemCount = whole('itemCount', 1, 1, 10_000);
   const valueMinor = whole('declaredValueMinor', 0, 0, Number.MAX_SAFE_INTEGER);
   const temperature =
@@ -114,9 +119,10 @@ function parcelOf(
   return {
     ok: true,
     classes: classes as string[],
+    heaviestItemGrams,
     parcel: {
       weightGrams,
-      volumeLitres: defaults.volumeLitres,
+      volumeLitres,
       temperature,
       itemCount,
       declaredValue: { amount: BigInt(valueMinor), currency: deps.policy.currency(context.market) },
@@ -307,7 +313,7 @@ export async function bookCarrierDelivery(
     method: service.service.method,
     hasWindow: service.service.window !== null,
     temperature: parcel.parcel.temperature,
-    heaviestItemGrams: parcel.parcel.weightGrams,
+    heaviestItemGrams: parcel.heaviestItemGrams,
     itemCount: parcel.parcel.itemCount,
     declaredValue: parcel.parcel.declaredValue,
     classes: parcel.classes,
