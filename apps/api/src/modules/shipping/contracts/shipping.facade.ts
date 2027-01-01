@@ -45,7 +45,13 @@ export interface CarrierDeliveryRequest {
     readonly locality?: string;
     readonly region?: string | null;
     readonly notes: string | null;
+    /** The language the buyer keeps on the account, for the fleet's own messages; null: none. */
+    readonly language?: string | null;
   };
+  /** True when the seller already said the parcel is ready (then no preparation time is added). */
+  readonly ready?: boolean;
+  /** What the buyer paid for this delivery, net of discounts, in minor units of the Market currency. */
+  readonly buyerPaidMinor?: number;
   /**
    * The fleet the buyer was quoted and charged for and its price (the seller order's frozen
    * quote), when there is one. The router tries that fleet first; when it books another, the
@@ -430,6 +436,17 @@ export interface ShippingFacade {
     context: CallContext,
     sellerOrderId: string,
   ): Promise<Result<'cancelled' | 'not-cancellable' | 'none' | 'unknown', CarrierDeliveryFailure>>;
+
+  /**
+   * Tells the fleet that holds the seller order's delivery that the parcel is ready for the courier.
+   * Rule `system`, for ordering when the seller marks the order ready. `not-needed`: there is no
+   * delivery waiting for its pickup, its fleet takes no such signal, or it is too late for one. A
+   * repeat is harmless. `shipping.carrier-unavailable` means try again later.
+   */
+  signalCarrierReady(
+    context: CallContext,
+    sellerOrderId: string,
+  ): Promise<Result<'signalled' | 'not-needed', CarrierDeliveryFailure>>;
 }
 
 /** Nest token of the {@link ShippingFacade}, provided and exported by `ShippingModule`. */

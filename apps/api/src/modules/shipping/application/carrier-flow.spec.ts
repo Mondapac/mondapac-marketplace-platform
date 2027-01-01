@@ -40,6 +40,7 @@ import type { ShippingDependencies } from './shipping-dependencies';
 import { ClearCarrierAttempt } from './use-cases/clear-carrier-attempt.use-case';
 import { BookCarrierDelivery } from './use-cases/book-carrier-delivery.use-case';
 import { CancelCarrierDelivery } from './use-cases/cancel-carrier-delivery.use-case';
+import { SignalCarrierReady } from './use-cases/signal-carrier-ready.use-case';
 import { CarrierTrackingLinks } from './use-cases/carrier-tracking-links.use-case';
 import { CarrierShipmentQuery } from './use-cases/carrier-shipment.use-case';
 import { ReceiveCarrierWebhook } from './use-cases/receive-carrier-webhook.use-case';
@@ -106,6 +107,12 @@ class FakeCarrier implements CarrierGateway {
   cancel(_m: MarketContext, reference: string) {
     this.cancelled.push(reference);
     return Promise.resolve(this.cancelAnswer);
+  }
+  readonly signalled: string[] = [];
+  readyAnswer: Result<'recorded', CarrierFailure> = ok('recorded' as const);
+  ready(_m: MarketContext, reference: string) {
+    this.signalled.push(reference);
+    return Promise.resolve(this.readyAnswer);
   }
   readonly quoted: CarrierQuoteRequest[] = [];
   quoteAnswer: Result<CarrierQuote, CarrierFailure> = err({ code: 'carrier.unavailable' });
@@ -258,6 +265,9 @@ describe.each([
         method: 'instant',
         mode: 'on_demand',
         window: null,
+        ready: false,
+        dropoffLanguage: null,
+        buyerPaid: null,
       });
       expect([...bookings.rows.values()]).toEqual([
         expect.objectContaining({
@@ -624,6 +634,37 @@ describe.each([
       expect(await cancel()).toEqual(ok('not-cancellable'));
     });
   });
+  describe('signal-carrier-ready', () => {
+    const signal = (context = system) =>
+      new SignalCarrierReady(gate, deps).execute(context, { sellerOrderId: SELLER_ORDER });
+    const asked = () => carrier.signalled.length;
+
+    it('tells the fleet while the delivery waits for its pickup', async () => {
+      expect(await signal()).toEqual(ok('not-needed'));
+      await book();
+      expect(await signal()).toEqual(ok('signalled'));
+      expect(asked()).toBe(1);
+      const [key, row] = [...bookings.rows.entries()][0]!;
+      bookings.rows.set(key, { ...row, progress: 'picked-up' });
+      expect(await signal()).toEqual(ok('not-needed'));
+      expect(asked()).toBe(1);
+    });
+
+    it('takes a refusal as too late, and anything else as a reason to try again', async () => {
+      await book();
+      carrier.readyAnswer = err({ code: 'carrier.refused' });
+      expect(await signal()).toEqual(ok('not-needed'));
+      carrier.readyAnswer = err({ code: 'carrier.unavailable' });
+      expect(await signal()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+    });
+
+    it('asks nothing of a fleet without the signal', async () => {
+      await book();
+      Object.defineProperty(carrier, 'ready', { value: undefined });
+      expect(await signal()).toEqual(ok('not-needed'));
+    });
+  });
+
   describe('tracking link', () => {
     const customer = testCallContext(
       market,

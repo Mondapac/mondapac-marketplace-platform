@@ -4739,6 +4739,57 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           });
         });
 
+        it('tells the courier of an instant order at once that it is ready, with what is known', async () => {
+          const order = await paidWith(methodsOf({ method: 'instant' }));
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          shipping.carrierBookings.set(a, ok('booked'));
+          (deps.identity as FakeCreditGuard).language = 'fa';
+          await readyAndBook(order, SELLER_A);
+
+          const part = order.sellerOrders.find((s) => s.id === a)!;
+          expect(shipping.carrierRequests[0]).toMatchObject({
+            ready: true,
+            buyerPaidMinor: Number(
+              part.shipping -
+                part.shippingDiscount +
+                (part.shippingTaxInclusive === false ? part.shippingTax! : 0n),
+            ),
+            dropoff: { language: 'fa' },
+          });
+          expect(shipping.readySignals).toEqual([a]);
+        });
+
+        it('tells the courier of a scheduled order once it is ready, whichever came first', async () => {
+          const order = await paidScheduled();
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          shipping.carrierBookings.set(a, ok('booked'));
+          (deps.identity as FakeCreditGuard).languageDown = true;
+          await book(order.id);
+          expect(shipping.carrierRequests.every((r) => r.ready === false)).toBe(true);
+          expect(shipping.carrierRequests.every((r) => r.dropoff.language === null)).toBe(true);
+          expect(shipping.readySignals).toEqual([]);
+
+          // Drive is out of reach: the event comes again, and the booking is not repeated.
+          shipping.readyAnswer = err({ code: 'shipping.carrier-unavailable' });
+          expect((await readyAndBook(order, SELLER_A)).answer).toEqual(
+            err({ code: 'ordering.try-again' }),
+          );
+          shipping.readyAnswer = ok('signalled');
+          const again = await new BookReadyCarrierDelivery(gate, deps).execute(system, {
+            delivery: delivery(1, 'ordering.book-ready-carrier-delivery'),
+            orderId: order.id,
+            sellerOrderId: a,
+          });
+          expect(again).toEqual(ok({ code: 'ordering.carrier.not-applicable' }));
+          expect(shipping.readySignals).toEqual([a, a]);
+
+          // Ready before the booking was made: the booking sends the signal.
+          shipping.readySignals.length = 0;
+          shipping.carrierBookings.set(a, ok('already-booked'));
+          await book(order.id, 5);
+          expect(shipping.readySignals).toEqual([a]);
+        });
+
         it('books a pickup never and a scheduled order not again', async () => {
           const pickup = await paidWith(methodsOf({ method: 'pickup' }));
           const picked = await readyAndBook(pickup, SELLER_A);

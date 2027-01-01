@@ -37,6 +37,10 @@ per-seller settings plug in there). Drive receives the window as `window`
    stores `shipping.carrier_bookings` plus `shipping.carrier-delivery-progressed.v1` in one unit.
    Drive books once per merchant and `externalReference` (the seller order id), so a retry after a
    lost answer gets the first delivery back.
+   Whichever comes last, the booking or the seller's "ready", tells the courier that the parcel is
+   ready (`shipping.signalCarrierReady`): ordering reads the seller order afresh after a booking, and
+   again on `ordering.seller-order-ready.v1`. A repeat is harmless. A fleet without such a signal is
+   left alone. An admin's rebook sends `ready` in the booking itself.
 3. Drive's signed webhooks move the booking forward only. Each change of progress publishes
    `shipping.carrier-delivery-progressed.v1` (ids only). Ordering's subscriber
    `ordering.record-carrier-progress` reads the current state and records picked up as shipped
@@ -99,10 +103,18 @@ margin. The seller flat fee is removed.
   as decimal text) is read.
 - `POST /delivery/deliveries/:id/cancel` with `{ "reason": "..." }`. A 409 (picked up already)
   is taken as not cancellable.
+- The booking also names, when it is known: `prepMinutes: 0` for a parcel that is ready (without it
+  Drive adds the Market's usual preparation time to an on-demand order), `dropoff.language` (the
+  language the buyer keeps on the account, for Drive's SMS; a tag Drive would refuse is left out, and
+  an admin's rebook has none) and `checkoutFee` (what the buyer paid for the delivery, net of
+  discounts and with its tax). Drive keeps `checkoutFee` for the settlement only; its own price is
+  what the delivery costs.
+- `POST /delivery/deliveries/:id/ready` without a body. A 409 (`ready.too-late`, picked up already) is
+  taken as nothing to do.
 - No merchant field: Drive's merchant is the API key's, and its schemas reject unknown fields.
 - Headers: `Authorization: Bearer <MONDAPAC_DRIVE_API_KEY of the Market>` and `x-market-id`.
 - Client: a timeout per attempt (the whole call at most 6 s); retries with backoff (`backoffMs * 2^(n-1)`) on a 5xx, a 429 (not on a quote, which is then no quote at once), a timeout
-  or a network fault, never on a 4xx; redirects refused; a circuit breaker per Market, endpoint and kind of call (book, cancel, quote), so failing
+  or a network fault, never on a 4xx; redirects refused; a circuit breaker per Market, endpoint and kind of call (book, cancel, quote, ready), so failing
   quotes never stop bookings.
   Only the delivery id, status, `trackingUrl` and price (`quote.total`) are read from an answer; the
   echoed stops are dropped. Drive prices a booking from the full addresses, so that price may differ
@@ -142,8 +154,8 @@ the format Drive's notifications package emits (Drive `docs/notifications/webhoo
 
 ## Personal data
 
-The two stops (names, phones, addresses) go to Drive only. They are never stored, logged or put
-in an event or an error.
+The two stops (names, phones, addresses) and the buyer's language go to Drive only. They are never
+stored by shipping, logged or put in an event or an error.
 
 ## Limits and open items (security review, Hassan, 2026-10-24)
 

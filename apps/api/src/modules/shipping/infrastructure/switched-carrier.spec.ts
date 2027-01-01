@@ -43,4 +43,12 @@ describe.each(['AU', 'ZZ'])('SwitchedCarrier in market %s', (code) => {
     expect(await carrier.cancel(market, 'ref')).toEqual(ok('cancelled'));
     expect(await carrier.status(market, 'ref')).toEqual(ok('read'));
   });
+
+  it('has the ready signal only when its courier has it, also while it is off', async () => {
+    on = false;
+    expect(carrier.ready).toBeUndefined();
+    const ready = jest.fn(() => Promise.resolve(ok('recorded')));
+    const signals = new SwitchedCarrier({ ...inner, ready } as unknown as CarrierGateway, () => on);
+    expect(await signals.ready?.(market, 'ref')).toEqual(ok('recorded'));
+  });
 });

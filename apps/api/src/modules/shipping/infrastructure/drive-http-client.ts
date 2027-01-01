@@ -81,14 +81,14 @@ export class DriveHttpClient {
   ) {}
 
   /**
-   * `call` names the kind of call (`book`, `cancel`, `quote`): each has its own circuit, so
+   * `call` names the kind of call (`book`, `cancel`, `quote`, `ready`): each has its own circuit, so
    * failing quotes at checkout never stop the bookings of paid orders (Hassan, PR 1 follow-up).
    */
   post(
     endpoint: DriveEndpoint,
     path: string,
     body: unknown,
-    call: 'book' | 'cancel' | 'quote',
+    call: 'book' | 'cancel' | 'quote' | 'ready',
   ): Promise<Result<{ readonly status: number; readonly body: unknown }, DriveCallFailure>> {
     return this.send(endpoint, 'POST', path, body, call);
   }
@@ -106,7 +106,7 @@ export class DriveHttpClient {
     method: 'GET' | 'POST',
     path: string,
     body: unknown,
-    call: 'book' | 'cancel' | 'quote' | 'status',
+    call: 'book' | 'cancel' | 'quote' | 'ready' | 'status',
   ): Promise<Result<{ readonly status: number; readonly body: unknown }, DriveCallFailure>> {
     const key = `${endpoint.marketId}|${endpoint.baseUrl}|${call}`;
     // An open circuit sends nothing: the caller may safely try another fleet.

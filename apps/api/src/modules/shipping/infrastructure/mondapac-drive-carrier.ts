@@ -20,6 +20,8 @@ const STATUS = /^[A-Z][A-Z_]{1,39}$/;
 /** Drive's amounts: minor units as decimal text (JSON has no 64-bit integer). */
 const AMOUNT = /^(0|[1-9][0-9]{0,15})$/;
 const CURRENCY = /^[A-Z]{3}$/;
+/** What Drive takes as `dropoff.language`: a language, an optional script and an optional region. */
+const LANGUAGE = /^(?=.{2,12}$)[a-z]{2,3}(-[a-z]{4})?(-([a-z]{2}|[0-9]{3}))?$/iu;
 
 /**
  * A quote is kept this long per Market, postcode pair, parcel and mode (Hassan, SHP-02/03): a
@@ -162,9 +164,19 @@ export class MondapacDriveCarrier implements CarrierGateway {
       {
         externalReference: request.externalReference,
         pickup: stopBody(request.pickup),
-        dropoff: stopBody(request.dropoff),
+        dropoff: {
+          ...stopBody(request.dropoff),
+          // A tag Drive would refuse is left out: the buyer then gets the Market's language.
+          ...(request.dropoffLanguage != null && LANGUAGE.test(request.dropoffLanguage)
+            ? { language: request.dropoffLanguage }
+            : {}),
+        },
         parcel: parcelBody(request.parcel),
         mode: request.mode,
+        // Without it Drive would add the Market's usual preparation time to a parcel that is ready.
+        ...(request.ready === true ? { prepMinutes: 0 } : {}),
+        // What the buyer paid, for the settlement only: Drive's own price is what it costs.
+        ...(request.buyerPaid == null ? {} : { checkoutFee: request.buyerPaid.amount.toString() }),
         ...(request.window === null
           ? {}
           : {
@@ -231,6 +243,26 @@ export class MondapacDriveCarrier implements CarrierGateway {
     return ok({ carrierStatus: delivery.carrierStatus });
   }
 
+  async ready(
+    market: MarketContext,
+    carrierReference: string,
+  ): Promise<Result<'recorded', CarrierFailure>> {
+    const target = this.target(market);
+    if (target === null) return err(NOT_CONFIGURED);
+    if (!UUID.test(carrierReference)) return err(REFUSED);
+    const answer = await this.http.post(
+      target.endpoint,
+      `/delivery/deliveries/${carrierReference}/ready`,
+      undefined,
+      'ready',
+    );
+    if (!answer.ok) return err(failureOf(answer.error));
+    const body = answer.value.body;
+    return isObject(body) && body.deliveryId === carrierReference
+      ? ok('recorded')
+      : err(UNAVAILABLE);
+  }
+
   async status(
     market: MarketContext,
     carrierReference: string,
@@ -240,8 +272,7 @@ export class MondapacDriveCarrier implements CarrierGateway {
     const target = this.target(market);
     if (target === null) return err(NOT_CONFIGURED);
     if (!UUID.test(carrierReference)) return err(REFUSED);
-    // `GET /delivery/deliveries/:id` answers the delivery as a booking does (assumed from the
-    // booking answer; to be confirmed against Drive's API).
+    // `GET /delivery/deliveries/:id` answers the delivery as a booking does.
     const answer = await this.http.get(target.endpoint, `/delivery/deliveries/${carrierReference}`);
     if (!answer.ok) return err(failureOf(answer.error));
     const delivery = deliveryOf(answer.value.body, null);

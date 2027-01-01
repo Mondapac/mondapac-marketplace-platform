@@ -143,7 +143,10 @@ export interface OrderingDependencies {
     | 'releaseOwnCredit'
   >;
   /** Whether the buyer may spend store credit now (marketing 3.1e), and whether a shop is theirs. */
-  readonly identity: Pick<IdentityFacade, 'creditSpendCheck' | 'ownAccountTiedToSeller'>;
+  readonly identity: Pick<
+    IdentityFacade,
+    'creditSpendCheck' | 'ownAccountTiedToSeller' | 'customerLanguageOf'
+  >;
   /** Where the order came from, for marketing (advisory; never inside a unit). */
   readonly orderSources: OrderSources;
   readonly outbox: OutboxWriter;

@@ -126,6 +126,7 @@ import { BookCarrierDelivery } from './application/use-cases/book-carrier-delive
 import { RebookCarrierDelivery } from './application/use-cases/rebook-carrier-delivery.use-case';
 import { ClearCarrierAttempt } from './application/use-cases/clear-carrier-attempt.use-case';
 import { CancelCarrierDelivery } from './application/use-cases/cancel-carrier-delivery.use-case';
+import { SignalCarrierReady } from './application/use-cases/signal-carrier-ready.use-case';
 import { CarrierTrackingLinks } from './application/use-cases/carrier-tracking-links.use-case';
 import { AdminCarrierDetail } from './application/use-cases/admin-carrier-detail.use-case';
 import { CarrierProgressOf } from './application/use-cases/carrier-progress-of.use-case';
@@ -455,6 +456,7 @@ const addressSearchUseCaseProvider = <U>(
       DeliveryCostsOf,
       AdminCarrierDetail,
       CancelCarrierDelivery,
+      SignalCarrierReady,
       ReceiveCarrierWebhook,
       ReceiveUberWebhook,
       ReceiveFakeTestWebhook,
@@ -504,6 +506,7 @@ const addressSearchUseCaseProvider = <U>(
         ClearCarrierAttempt,
         CarrierShipmentQuery,
         CancelCarrierDelivery,
+        SignalCarrierReady,
         CarrierTrackingLinks,
         CarrierProgressOf,
         // The same order as the factory's parameters: Nest injects by position.
@@ -524,6 +527,7 @@ const addressSearchUseCaseProvider = <U>(
         clearAttempt: ClearCarrierAttempt,
         shipment: CarrierShipmentQuery,
         cancel: CancelCarrierDelivery,
+        signalReady: SignalCarrierReady,
         trackingLinks: CarrierTrackingLinks,
         progress: CarrierProgressOf,
         detail: AdminCarrierDetail,
@@ -543,6 +547,7 @@ const addressSearchUseCaseProvider = <U>(
           clearAttempt,
           shipment,
           cancel,
+          signalReady,
           trackingLinks,
           progress,
           detail,

@@ -60,13 +60,15 @@ const output = (handled: boolean, applied: boolean): CarrierStepOutput => ({
 /**
  * What shipping is asked to book for one seller order: the buyer's method and window, the drop-off
  * from the sealed address (in process only, never stored or logged), the fleet and price the buyer
- * was charged and the size of the parcel. Shared by the booking and the admin's rebook.
+ * was charged, what the buyer paid, whether the parcel is ready and its size. Shared by the booking
+ * and the admin's rebook (which has no `language`: only the platform itself reads it).
  */
 export function carrierRequestOf(
   order: OrderState,
   sellerOrder: SellerOrder,
   method: Exclude<SellerOrder['deliveryMethod'], 'pickup'>,
   shipTo: NonNullable<Awaited<ReturnType<typeof openShipTo>>>,
+  language: string | null = null,
 ): CarrierDeliveryRequest {
   return {
     orderId: order.id,
@@ -91,7 +93,15 @@ export function carrierRequestOf(
       locality: shipTo.suburb,
       region: shipTo.region,
       notes: shipTo.deliveryNotes,
+      language,
     },
+    ready: sellerOrder.readyAt !== null,
+    buyerPaidMinor: Number(
+      sellerOrder.shipping -
+        sellerOrder.shippingDiscount +
+        // A Market that adds tax on top: the buyer paid it too.
+        (sellerOrder.shippingTaxInclusive === false ? (sellerOrder.shippingTax ?? 0n) : 0n),
+    ),
     // The fleet and price the buyer was charged for: a booking with another fleet is absorbed
     // by the platform up to the Market's cap (the buyer is never charged more).
     ...(sellerOrder.deliveryQuote === null
@@ -130,6 +140,7 @@ async function bookSellerOrders(
   const shipTo = await openShipTo(deps, context, order.accountId, order.shipToSealed);
   // An erased account has no address left: nothing can be handed to a carrier.
   if (shipTo === null) return ok(booked);
+  const language = await buyerLanguageOf(deps, context, order.accountId);
   const started = deps.clock.now().epochMilliseconds;
   for (const [index, sellerOrder] of sellerOrders.entries()) {
     const elapsed = deps.clock.now().epochMilliseconds - started;
@@ -169,7 +180,7 @@ async function bookSellerOrders(
     if (method === 'pickup') continue;
     const answer = await deps.shipping.bookCarrierDelivery(
       context,
-      carrierRequestOf(order, sellerOrder, method, shipTo),
+      carrierRequestOf(order, sellerOrder, method, shipTo, language),
     );
     if (!answer.ok) {
       logger.warn({
@@ -191,6 +202,11 @@ async function bookSellerOrders(
       booked += 1;
       await recordCourierBooked(deps, context, sellerOrder.id);
     }
+    if (answer.value === 'booked' || answer.value === 'already-booked') {
+      if (!(await signalReady(deps, context, order.id, sellerOrder.id))) {
+        return err({ code: 'ordering.try-again' });
+      }
+    }
     if (answer.value === 'no-carrier' || answer.value === 'refused') {
       await recordAttention(deps, context, order.id, sellerOrder.id, 'no-carrier');
     }
@@ -201,6 +217,52 @@ async function bookSellerOrders(
     }
   }
   return ok(booked);
+}
+
+/** The language the buyer keeps on the account, or null; never a reason not to book. */
+async function buyerLanguageOf(
+  deps: OrderingDependencies,
+  context: CallContext,
+  accountId: OrderState['accountId'],
+): Promise<string | null> {
+  try {
+    const answer = await deps.identity.customerLanguageOf(context, accountId);
+    return answer.ok ? answer.value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Tells the courier that the parcel is ready, when the seller has said so. Called after a booking
+ * and after the seller marks an order ready, and read afresh each time: whichever of the two comes
+ * last sees the other, so the courier is told once the delivery exists and the parcel is ready.
+ * Returns false when it must be tried again (a repeat is harmless).
+ */
+async function signalReady(
+  deps: OrderingDependencies,
+  context: CallContext,
+  orderId: Id<'Order'>,
+  sellerOrderId: Id<'SellerOrder'>,
+): Promise<boolean> {
+  const { market } = context;
+  const fresh = await deps.unitOfWork.run(
+    market,
+    async () => ok(await deps.orders.findById(market, orderId)),
+    { readOnly: true },
+  );
+  if (!fresh.ok) return false;
+  const current = fresh.value?.sellerOrders.find((s) => s.id === sellerOrderId);
+  if (
+    current === undefined ||
+    current.readyAt === null ||
+    current.cancelledAt !== null ||
+    current.fulfilment !== 'to-ship'
+  ) {
+    return true;
+  }
+  const answer = await deps.shipping.signalCarrierReady(context, sellerOrderId);
+  return answer.ok || answer.error.code !== 'shipping.carrier-unavailable';
 }
 
 /**
@@ -260,7 +322,8 @@ async function recordAttention(
 /**
  * `book-ready-carrier-delivery`, for `ordering.seller-order-ready.v1`: the seller said the order
  * is ready, so an `instant` or `same_day` seller order is booked with the carrier now. `scheduled`
- * was booked once accepted and a pickup never books a carrier, so those are `not-applicable`. The
+ * was booked once accepted, so its carrier is told that the parcel is ready; a pickup never books a
+ * carrier. Both are `not-applicable`: nothing was booked. The
  * inbox mark is written last; a temporary fault retries the delivery.
  */
 export async function bookReadyCarrierDelivery(
@@ -299,6 +362,12 @@ export async function bookReadyCarrierDelivery(
     const done = await bookSellerOrders(deps, context, order, [sellerOrder]);
     if (!done.ok) return done;
     booked = done.value;
+  } else if (
+    order?.status === 'confirmed' &&
+    sellerOrder?.deliveryMethod === 'scheduled' &&
+    !(await signalReady(deps, context, order.id, sellerOrder.id))
+  ) {
+    return err({ code: 'ordering.try-again' });
   }
   const marked = await deps.unitOfWork.runOnce(market, input.delivery, () =>
     Promise.resolve(ok(undefined)),
