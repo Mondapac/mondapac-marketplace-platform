@@ -143,6 +143,8 @@ export interface ChargedParcel {
   readonly volumeLitres: number;
   readonly temperature: 'ambient' | 'chilled' | 'frozen';
   readonly classes: readonly string[];
+  readonly itemCount: number;
+  readonly declaredValueMinor: number;
 }
 
 export interface ChargedDeliveryQuote {

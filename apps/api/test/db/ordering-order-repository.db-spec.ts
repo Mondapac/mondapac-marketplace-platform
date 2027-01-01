@@ -442,6 +442,8 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
             volumeLitres: 24,
             temperature: 'frozen',
             classes: ['aerosol', 'hazardous-materials'],
+            itemCount: 3,
+            declaredValueMinor: 2099,
           },
           quotedAt: T0,
           expiresAt: T0.add({ minutes: 10 }),
@@ -480,6 +482,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       expect(await attempt('delivery_quote_fleet = NULL')).toBe(CHECK);
       expect(await attempt("delivery_quote_fleet = 'other-courier'")).toBe(CHECK);
       expect(await attempt('delivery_margin_amount = 151')).toBe(CHECK);
+      expect(await attempt("delivery_parcel = '[]'::jsonb")).toBe(CHECK);
       expect(await attempt('delivery_quote_amount = -1, delivery_margin_amount = 1151')).toBe(
         CHECK,
       );

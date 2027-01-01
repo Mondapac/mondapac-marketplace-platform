@@ -28,7 +28,6 @@ describe('FacadeOrderGoods', () => {
       await goods.goodsOf(context, [
         { offerId: offer(1), variantId: variant(1), quantity: 2 },
         { offerId: offer(1), variantId: variant(9), quantity: 1 },
-        { offerId: offer(2), variantId: variant(1), quantity: 3 },
       ]),
     ).toEqual([
       {
@@ -45,9 +44,15 @@ describe('FacadeOrderGoods', () => {
         temperature: 'chilled',
         dangerousGoods: 'none',
       },
-      { quantity: 3, weightGrams: null, sizeMm: null, temperature: null, dangerousGoods: null },
     ]);
-    expect(offerShippingSafety).toHaveBeenCalledWith(context, [offer(1), offer(2)]);
+    expect(offerShippingSafety).toHaveBeenCalledWith(context, [offer(1)]);
+  });
+
+  it('throws for an Offer the catalog does not know, whose goods may be dangerous', async () => {
+    const { goods } = reading(ok(new Map()));
+    await expect(
+      goods.goodsOf(context, [{ offerId: offer(2), variantId: variant(1), quantity: 1 }]),
+    ).rejects.toThrow('an Offer is missing');
   });
 
   it('throws when the catalog refuses, so nothing is priced on a guess', async () => {

@@ -380,6 +380,17 @@ describe.each([
         });
       });
 
+      it('asks again when only the number of items or their value changed', async () => {
+        const unknown = goods({ weightGrams: null, sizeMm: null });
+        await instantOf(unknown);
+        for (const over of [{ itemCount: 30 }, { declaredValueMinor: 400_000 }]) {
+          const asked = drive.quoted.length;
+          const entries = basket(unknown).map((seller) => ({ ...seller, ...over }));
+          expect((await ask(buyer(), entries)).ok).toBe(true);
+          expect(drive.quoted.length).toBeGreaterThan(asked);
+        }
+      });
+
       it('refuses goods that are not well formed', async () => {
         expect(await ask(buyer(), basket(goods({ temperature: 'hot' })))).toMatchObject({
           ok: false,

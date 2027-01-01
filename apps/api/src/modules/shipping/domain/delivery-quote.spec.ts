@@ -29,6 +29,8 @@ const PARCEL = {
   volumeLitres: 20,
   temperature: 'ambient',
   classes: [],
+  itemCount: 3,
+  declaredValueMinor: 2099,
 } as const;
 
 describe('how long a quote holds', () => {

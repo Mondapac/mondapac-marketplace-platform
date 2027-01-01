@@ -33,6 +33,9 @@ export interface DeliveryParcel {
   readonly temperature: StorageTemperature;
   /** The classes of the goods a fleet may refuse, sorted, each once. */
   readonly classes: readonly string[];
+  /** How many items, and what they cost: a fleet may limit both. */
+  readonly itemCount: number;
+  readonly declaredValueMinor: number;
 }
 
 export interface ParcelFallback {
@@ -90,6 +93,7 @@ export function parseDeliveryGoods(raw: unknown): readonly DeliveryGoods[] | nul
 export function parcelOfGoods(
   goods: readonly DeliveryGoods[],
   fallback: ParcelFallback,
+  order: Pick<DeliveryParcel, 'itemCount' | 'declaredValueMinor'>,
 ): DeliveryParcel {
   let weight = 0;
   let heaviest = 0;
@@ -126,6 +130,8 @@ export function parcelOfGoods(
     volumeLitres: volumeKnown ? litres : Math.max(litres, fallback.volumeLitres),
     temperature: STORAGE_TEMPERATURES[coldest] ?? fallback.temperature,
     classes: [...classes].sort(),
+    itemCount: order.itemCount,
+    declaredValueMinor: order.declaredValueMinor,
   });
 }
 
@@ -136,19 +142,32 @@ export const sameParcel = (a: DeliveryParcel | null, b: DeliveryParcel): boolean
   a.heaviestItemGrams === b.heaviestItemGrams &&
   a.volumeLitres === b.volumeLitres &&
   a.temperature === b.temperature &&
-  a.classes.join() === b.classes.join();
+  a.classes.join() === b.classes.join() &&
+  a.itemCount === b.itemCount &&
+  a.declaredValueMinor === b.declaredValueMinor;
 
 /** A parcel as stored (JSON) read back; null when it is not one. */
 export function parseStoredParcel(raw: unknown): DeliveryParcel | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const value = raw as Record<string, unknown>;
   const { weightGrams, heaviestItemGrams, volumeLitres, temperature, classes } = value;
+  const { itemCount, declaredValueMinor } = value;
   return within(weightGrams, 1, MAX_PARCEL_GRAMS) &&
     within(heaviestItemGrams, 1, MAX_PARCEL_GRAMS) &&
     within(volumeLitres, 1, MAX_PARCEL_LITRES) &&
     isStorageTemperature(temperature) &&
     Array.isArray(classes) &&
-    classes.every((name) => typeof name === 'string')
-    ? { weightGrams, heaviestItemGrams, volumeLitres, temperature, classes: classes }
+    classes.every((name) => typeof name === 'string') &&
+    within(itemCount, 1, Number.MAX_SAFE_INTEGER) &&
+    within(declaredValueMinor, 0, Number.MAX_SAFE_INTEGER)
+    ? {
+        weightGrams,
+        heaviestItemGrams,
+        volumeLitres,
+        temperature,
+        classes,
+        itemCount,
+        declaredValueMinor,
+      }
     : null;
 }

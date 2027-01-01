@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { PlatformDiscountTax } from '../domain/discounts';
 import { money, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, MarketId } from '@mondapac/shared-kernel';
@@ -55,6 +56,17 @@ import {
 } from '../domain/paid-goods';
 import type { LossReasonCode } from '../domain/reason-codes';
 import type { RefundReason } from '../domain/refund';
+
+const logger = new Logger('OrderRepository');
+
+/** The stored parcel; one that cannot be read is logged, and the Market's default is booked. */
+function storedParcel(sellerOrderId: string, raw: unknown): ReturnType<typeof parseStoredParcel> {
+  const parcel = parseStoredParcel(raw);
+  if (parcel === null && raw !== null) {
+    logger.error({ msg: 'ordering.delivery-parcel-unreadable', sellerOrderId });
+  }
+  return parcel;
+}
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
@@ -224,7 +236,7 @@ const toSellerOrder = (s: SellerOrderRow): SellerOrder => ({
           marginAmount: s.deliveryMarginAmount,
           quotedAt: toInstant(s.deliveryQuotedAt),
           expiresAt: toInstant(s.deliveryQuoteExpiresAt),
-          parcel: parseStoredParcel(s.deliveryParcel),
+          parcel: storedParcel(s.id, s.deliveryParcel),
         },
   // The CHECK holds both or neither.
   buyerFirst:

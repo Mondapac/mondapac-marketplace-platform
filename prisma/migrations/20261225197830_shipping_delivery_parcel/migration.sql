@@ -9,11 +9,9 @@ SET statement_timeout = '60s';
 ALTER TABLE "shipping"."delivery_quotes" ADD COLUMN "parcel" JSONB;
 ALTER TABLE "ordering"."seller_orders" ADD COLUMN "delivery_parcel" JSONB;
 
--- NOT VALID, then checked without blocking writers: every existing value is NULL.
+-- NOT VALID: 20261225197840 validates them in a transaction of its own.
 ALTER TABLE "shipping"."delivery_quotes" ADD CONSTRAINT "delivery_quotes_parcel_check"
   CHECK ("parcel" IS NULL OR jsonb_typeof("parcel") = 'object') NOT VALID;
 ALTER TABLE "ordering"."seller_orders" ADD CONSTRAINT "seller_orders_delivery_parcel_check"
   CHECK ("delivery_parcel" IS NULL
     OR (jsonb_typeof("delivery_parcel") = 'object' AND "delivery_quote_id" IS NOT NULL)) NOT VALID;
-ALTER TABLE "shipping"."delivery_quotes" VALIDATE CONSTRAINT "delivery_quotes_parcel_check";
-ALTER TABLE "ordering"."seller_orders" VALIDATE CONSTRAINT "seller_orders_delivery_parcel_check";

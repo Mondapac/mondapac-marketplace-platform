@@ -108,10 +108,11 @@ Weight, volume and temperature come from the products (`shipping/domain/delivery
   not asked. Drive's temperatures are `shipping.realTimeCarrier.temperatures` of the Market (the
   default parcel's temperature when it is not stated).
 - The quote keeps its parcel (`shipping.delivery_quote.parcel`) and is charged only for the same
-  parcel; otherwise the fleets are asked again, and another total answers `shipping.quote-changed`.
+  parcel, item count and value; otherwise the fleets are asked again, and another total answers `shipping.quote-changed`.
 - The order keeps the parcel it was priced on (`delivery_parcel`), and the booking sends that one,
   also when the seller edits the product later. Orders from before this column use the default.
-- Drive's contract has no field for a dangerous goods class, so only the fleet choice sees it.
+- Drive's contract has no field for a dangerous goods class, so Drive is never given such a parcel
+  (`config-carrier-policy.ts`), until its contract has one.
 
 ## Drive API calls
 

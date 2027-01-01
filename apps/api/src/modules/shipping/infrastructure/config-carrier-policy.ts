@@ -8,6 +8,7 @@ import type {
   ParcelDefaults,
   RealTimeCarrierSettings,
 } from '../application/ports/carrier-policy';
+import { HAZARDOUS_CLASS } from '../domain/delivery-parcel';
 import type { FleetCapabilities, FleetCode } from '../domain/fleet';
 import type { CourierKeysOf } from './courier-keys';
 import { capabilitiesOf, type FleetEntry } from './fleet-config';
@@ -89,7 +90,8 @@ export class ConfigCarrierPolicy implements CarrierPolicy {
         maxItemWeightGrams: null,
         maxItems: null,
         maxOrderValueMinor: null,
-        prohibitedClasses: [],
+        // Drive's contract has no field that tells the courier about dangerous goods.
+        prohibitedClasses: [HAZARDOUS_CLASS],
       },
       currency,
       adapter,

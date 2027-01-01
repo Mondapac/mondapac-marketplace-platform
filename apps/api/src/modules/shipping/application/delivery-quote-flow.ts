@@ -169,7 +169,8 @@ const goodsParcelOf = (
   deps: ShippingDependencies,
   context: CallContext,
   seller: QuoteSellerInput,
-): DeliveryParcel => parcelOfGoods(seller.goods, deps.carrierPolicy.parcelDefaults(context.market));
+): DeliveryParcel =>
+  parcelOfGoods(seller.goods, deps.carrierPolicy.parcelDefaults(context.market), seller);
 
 /** What a fleet is told of the parcel: its size and temperature, the item count and the value. */
 function carrierParcelOf(

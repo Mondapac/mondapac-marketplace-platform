@@ -4812,6 +4812,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             volumeLitres: 3,
             temperature: 'frozen',
             classes: [],
+            itemCount: 3,
+            declaredValueMinor: 2099,
           };
           const order = await paidWith(methodsOf({ method: 'instant' }));
           expect(shipping.chargeRequests.length).toBeGreaterThan(0);
