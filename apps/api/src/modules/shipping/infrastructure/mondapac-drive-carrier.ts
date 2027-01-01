@@ -215,7 +215,14 @@ export class MondapacDriveCarrier implements CarrierGateway {
     const key = `${market.marketId}|${JSON.stringify(body)}`;
     const now = this.clock.now().epochMilliseconds;
     const cached = this.#quotes.get(key);
-    if (cached !== undefined && now - cached.at < QUOTE_CACHE_MS) return ok(cached.quote);
+    if (
+      cached !== undefined &&
+      now - cached.at < QUOTE_CACHE_MS &&
+      // Drive's own validity is a setting of Drive's and may be shorter than the cache.
+      (cached.quote.expiresAt === null || cached.quote.expiresAt.epochMilliseconds > now)
+    ) {
+      return ok(cached.quote);
+    }
     const answer = await this.http.post(target.endpoint, '/delivery/quotes', body, 'quote');
     if (!answer.ok) return err(failureOf(answer.error));
     const quote = quoteOf(answer.value.body);

@@ -13,6 +13,9 @@ import type { FleetCapabilities, FleetCode } from '../domain/fleet';
 import type { CourierKeysOf } from './courier-keys';
 import { capabilitiesOf, type FleetEntry } from './fleet-config';
 
+/** Whatever the config says: Drive's contract has no field that tells its courier about such goods. */
+const DRIVE_REFUSES: readonly string[] = [HAZARDOUS_CLASS];
+
 const DEFAULT_PARCEL: ParcelDefaults = {
   weightGrams: 5000,
   volumeLitres: 20,
@@ -77,7 +80,13 @@ export class ConfigCarrierPolicy implements CarrierPolicy {
     const adapter = { idempotentBooking: true, supportsWindow: true } as const;
     const entry = this.fleetEntry(marketId, 'mondapac_drive');
     if (entry !== undefined) {
-      return capabilitiesOf('mondapac_drive', { ...entry, enabled: true }, currency, adapter);
+      const prohibitedClasses = [...new Set([...entry.prohibitedClasses, ...DRIVE_REFUSES])];
+      return capabilitiesOf(
+        'mondapac_drive',
+        { ...entry, enabled: true, prohibitedClasses },
+        currency,
+        adapter,
+      );
     }
     return capabilitiesOf(
       'mondapac_drive',
@@ -90,8 +99,7 @@ export class ConfigCarrierPolicy implements CarrierPolicy {
         maxItemWeightGrams: null,
         maxItems: null,
         maxOrderValueMinor: null,
-        // Drive's contract has no field that tells the courier about dangerous goods.
-        prohibitedClasses: [HAZARDOUS_CLASS],
+        prohibitedClasses: [...DRIVE_REFUSES],
       },
       currency,
       adapter,

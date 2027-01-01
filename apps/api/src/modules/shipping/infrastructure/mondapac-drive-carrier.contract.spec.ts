@@ -621,6 +621,46 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
     expect(keyless.fleet).toBe('mondapac_drive');
   });
 
+  it('never takes dangerous goods, also when a fleet entry of the Market forgets them', () => {
+    expect(carrier.capabilities(market)!.prohibitedClasses).toEqual(['hazardous-materials']);
+    const entry = {
+      enabled: true,
+      serviceAreas: [...configured.serviceAreas],
+      outsideCityAreasOnly: false,
+      methods: ['instant'],
+      temperatures: ['ambient'],
+      maxItemWeightGrams: null,
+      maxItems: null,
+      maxOrderValueMinor: null,
+      prohibitedClasses: ['alcohol'],
+    } as unknown as ReturnType<ConfigCarrierPolicy['fleetEntry']>;
+    class ListedDrivePolicy extends LocalDrivePolicy {
+      override fleetEntry() {
+        return entry;
+      }
+    }
+    const listed = new MondapacDriveCarrier(
+      new ListedDrivePolicy(() => drive.url),
+      new DriveHttpClient(new CircuitBreaker(clock)),
+      clock,
+    );
+    expect(listed.capabilities(market)).toMatchObject({
+      methods: ['instant'],
+      prohibitedClasses: ['alcohol', 'hazardous-materials'],
+    });
+  });
+
+  it('asks again once the quote it kept is past Drive’s own expiry', async () => {
+    const body = { total: { amount: '990', currency: 'AUD' }, expiresAt: '2026-10-24T10:01:00Z' };
+    drive.script.push({ status: 200, body });
+    await carrier.quote(market, quote);
+    await carrier.quote(market, quote);
+    expect(drive.seen).toHaveLength(1);
+    clock.advance(Temporal.Duration.from({ seconds: 60 }));
+    await carrier.quote(market, quote);
+    expect(drive.seen).toHaveLength(2);
+  });
+
   it('answers unauthorized to a 401 or 403 without retrying, on every call', async () => {
     for (const status of [401, 403]) {
       drive.seen.length = 0;
