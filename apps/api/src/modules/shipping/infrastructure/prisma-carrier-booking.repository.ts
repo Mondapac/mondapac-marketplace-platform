@@ -6,6 +6,7 @@ import type {
   OpenAttempt,
 } from '../application/ports/carrier-booking.repository';
 import type { CarrierBooking, CarrierProgress } from '../domain/carrier-booking';
+import type { DeliveryDelay, ProofMethod } from '../domain/delivery-delay';
 import type { CarrierProgressRecord } from '../domain/carrier-progress';
 import type { FleetCode } from '../domain/fleet';
 
@@ -13,7 +14,41 @@ const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMillis
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
-interface Row {
+interface DelayColumns {
+  readonly dueAt: Date | null;
+  readonly estimatedArrivalAt: Date | null;
+  readonly lateMinutes: number | null;
+  readonly delayedAt: Date | null;
+}
+
+/** The four columns are set together (CHECK). */
+const toDelay = (row: DelayColumns): DeliveryDelay | null =>
+  row.dueAt === null ||
+  row.estimatedArrivalAt === null ||
+  row.lateMinutes === null ||
+  row.delayedAt === null
+    ? null
+    : {
+        dueAt: toInstant(row.dueAt),
+        estimatedArrivalAt: toInstant(row.estimatedArrivalAt),
+        lateMinutes: row.lateMinutes,
+        reportedAt: toInstant(row.delayedAt),
+      };
+
+const delayColumns = (delay: DeliveryDelay | null): DelayColumns => ({
+  dueAt: delay === null ? null : toDate(delay.dueAt),
+  estimatedArrivalAt: delay === null ? null : toDate(delay.estimatedArrivalAt),
+  lateMinutes: delay?.lateMinutes ?? null,
+  delayedAt: delay === null ? null : toDate(delay.reportedAt),
+});
+
+const proofColumns = ({ proof }: CarrierBooking) => ({
+  proofMethod: proof?.method ?? null,
+  proofAttempt: proof?.attempt ?? null,
+  proofTemperatureC: proof?.temperatureCelsius ?? null,
+});
+
+interface Row extends DelayColumns {
   readonly id: string;
   readonly sellerOrderId: string;
   readonly orderId: string;
@@ -28,6 +63,9 @@ interface Row {
   readonly polledAt: Date | null;
   readonly pickedUpAt: Date | null;
   readonly deliveredAt: Date | null;
+  readonly proofMethod: string | null;
+  readonly proofAttempt: number | null;
+  readonly proofTemperatureC: { toNumber(): number } | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -48,6 +86,15 @@ const toBooking = (row: Row): CarrierBooking => ({
   polledAt: row.polledAt === null ? null : toInstant(row.polledAt),
   pickedUpAt: row.pickedUpAt === null ? null : toInstant(row.pickedUpAt),
   deliveredAt: row.deliveredAt === null ? null : toInstant(row.deliveredAt),
+  delay: toDelay(row),
+  proof:
+    row.proofAttempt === null
+      ? null
+      : {
+          method: row.proofMethod as ProofMethod | null,
+          attempt: row.proofAttempt,
+          temperatureCelsius: row.proofTemperatureC?.toNumber() ?? null,
+        },
   createdAt: toInstant(row.createdAt),
   updatedAt: toInstant(row.updatedAt),
 });
@@ -71,7 +118,7 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
     sellerOrderIds: readonly Id<'SellerOrder'>[],
   ): Promise<CarrierProgressRecord[]> {
     if (sellerOrderIds.length === 0) return [];
-    // ONE read on the unique (market_id, seller_order_id) index; only these six columns (never
+    // ONE read on the unique (market_id, seller_order_id) index; only these columns (never
     // the carrier reference or the tracking link).
     const rows = await this.prisma.tx(market).shippingCarrierBooking.findMany({
       where: {
@@ -81,21 +128,28 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
       },
       select: {
         sellerOrderId: true,
+        sellerId: true,
         fleet: true,
         progress: true,
         carrierStatus: true,
         updatedAt: true,
         podRecordedAt: true,
+        dueAt: true,
+        estimatedArrivalAt: true,
+        lateMinutes: true,
+        delayedAt: true,
       },
     });
     return rows.map((row) => ({
       sellerOrderId: row.sellerOrderId as Id<'SellerOrder'>,
+      sellerId: row.sellerId as Id<'Seller'>,
       // The CHECKs hold both to their closed lists.
       fleet: row.fleet as FleetCode,
       progress: row.progress as CarrierProgress,
       carrierStatus: row.carrierStatus,
       updatedAt: toInstant(row.updatedAt),
       podRecordedAt: row.podRecordedAt === null ? null : toInstant(row.podRecordedAt),
+      delay: toDelay(row),
     }));
   }
 
@@ -234,6 +288,8 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
           polledAt: booking.polledAt === null ? null : toDate(booking.polledAt),
           pickedUpAt: booking.pickedUpAt === null ? null : toDate(booking.pickedUpAt),
           deliveredAt: booking.deliveredAt === null ? null : toDate(booking.deliveredAt),
+          ...delayColumns(booking.delay),
+          ...proofColumns(booking),
           createdAt: toDate(booking.createdAt),
           updatedAt: toDate(booking.updatedAt),
         },
@@ -262,6 +318,8 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
         podRecordedAt: booking.podRecordedAt === null ? null : toDate(booking.podRecordedAt),
         pickedUpAt: booking.pickedUpAt === null ? null : toDate(booking.pickedUpAt),
         deliveredAt: booking.deliveredAt === null ? null : toDate(booking.deliveredAt),
+        ...delayColumns(booking.delay),
+        ...proofColumns(booking),
         updatedAt: toDate(booking.updatedAt),
       },
     });

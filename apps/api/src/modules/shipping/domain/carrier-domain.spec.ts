@@ -2,6 +2,7 @@ import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
   advanceBooking,
+  delayBooking,
   isFinalProgress,
   newBooking,
   progressOfFleetStatus,
@@ -234,12 +235,96 @@ describe('parseDriveWebhook', () => {
           deliveryId: '01990000-0000-7000-8000-0000000000d1',
           externalReference: '01990000-0000-7000-8000-0000000000a1',
           status: 'PICKED_UP',
+          proof: null,
         },
       });
     }
     expect(parseDriveWebhook(event({ type: 'courier.location-updated' }))).toEqual({
       kind: 'other',
     });
+  });
+
+  const PROOF = {
+    method: 'pin',
+    deliveredAt: '2026-10-24T09:59:30.5Z',
+    attempt: 2,
+    temperatureCelsius: 3.46,
+  };
+  const proofOf = (payload: Uint8Array) => {
+    const parsed = parseDriveWebhook(payload);
+    if (parsed.kind !== 'delivery') throw new Error(parsed.kind);
+    return parsed.event.proof;
+  };
+
+  it('reads how a delivery was handed over, of a DELIVERED status only', () => {
+    expect(proofOf(event({}, { status: 'DELIVERED', proof: PROOF }))).toEqual({
+      method: 'pin',
+      deliveredAt: Temporal.Instant.from('2026-10-24T09:59:30.5Z'),
+      attempt: 2,
+      temperatureCelsius: 3.5,
+    });
+    expect(
+      proofOf(
+        event(
+          {},
+          { status: 'DELIVERED', proof: { ...PROOF, method: null, temperatureCelsius: null } },
+        ),
+      ),
+    ).toMatchObject({ method: null, temperatureCelsius: null });
+    expect(proofOf(event({}, { proof: PROOF }))).toBeNull();
+  });
+
+  it.each([
+    ['absent', undefined],
+    ['null', null],
+    ['a text', 'pin'],
+    ['an unknown method', { ...PROOF, method: 'signature' }],
+    ['no method', { ...PROOF, method: undefined }],
+    ['no time', { ...PROOF, deliveredAt: 'yesterday' }],
+    ['attempt zero', { ...PROOF, attempt: 0 }],
+    ['a text temperature', { ...PROOF, temperatureCelsius: '4' }],
+    ['an impossible temperature', { ...PROOF, temperatureCelsius: 400 }],
+  ])('takes the status without the proof when it is %s', (_label, proof) => {
+    expect(proofOf(event({}, { status: 'DELIVERED', proof }))).toBeNull();
+  });
+
+  const DELAY = {
+    status: 'DELAYED',
+    dueAt: '2026-10-24T10:30:00Z',
+    estimatedArrivalAt: '2026-10-24T10:55:00Z',
+    lateMinutes: 25,
+  };
+
+  it('reads a delay as its own kind, never as a status', () => {
+    expect(parseDriveWebhook(event({ type: 'delivery.delayed' }, DELAY))).toEqual({
+      kind: 'delayed',
+      event: {
+        eventId: '01990000-0000-7000-8000-0000000000e1',
+        marketId: 'ZZ',
+        deliveryId: '01990000-0000-7000-8000-0000000000d1',
+        externalReference: '01990000-0000-7000-8000-0000000000a1',
+        delay: {
+          dueAt: Temporal.Instant.from(DELAY.dueAt),
+          estimatedArrivalAt: Temporal.Instant.from(DELAY.estimatedArrivalAt),
+          lateMinutes: 25,
+          reportedAt: T0,
+        },
+      },
+    });
+    expect(toFleetStatus('DELAYED')).toBeNull();
+  });
+
+  it.each([
+    ['no due time', { dueAt: undefined }, {}],
+    ['a bad new time', { estimatedArrivalAt: '2026-13-40T99:00:00Z' }, {}],
+    ['a part of a minute', { lateMinutes: 2.5 }, {}],
+    ['a negative delay', { lateMinutes: -1 }, {}],
+    ['a delay no column holds', { lateMinutes: 100_001 }, {}],
+    ['no time of its own', {}, { occurredAt: undefined }],
+  ])('refuses a delay with %s', (_label, data, body) => {
+    expect(
+      parseDriveWebhook(event({ type: 'delivery.delayed', ...body }, { ...DELAY, ...data })),
+    ).toEqual({ kind: 'invalid' });
   });
 
   it.each([
@@ -282,6 +367,33 @@ describe('safeTrackingUrl', () => {
   });
 });
 
+describe('delayBooking', () => {
+  const delay = (reportedAt: Temporal.Instant, lateMinutes = 25) => ({
+    dueAt: T0.add({ minutes: 30 }),
+    estimatedArrivalAt: T0.add({ minutes: 30 + lateMinutes }),
+    lateMinutes,
+    reportedAt,
+  });
+
+  it('keeps the newest prediction, without touching the progress or the time of the last status', () => {
+    const late = delayBooking(booking(), delay(T1))!;
+    expect(late).toEqual({ ...booking(), delay: delay(T1), version: 2 });
+    expect(delayBooking(late, delay(T1, 40))).toBeNull();
+    expect(delayBooking(late, delay(T0, 40))).toBeNull();
+    expect(delayBooking(late, delay(T1.add({ minutes: 1 }), 40))).toMatchObject({
+      delay: { lateMinutes: 40 },
+      version: 3,
+    });
+  });
+
+  it.each(['delivered', 'exception', 'cancelled'] as const)(
+    'changes nothing once %s',
+    (progress) => {
+      expect(delayBooking(booking({ progress }), delay(T1))).toBeNull();
+    },
+  );
+});
+
 describe('advanceBooking and the proof of delivery', () => {
   const NOW = Temporal.Instant.from('2026-10-25T10:00:00Z');
   const base = booking();
@@ -316,6 +428,30 @@ describe('advanceBooking and the proof of delivery', () => {
         later,
       )?.podRecordedAt,
     ).toBeNull();
+  });
+
+  it('keeps how it was handed over, and no proof instant without a PIN or a photo', () => {
+    const deliveredAt = NOW.add({ seconds: 30 });
+    const report = (method: 'photo' | null, progress: 'delivered' | 'picked-up' = 'delivered') =>
+      advanceBooking(
+        proofBooking,
+        {
+          progress,
+          carrierStatus: 'X',
+          proof: { method, deliveredAt, attempt: 1, temperatureCelsius: 4 },
+        },
+        NOW.add({ seconds: 60 }),
+      );
+    expect(report('photo')).toMatchObject({
+      podRecordedAt: deliveredAt,
+      proof: { method: 'photo', attempt: 1, temperatureCelsius: 4 },
+    });
+    expect(Object.keys(report('photo')!.proof!)).not.toContain('deliveredAt');
+    expect(report(null)).toMatchObject({
+      podRecordedAt: null,
+      proof: { method: null, attempt: 1 },
+    });
+    expect(report('photo', 'picked-up')).toMatchObject({ podRecordedAt: null, proof: null });
   });
 
   it('starts a booking with the safe link and no proof or poll', () => {

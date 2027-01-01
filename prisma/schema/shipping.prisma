@@ -6,47 +6,58 @@
 /// FulfillmentStrategy), stored once the carrier confirmed it. No personal data: the carrier holds
 /// the two stops. `progress` only moves forward; the CHECKs are hand-written in the migration.
 model ShippingCarrierBooking {
-  id               String    @id @db.Uuid
-  marketId         String    @map("market_id") @db.VarChar(8)
-  tenantId         String    @map("tenant_id")
+  id                 String    @id @db.Uuid
+  marketId           String    @map("market_id") @db.VarChar(8)
+  tenantId           String    @map("tenant_id")
   /// One live booking per seller order: also the carrier's `externalReference`.
-  sellerOrderId    String    @map("seller_order_id") @db.Uuid
+  sellerOrderId      String    @map("seller_order_id") @db.Uuid
   /// Plain ids of ordering and sellers (no foreign key across schemas).
-  orderId          String    @map("order_id") @db.Uuid
-  sellerId         String    @map("seller_id") @db.Uuid
+  orderId            String    @map("order_id") @db.Uuid
+  sellerId           String    @map("seller_id") @db.Uuid
   /// The fleet that booked it (mondapac_drive | uber_direct | zoom2u | doordash_drive | auspost | fake_test, CHECK).
-  fleet            String
+  fleet              String
   /// The fleet's own id of the delivery: the tracking reference.
-  carrierReference String    @map("carrier_reference")
+  carrierReference   String    @map("carrier_reference")
   /// booked | picked-up | delivered | exception | cancelled (CHECK).
-  progress         String
+  progress           String
   /// The carrier's last status code as received, for an admin.
-  carrierStatus    String    @map("carrier_status")
+  carrierStatus      String    @map("carrier_status")
   /// Raised by each change; the aggregate version of its event.
-  version          Int
+  version            Int
   /// A link the buyer can follow, only when the fleet gave one and it is https (CHECK).
-  trackingUrl      String?   @map("tracking_url")
+  trackingUrl        String?   @map("tracking_url")
   /// When the fleet reported that proof of delivery exists. Only the instant: never the photo, the
   /// signature image or the recipient's name.
-  podRecordedAt    DateTime? @map("pod_recorded_at") @db.Timestamptz(6)
+  podRecordedAt      DateTime? @map("pod_recorded_at") @db.Timestamptz(6)
   /// When the status poll last asked the fleet (null: never). Orders the poll fairly.
-  polledAt         DateTime? @map("polled_at") @db.Timestamptz(6)
+  polledAt           DateTime? @map("polled_at") @db.Timestamptz(6)
   /// When the booking was first reported picked up / delivered (set once, by its progress; CHECK).
   /// The Fleet board's median booked -> delivered reads them.
-  pickedUpAt       DateTime? @map("picked_up_at") @db.Timestamptz(6)
-  deliveredAt      DateTime? @map("delivered_at") @db.Timestamptz(6)
+  pickedUpAt         DateTime? @map("picked_up_at") @db.Timestamptz(6)
+  deliveredAt        DateTime? @map("delivered_at") @db.Timestamptz(6)
+  /// The fleet's last word that the delivery will be late: when it was due, when it is now expected,
+  /// by how many minutes, and when the fleet said so. Set together (CHECK).
+  dueAt              DateTime? @map("due_at") @db.Timestamptz(6)
+  estimatedArrivalAt DateTime? @map("estimated_arrival_at") @db.Timestamptz(6)
+  lateMinutes        Int?      @map("late_minutes")
+  delayedAt          DateTime? @map("delayed_at") @db.Timestamptz(6)
+  /// How it was handed over: pin | photo | null (neither), the attempt that succeeded and the
+  /// temperature read at the door. Set with `delivered` (CHECK). Never the PIN or the photo.
+  proofMethod        String?   @map("proof_method")
+  proofAttempt       Int?      @map("proof_attempt")
+  proofTemperatureC  Decimal?  @map("proof_temperature_c") @db.Decimal(4, 1)
   /// Set when an admin closed this booking and booked another fleet (Fulfilment phase 6). Only one
   /// booking per seller order is live (partial unique index on `superseded_at IS NULL`, hand-written).
-  supersededAt     DateTime? @map("superseded_at") @db.Timestamptz(6)
-  createdAt        DateTime  @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime  @map("updated_at") @db.Timestamptz(6)
+  supersededAt       DateTime? @map("superseded_at") @db.Timestamptz(6)
+  createdAt          DateTime  @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @map("updated_at") @db.Timestamptz(6)
 
   invoiceLines ShippingCourierInvoiceLine[]
 
-  @@index([marketId, sellerOrderId])
   @@unique([marketId, fleet, carrierReference])
   /// The target of `courier_invoice_lines`: a line can only name a booking of its own Market.
   @@unique([marketId, id])
+  @@index([marketId, sellerOrderId])
   @@map("carrier_bookings")
   @@schema("shipping")
 }

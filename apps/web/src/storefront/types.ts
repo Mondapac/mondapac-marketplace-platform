@@ -1583,6 +1583,8 @@ export interface OrderPart {
   readonly pickupAddress?: readonly string[] | null;
   /** The delivery fleet's tracking page, when it gave one. Shown only if it is an https URL. */
   readonly trackingUrl?: string;
+  /** The courier will be late: when it is now expected (ISO instant) and the delivery's zone. */
+  readonly delay?: { readonly expectedAt: string; readonly zone: string };
   readonly lines: readonly OrderLine[];
 }
 

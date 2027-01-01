@@ -1,7 +1,7 @@
 ---
 title: Shipments
 description: Follow every parcel that a courier carries, find the ones with a problem, and compare the couriers.
-reviewed: 2026-12-30
+reviewed: 2027-01-01
 sidebar:
   order: 1
 covers:
@@ -43,6 +43,8 @@ Look at **Problems** a few times a day.
 You do these steps on the page of the order. See [One order](/admin/sales/order-details/). To get there, open the <i class="i-more-horizontal"></i> menu of the row and select **View order**. The same menu copies the tracking reference.
 
 The column **Carrier progress** shows what the courier last reported. It can differ from **Stage** for a short time. Choose it under **Columns**.
+
+**Late** in this column means that the courier expects to miss the promised time. Under it stands the new expected time, on the clock of the place of delivery. The mark goes away when the delivery ends. Only Mondapac Drive sends this news, and it is off by default.
 
 ## Compare the couriers
 

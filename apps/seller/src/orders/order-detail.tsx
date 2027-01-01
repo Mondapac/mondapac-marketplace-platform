@@ -160,6 +160,8 @@ export function OrderDetail({
   // The card shows only when it has something to say: delivered orders and shipped orders the
   // person cannot deliver would leave it empty.
   const cancelled = order.cancelledAt !== null;
+  const delay =
+    cancelled || order.fulfilment === 'delivered' ? null : (order.deliveryDelay ?? null);
   const awaiting = !cancelled && order.fulfilment === 'to-ship' && order.acceptedAt === null;
   // The strip (with Accept and Reject) shows while the order waits and has a deadline.
   const strip = awaiting && order.acceptBy !== null;
@@ -224,6 +226,11 @@ export function OrderDetail({
         </p>
       </div>
       {cancelled ? null : <OrderSteps order={order} />}
+      {delay === null ? null : (
+        <Banner tone="attention">
+          {t('late', { when: formatInstant(delay.estimatedArrivalAt, locale, delay.zone) })}
+        </Banner>
+      )}
       <DisputeNotice dispute={dispute} supportEmail={supportEmail} reference={reference} />
       {cancelled ? (
         <Banner tone="info">

@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { AdminCarrierDetailView } from '../../shipping';
 import type { AdminOrderDeliveryView } from '../application/use-cases/admin-view-order-delivery.use-case';
+import { DeliveryDelayBody, deliveryDelayBody } from './delivery-delay.dto';
 import { MoneyView } from './orders.dto';
 
 export class AdminFleetCostBody {
@@ -23,6 +24,30 @@ export class AdminFleetCostBody {
   overCap!: boolean;
 }
 
+export class AdminHandoverProofBody {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: ['pin', 'photo'],
+    description: 'Null when it was handed over without a PIN or a photo.',
+  })
+  method!: string | null;
+  @ApiProperty({ description: 'The delivery attempt that succeeded, from 1.' }) attempt!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'The reading at the door of chilled or frozen goods, in Celsius.',
+  })
+  temperatureCelsius!: number | null;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When the proof was taken; null without a PIN or a photo.',
+  })
+  recordedAt!: string | null;
+}
+
 export class AdminPartDeliveryBody {
   @ApiProperty({ format: 'uuid' }) sellerOrderId!: string;
   @ApiProperty({ description: 'The fleet that holds the booking.' }) fleet!: string;
@@ -35,6 +60,18 @@ export class AdminPartDeliveryBody {
   @ApiProperty({ type: String, nullable: true, description: 'A plain https link, or null.' })
   trackingUrl!: string | null;
   @ApiProperty() proofOfDelivery!: boolean;
+  @ApiProperty({
+    type: AdminHandoverProofBody,
+    nullable: true,
+    description: 'How it was handed over, when the fleet says so. Never the PIN or the photo.',
+  })
+  proof!: AdminHandoverProofBody | null;
+  @ApiProperty({
+    type: DeliveryDelayBody,
+    nullable: true,
+    description: 'The last delay the fleet reported; it stays after the delivery is over.',
+  })
+  delay!: DeliveryDelayBody | null;
   @ApiProperty({ format: 'date-time' }) bookedAt!: string;
   @ApiProperty({
     format: 'date-time',
@@ -79,6 +116,16 @@ const partBody = (detail: AdminCarrierDetailView): AdminPartDeliveryBody => ({
   carrierReference: detail.carrierReference,
   trackingUrl: detail.trackingUrl,
   proofOfDelivery: detail.proofOfDelivery,
+  proof:
+    detail.proof === null
+      ? null
+      : {
+          method: detail.proof.method,
+          attempt: detail.proof.attempt,
+          temperatureCelsius: detail.proof.temperatureCelsius,
+          recordedAt: detail.proof.recordedAt?.toString() ?? null,
+        },
+  delay: detail.delay === null ? null : deliveryDelayBody(detail.delay),
   bookedAt: detail.bookedAt.toString(),
   updatedAt: detail.updatedAt.toString(),
   lastPolledAt: detail.lastPolledAt?.toString() ?? null,

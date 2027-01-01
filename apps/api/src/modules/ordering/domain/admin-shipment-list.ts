@@ -1,5 +1,6 @@
 import type { ParsedOrderReference } from './order-reference';
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
+import type { DeliveryDelayView } from './delivery-delay';
 import type { DeliveryAttention, DeliveryMethod } from './delivery-method';
 import type { CancelKind, Fulfilment, RejectReason } from './order';
 import type { OrderCustomerView } from './order-views';
@@ -206,6 +207,8 @@ export interface ShipmentCarrierProgress {
   /** When the platform recorded the last change, not the carrier's event time. */
   readonly updatedAt: Temporal.Instant;
   readonly proofOfDelivery: boolean;
+  /** The fleet will be late, with the new time; null when on time or over. */
+  readonly delay: DeliveryDelayView | null;
   /** The fleet that holds the booking; it may differ from the row's quoted `fleet`. */
   readonly fleet: string;
 }

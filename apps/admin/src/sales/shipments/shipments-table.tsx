@@ -11,7 +11,7 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { shortInstantInZone } from '../../shared/format.ts';
+import { formatInstantInZone, shortInstantInZone } from '../../shared/format.ts';
 import { known } from '../../sellers/format.ts';
 import { FallbackId } from '../../orders/fallback-id.tsx';
 import { EmptyWord, MoneyCell, OrderLink, StoreCell, TimeCell } from '../cells.tsx';
@@ -251,6 +251,7 @@ function CarrierProgressCell({
   }
   const state = known(progress.progress, CARRIER_PROGRESS);
   const status = progress.carrierStatus?.trim() ?? '';
+  const delay = progress.delay ?? null;
   const fleet = progress.fleet.trim();
   const showFleet = fleet !== '' && fleet !== (row.fleet?.trim() ?? null);
   return (
@@ -261,6 +262,21 @@ function CarrierProgressCell({
           {t(`label.${state}`)}
         </Badge>
       </span>
+      {delay === null ? null : (
+        <>
+          <span title={t('late-title')}>
+            <Badge tone="attention">
+              <Icon name="clock" />
+              {t('late')}
+            </Badge>
+          </span>
+          <span className="text-sm text-fg-muted">
+            {t('late-new-time', {
+              time: formatInstantInZone(delay.estimatedArrivalAt, locale, delay.zone),
+            })}
+          </span>
+        </>
+      )}
       {progress.proofOfDelivery ? (
         <span className="text-sm text-fg-muted">
           <Icon name="check" /> {t('proof')}

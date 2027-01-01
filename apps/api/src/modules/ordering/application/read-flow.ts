@@ -23,6 +23,7 @@ import {
   type OwnOrderView,
   type OwnTrackingLinkView,
 } from '../domain/order-views';
+import { deliveryDelaysOf } from './delivery-delays';
 import type { OrderingDependencies } from './checkout-flow';
 import { labelAdminOrders, labelOwnOrders } from './order-labels';
 import type { OrderFilter, OrderPage, OrderSort } from './ports/order.repository';
@@ -450,6 +451,10 @@ export async function viewOwnOrder(
   if (!read.ok) return read;
   const { order, stored } = read.value;
   const deadlines = await collectDeadlinesOf(deps, context, order.id, order.sellerOrders);
+  const delays =
+    order.status === 'confirmed'
+      ? await deliveryDelaysOf(deps, context, order.id, order.sellerOrders)
+      : new Map<string, never>();
   const own: OwnOrderView = {
     ...orderView(order),
     shipTo: await openShipTo(deps, context, accountId, order.shipToSealed),
@@ -460,6 +465,12 @@ export async function viewOwnOrder(
       return collectBy === undefined ? [] : [{ sellerId: part.sellerId, collectBy }];
     }),
     trackingLinks: await trackingLinksOf(deps, context, order),
+    deliveryDelays: order.sellerOrders.flatMap((part) => {
+      const delay = delays.get(part.id);
+      return delay === undefined
+        ? []
+        : [{ sellerOrderId: part.id, sellerId: part.sellerId, ...delay }];
+    }),
   };
   const [labelled] = await labelOwnOrders(deps.labels, context, [own]);
   return ok(labelled!);

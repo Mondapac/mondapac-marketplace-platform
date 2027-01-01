@@ -526,6 +526,27 @@ describe('order page', () => {
       expect(within(plain).queryByText(/collect it by/u)).toBeNull();
     });
 
+    it("says a late delivery's new time in the zone of the delivery", async () => {
+      const body = {
+        ...pickupBody({}),
+        pickupCodes: [],
+        deliveryDelays: [
+          {
+            sellerId: SELLER,
+            estimatedArrivalAt: '2027-01-01T05:00:00Z',
+            zone: 'Australia/Brisbane',
+          },
+        ],
+      };
+      const order = accountOrderOf(body, LABELS, '') as AccountOrder;
+      renderLive([], <OrderDetails reference={ORDER} order={order} />, 'Pacific/Chatham');
+      const page = await mainWithContent();
+      const line = await within(page).findByText(/^This delivery is running late/u);
+      expect(line.textContent?.replace(/[\u2066-\u2069]/gu, '')).toMatch(
+        /New expected time: Fri, Jan 1, 2027, 3:00\sPM\sGMT\+10\.$/u,
+      );
+    });
+
     it('shows pickup progress as Placed, Accepted, Ready, Collected, with no delivery step', async () => {
       const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);

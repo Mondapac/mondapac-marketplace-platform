@@ -1,4 +1,4 @@
-import { err, parseId, Temporal } from '@mondapac/shared-kernel';
+import { err, parseId, Temporal, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   testAuthenticatedActor,
@@ -148,10 +148,24 @@ describe.each(['AU', 'ZZ'] as const)('carrier progress of seller orders in marke
   let unitOfWork: FakeUnitOfWork;
   let facade: ShippingFacadeImplementation;
 
+  let zoneReads = 0;
+  let zonesDown = false;
+
   beforeEach(() => {
     bookings = new MemoryBookings();
     unitOfWork = new FakeUnitOfWork();
-    const deps = { unitOfWork, bookings } as unknown as ShippingDependencies;
+    zoneReads = 0;
+    zonesDown = false;
+    const pickups = {
+      zonesOf: () => {
+        zoneReads += 1;
+        return zonesDown
+          ? Promise.reject(new Error('down'))
+          : Promise.resolve(ok(new Map([[id<'Seller'>(0x51), 'Pacific/Chatham']])));
+      },
+    };
+    const policy = { timeZone: () => 'UTC' };
+    const deps = { unitOfWork, bookings, pickups, policy } as unknown as ShippingDependencies;
     const progress = new CarrierProgressOf(createUseCaseGate(markets, check), deps);
     facade = new ShippingFacadeImplementation({ progress } as unknown as ShippingFacadeUseCases);
   });
@@ -165,6 +179,7 @@ describe.each(['AU', 'ZZ'] as const)('carrier progress of seller orders in marke
       carrierStatus?: string;
       pod?: boolean;
       updatedAt?: Temporal.Instant;
+      delay?: CarrierBooking['delay'];
     } = {},
   ) => {
     const booking: CarrierBooking = {
@@ -179,6 +194,8 @@ describe.each(['AU', 'ZZ'] as const)('carrier progress of seller orders in marke
       version: 1,
       trackingUrl: 'https://track.example/secret-dropoff',
       podRecordedAt: fields.pod === true ? T0.add({ minutes: 30 }) : null,
+      delay: fields.delay ?? null,
+      proof: null,
       polledAt: T0.add({ minutes: 45 }),
       createdAt: T0,
       pickedUpAt: null,
@@ -194,7 +211,7 @@ describe.each(['AU', 'ZZ'] as const)('carrier progress of seller orders in marke
   const OTHER_ONLY = id<'SellerOrder'>(0x504);
   const NONE = id<'SellerOrder'>(0x505);
 
-  it('answers an admin holding the key, in one read-only read, with exactly five fields', async () => {
+  it('answers an admin holding the key, in one read-only read, with exactly six fields', async () => {
     book(market, SO1, {
       fleet: 'uber_direct',
       progress: 'delivered',
@@ -214,12 +231,14 @@ describe.each(['AU', 'ZZ'] as const)('carrier progress of seller orders in marke
       carrierStatus: 'DELIVERED',
       updatedAt: T0.add({ minutes: 50 }),
       proofOfDelivery: true,
+      delay: null,
     });
     expect(answer.value.get(SO2)).toMatchObject({ progress: 'picked-up', proofOfDelivery: false });
     // Exactly these keys: never the carrier reference, the tracking link or the pod instant.
     for (const value of answer.value.values()) {
       expect(Object.keys(value).sort()).toEqual([
         'carrierStatus',
+        'delay',
         'fleet',
         'progress',
         'proofOfDelivery',
@@ -229,6 +248,29 @@ describe.each(['AU', 'ZZ'] as const)('carrier progress of seller orders in marke
     expect(JSON.stringify([...answer.value.values()])).not.toMatch(/SECRET|secret|track\./);
     expect(bookings.progressReads).toHaveLength(1);
     expect(unitOfWork.units).toEqual([{ market: code, options: { readOnly: true } }]);
+  });
+
+  it("answers a delay in the seller's zone while the delivery is open, and reads no zone without one", async () => {
+    const delay = {
+      dueAt: T0.add({ hours: 1 }),
+      estimatedArrivalAt: T0.add({ minutes: 85 }),
+      lateMinutes: 25,
+      reportedAt: T0,
+    };
+    book(market, SO1, { progress: 'delivered', delay });
+    const over = await facade.carrierProgressOf(admin, [SO1]);
+    expect(over.ok && over.value.get(SO1)?.delay).toBeNull();
+    expect(zoneReads).toBe(0);
+
+    book(market, SO2, { progress: 'picked-up', delay });
+    const { reportedAt: _reportedAt, ...shown } = delay;
+    const late = await facade.carrierProgressOf(admin, [SO1, SO2]);
+    expect(late.ok && late.value.get(SO2)?.delay).toEqual({ ...shown, zone: 'Pacific/Chatham' });
+    expect(zoneReads).toBe(1);
+
+    zonesDown = true;
+    const down = await facade.carrierProgressOf(admin, [SO2]);
+    expect(down.ok && down.value.get(SO2)?.delay).toEqual({ ...shown, zone: 'UTC' });
   });
 
   it('refuses an admin without the key, a seller, a customer and the system actor', async () => {
@@ -305,8 +347,12 @@ describe.each(['AU', 'ZZ'] as const)('carrier progress of seller orders in marke
       progress: 'delivered' as const,
       carrierStatus: 'DELIVERED',
       updatedAt: T0,
+      sellerId: id<'Seller'>(0x51),
+      delay: null,
     };
-    expect(carrierProgressView({ ...record, podRecordedAt: T0 }).proofOfDelivery).toBe(true);
-    expect(carrierProgressView({ ...record, podRecordedAt: null }).proofOfDelivery).toBe(false);
+    expect(carrierProgressView({ ...record, podRecordedAt: T0 }, 'UTC').proofOfDelivery).toBe(true);
+    expect(carrierProgressView({ ...record, podRecordedAt: null }, 'UTC').proofOfDelivery).toBe(
+      false,
+    );
   });
 });

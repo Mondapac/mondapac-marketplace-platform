@@ -23,8 +23,8 @@ export interface CarrierBookingRepository {
 
   /**
    * The progress columns of the bookings of the given seller orders (at most 100 distinct ids)
-   * in ONE read: the seller order id, fleet, progress, carrier status, `updatedAt` and
-   * `podRecordedAt` only, never the carrier reference or the tracking link. A seller order
+   * in ONE read: the ids of the seller order and the seller, fleet, progress, carrier status,
+   * `updatedAt`, `podRecordedAt` and the delay only, never the carrier reference or the tracking link. A seller order
    * without a booking, or another Market's, is absent.
    */
   progressOfSellerOrders(

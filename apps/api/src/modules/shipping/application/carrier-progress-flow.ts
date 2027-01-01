@@ -1,7 +1,9 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { MAX_CARRIER_PROGRESS_IDS } from '../contracts/shipping.facade';
+import { openDelay } from '../domain/carrier-booking';
 import { carrierProgressView, type CarrierProgressView } from '../domain/carrier-progress';
+import { deliveryZones } from './delivery-zones';
 import type { ShippingDependencies } from './shipping-dependencies';
 
 export type CarrierProgressFailure =
@@ -15,7 +17,7 @@ export type CarrierProgressFailure =
  * unit, and only the asked ids are answered. The key check is the use case's rule.
  */
 export async function readCarrierProgress(
-  deps: Pick<ShippingDependencies, 'unitOfWork' | 'bookings'>,
+  deps: Pick<ShippingDependencies, 'unitOfWork' | 'bookings' | 'pickups' | 'policy'>,
   context: CallContext,
   input: { readonly sellerOrderIds: unknown },
 ): Promise<Result<ReadonlyMap<Id<'SellerOrder'>, CarrierProgressView>, CarrierProgressFailure>> {
@@ -36,10 +38,16 @@ export async function readCarrierProgress(
     { readOnly: true },
   );
   if (!read.ok) return err({ code: 'shipping.unavailable' });
+  const late = read.value.filter((record) => openDelay(record) !== null);
+  const zoneOf = await deliveryZones(
+    deps,
+    context,
+    late.map((record) => record.sellerId),
+  );
   const answer = new Map<Id<'SellerOrder'>, CarrierProgressView>();
   for (const record of read.value) {
     if (asked.has(record.sellerOrderId)) {
-      answer.set(record.sellerOrderId, carrierProgressView(record));
+      answer.set(record.sellerOrderId, carrierProgressView(record, zoneOf(record.sellerId)));
     }
   }
   return ok(answer);

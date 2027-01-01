@@ -82,11 +82,12 @@ export const SHIPMENT_EXPORT_COLUMNS: readonly Column<ShipmentListRow>[] = [
     // see carrier delivery. The status code is of a safe shape only (SHOWN_CARRIER_STATUS).
     key: 'carrierProgress',
     fixed: false,
-    headers: ['Carrier progress', 'Carrier status', 'Carrier updated'],
+    headers: ['Carrier progress', 'Carrier status', 'Carrier updated', 'Late, new time'],
     cells: (row, at) => [
       text(row.carrierProgress?.progress ?? null),
       text(row.carrierProgress?.carrierStatus ?? null),
       zonedText(row.carrierProgress?.updatedAt ?? null, at.zone),
+      zonedText(row.carrierProgress?.delay?.estimatedArrivalAt ?? null, at.zone),
     ],
   },
   { key: 'fleet', fixed: false, headers: ['Fleet'], cells: (row) => [text(row.fleet)] },

@@ -1,3 +1,4 @@
+import type { DeliveryDelay } from '../shared/delivery-delay.ts';
 // Answers of GET ordering/admin/orders and GET ordering/admin/orders/:orderId, and the bodies of
 // the order page's actions (apps/api admin-orders.controller.ts): cancel and refund, a refund of
 // one seller order, and internal notes. The API adds names (product, variant label, shop, and the
@@ -318,6 +319,16 @@ export interface PartDelivery {
   readonly carrierReference: string;
   readonly trackingUrl: string | null;
   readonly proofOfDelivery: boolean;
+  /** How it was handed over, when the fleet says so; absent from an older API. */
+  readonly proof?: {
+    /** `pin`, `photo`, or null when it was handed over without either. */
+    readonly method: string | null;
+    readonly attempt: number;
+    readonly temperatureCelsius: number | null;
+    readonly recordedAt: string | null;
+  } | null;
+  /** The last delay the fleet reported; it stays once the delivery is over. */
+  readonly delay?: DeliveryDelay | null;
   readonly bookedAt: string;
   /** When the platform recorded the last change (not the carrier's own event time). */
   readonly updatedAt: string;

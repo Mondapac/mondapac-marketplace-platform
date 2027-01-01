@@ -1998,6 +1998,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         carrierStatus: 'EN_ROUTE',
         updatedAt: START,
         proofOfDelivery: false,
+        delay: null,
       });
       shipping.carrierProgress.set(id<'SellerOrder'>(0x5fff), {
         fleet: 'uber_direct',
@@ -2005,6 +2006,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         carrierStatus: 'DELIVERED',
         updatedAt: START,
         proofOfDelivery: true,
+        delay: null,
       });
 
       const paged = await http()
@@ -2045,6 +2047,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
               carrierStatus: 'EN_ROUTE',
               updatedAt: START.toString(),
               proofOfDelivery: false,
+              delay: null,
               fleet: 'uber_direct',
             },
           },

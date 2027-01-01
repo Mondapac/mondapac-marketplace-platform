@@ -718,6 +718,27 @@ describe('Pickup handover', () => {
     expect(screen.queryByText(/must collect it by/)).toBeNull();
   });
 
+  it("says a late courier's new time on the delivery's own clock, until it is delivered", () => {
+    const deliveryDelay = {
+      dueAt: '2026-10-14T12:00:00.000Z',
+      estimatedArrivalAt: '2026-10-14T12:25:00.000Z',
+      lateMinutes: 25,
+      zone: 'Pacific/Chatham',
+    };
+    const late = /The courier is running late\. New expected time: .*2:10/;
+    mountDetail(readyPickup({ deliveryDelay, pickup: null }));
+    expect(screen.getByText(late)).toBeTruthy();
+    for (const over of [
+      { fulfilment: 'delivered' as const },
+      { cancelledAt: '2026-10-14T12:10:00.000Z' },
+      { deliveryDelay: null },
+    ]) {
+      cleanup();
+      mountDetail(readyPickup({ deliveryDelay, pickup: null, ...over }));
+      expect(screen.queryByText(/running late/)).toBeNull();
+    }
+  });
+
   it('spreads a pasted code over the boxes', () => {
     mountDetail(readyPickup());
     fireEvent.paste(boxes()[0]!, { clipboardData: { getData: () => '1 2-3 4' } });

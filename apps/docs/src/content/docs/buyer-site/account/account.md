@@ -1,7 +1,7 @@
 ---
 title: Account
 description: How buyers log in, what their account holds, and what the team can and cannot change for them.
-reviewed: 2026-12-30
+reviewed: 2027-01-01
 sidebar:
   order: 1
 covers:

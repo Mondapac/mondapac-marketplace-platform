@@ -1,7 +1,7 @@
 ---
 title: Orders
 description: Answer new orders in time, pack them, and mark them ready.
-reviewed: 2026-12-26
+reviewed: 2027-01-01
 covers:
   - seller:/orders
 sources:

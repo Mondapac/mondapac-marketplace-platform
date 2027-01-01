@@ -4348,6 +4348,39 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(asked).toEqual([]);
       });
 
+      it('shows a late delivery to its buyer and its seller, before and after the pickup', async () => {
+        const order = await paid();
+        const a = sellerOrderIdOf(order.id, SELLER_A);
+        const delay = {
+          dueAt: T0.add({ hours: 1 }),
+          estimatedArrivalAt: T0.add({ minutes: 85 }),
+          lateMinutes: 25,
+          zone: 'Pacific/Chatham',
+        };
+        shipping.delays.set(a, delay);
+        const buyer = () => new ViewOrder(gate, deps).execute(customer, { orderId: order.id });
+        const seller = () => new SellerViewOrder(gate, deps).execute(sellerA, { sellerOrderId: a });
+
+        await ship(sellerA, a);
+        const own = await buyer();
+        expect(own.ok && own.value.deliveryDelays).toEqual([
+          { sellerOrderId: a, sellerId: SELLER_A, ...delay },
+        ]);
+        const shown = await seller();
+        expect(shown.ok && shown.value.deliveryDelay).toEqual(delay);
+        expect(shipping.delayReads.at(-1)).toEqual({
+          population: 'seller',
+          orderId: order.id,
+          ids: [a],
+        });
+
+        // The page works without the courier's word.
+        shipping.delaysDown = true;
+        const [buyerDown, sellerDown] = [await buyer(), await seller()];
+        expect(buyerDown.ok && buyerDown.value.deliveryDelays).toEqual([]);
+        expect(sellerDown.ok && sellerDown.value.deliveryDelay).toBeNull();
+      });
+
       it('shows no link when shipping is down or answers a link that is not https', async () => {
         const order = await paid();
         const a = sellerOrderIdOf(order.id, SELLER_A);

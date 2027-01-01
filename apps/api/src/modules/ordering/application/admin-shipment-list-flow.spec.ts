@@ -482,6 +482,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
       carrierStatus: 'EN_ROUTE',
       updatedAt: T0.add({ minutes: 20 }),
       proofOfDelivery: false,
+      delay: null,
       fleet: 'uber_direct',
     };
     carrierProgress.progress.set(booked.sellerOrderId, progress);
@@ -522,6 +523,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
       carrierStatus: 'SCHEDULED',
       updatedAt: T0,
       proofOfDelivery: false,
+      delay: null,
       fleet: 'mondapac_drive',
     });
 

@@ -4,6 +4,7 @@ import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import {
   advanceBooking,
+  delayBooking,
   newBooking,
   type CarrierBooking,
 } from '../../src/modules/shipping/domain/carrier-booking';
@@ -220,6 +221,66 @@ describe.each(TEST_MARKETS)('carrier booking repository in market %s (database)'
     );
     expect(read?.podRecordedAt?.epochMilliseconds).toBe(at.epochMilliseconds);
     expect(read?.progress).toBe('delivered');
+  });
+
+  it('saves a delay and how it was handed over, and reads both back', async () => {
+    const booking = fresh();
+    await value(market, () => repository.insert(market, booking));
+    const delay = {
+      dueAt: T0.add({ minutes: 30 }),
+      estimatedArrivalAt: T0.add({ minutes: 55 }),
+      lateMinutes: 25,
+      reportedAt: T0.add({ minutes: 5 }),
+    };
+    const late = delayBooking(booking, delay)!;
+    expect(await value(market, () => repository.save(market, late, 1))).toBe('saved');
+    const read = () =>
+      value(market, () => repository.findBySellerOrder(market, booking.sellerOrderId));
+    expect(await read()).toEqual(late);
+    const [listed] = await value(market, () =>
+      repository.progressOfSellerOrders(market, [booking.sellerOrderId]),
+    );
+    expect(listed).toMatchObject({ sellerId: booking.sellerId, delay });
+
+    const delivered = advanceBooking(
+      late,
+      {
+        progress: 'delivered',
+        carrierStatus: 'DELIVERED',
+        proof: {
+          method: 'pin',
+          deliveredAt: T0.add({ minutes: 50 }),
+          attempt: 2,
+          temperatureCelsius: -18.5,
+        },
+      },
+      T0.add({ minutes: 51 }),
+    )!;
+    expect(await value(market, () => repository.save(market, delivered, 2))).toBe('saved');
+    expect(await read()).toEqual(delivered);
+  });
+
+  it('refuses half a delay, a proof before delivery and values out of range', async () => {
+    const open = fresh();
+    const done = { ...fresh(), progress: 'delivered' as const };
+    for (const booking of [open, done]) {
+      await value(market, () => repository.insert(market, booking));
+    }
+    const set = (id: string, assignments: string) =>
+      sql.query(`UPDATE shipping.carrier_bookings SET ${assignments} WHERE id = $1`, [id]).then(
+        () => 'allowed',
+        (error: { code?: string }) => error.code,
+      );
+    const whole = (minutes: number) =>
+      `due_at = now(), estimated_arrival_at = now(), delayed_at = now(), late_minutes = ${minutes}`;
+    expect(await set(open.id, 'due_at = now()')).toBe(CHECK);
+    expect(await set(open.id, whole(-1))).toBe(CHECK);
+    expect(await set(open.id, whole(25))).toBe('allowed');
+    expect(await set(open.id, 'proof_attempt = 1')).toBe(CHECK);
+    expect(await set(done.id, "proof_method = 'pin'")).toBe(CHECK);
+    expect(await set(done.id, "proof_attempt = 1, proof_method = 'signature'")).toBe(CHECK);
+    expect(await set(done.id, 'proof_attempt = 1, proof_temperature_c = 200')).toBe(CHECK);
+    expect(await set(done.id, "proof_attempt = 1, proof_method = 'photo'")).toBe('allowed');
   });
 
   it('finds a booking by the fleet and its reference in its Market only', async () => {

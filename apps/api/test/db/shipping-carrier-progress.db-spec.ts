@@ -27,7 +27,7 @@ import { ownerTestDatabaseUrl } from './test-database';
 
 // The carrier progress read of the admin Shipments list (shipping.carrier_bookings) on
 // PostgreSQL, as the application role, in both Market fixtures: ONE statement that selects only
-// the six progress columns (never the carrier reference or the tracking link), scoped to the
+// the progress and delay columns (never the carrier reference or the tracking link), scoped to the
 // caller's Market, and a plan that probes the unique (market_id, seller_order_id) index with both
 // columns in its Index Cond on a seeded volume of 100,000 bookings over two Markets (Mojtaba M1,
 // M2). The volume rows carry their own carrier status and are removed after the file.
@@ -122,7 +122,7 @@ describe.each(TEST_MARKETS)('carrier progress read in market %s (database)', (co
     return booking.sellerOrderId;
   };
 
-  it("reads only the six progress columns, in the caller's Market only", async () => {
+  it("reads only the progress and delay columns, in the caller's Market only", async () => {
     const mine = await stored(market, { pod: true });
     const shared = await stored(market, { carrierStatus: 'MINE' });
     await stored(other, { sellerOrderId: shared, carrierStatus: 'THEIRS' });
@@ -137,9 +137,11 @@ describe.each(TEST_MARKETS)('carrier progress read in market %s (database)', (co
     for (const row of rows) {
       expect(Object.keys(row).sort()).toEqual([
         'carrierStatus',
+        'delay',
         'fleet',
         'podRecordedAt',
         'progress',
+        'sellerId',
         'sellerOrderId',
         'updatedAt',
       ]);

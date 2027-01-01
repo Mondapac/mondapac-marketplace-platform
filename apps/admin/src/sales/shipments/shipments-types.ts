@@ -2,6 +2,7 @@
 // admin-shipment-list.dto.ts) and the list's own state. One row per seller order of a paid order.
 
 import type { OrderCustomer, Money } from '../../orders/types.ts';
+import type { DeliveryDelay } from '../../shared/delivery-delay.ts';
 import { isDatePreset, type DatePreset } from '../date-presets.ts';
 import type { SearchScope } from './shipments-search.ts';
 
@@ -129,6 +130,8 @@ export interface CarrierProgress {
   readonly carrierStatus: string | null;
   readonly updatedAt: string;
   readonly proofOfDelivery: boolean;
+  /** Set while the courier is late; null (or absent, an older API) otherwise. */
+  readonly delay?: DeliveryDelay | null;
   /** Seller text. */
   readonly fleet: string;
 }

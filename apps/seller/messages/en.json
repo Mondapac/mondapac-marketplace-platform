@@ -4650,6 +4650,7 @@
     "copy-id": "Copy order reference",
     "copy-id-done": "Order reference copied.",
     "copy-id-failed": "Could not copy. Select the reference in the title instead.",
+    "late": "The courier is running late. New expected time: {when}.",
     "back": "Back to orders",
     "not-given": "Not given",
     "columns": {

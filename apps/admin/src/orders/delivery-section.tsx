@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { formatMoney } from '../pricing/format.ts';
 import { known } from '../sellers/format.ts';
+import { formatInstantInZone } from '../shared/format.ts';
+import { numberFormat } from '../shared/intl.ts';
 import { useInstant, useShortInstant } from '../shared/panel-zone.tsx';
 import {
   courierSteps,
@@ -79,6 +81,7 @@ export function DeliverySection({
         : problem
           ? { tone: 'attention' as const, text: t('status.needs-courier') }
           : { tone: 'neutral' as const, text: t('status.no-courier') };
+  const late = isLate(detail);
   const line =
     detail === null
       ? kind === 'unavailable'
@@ -99,6 +102,7 @@ export function DeliverySection({
       <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
         <span className="font-semibold">{t('title')}</span>
         <Badge tone={status.tone}>{status.text}</Badge>
+        {late ? <Badge tone="attention">{t('courier.late')}</Badge> : null}
         {line === null ? null : (
           <span className="min-w-0 text-sm text-fg-muted [overflow-wrap:anywhere]">{line}</span>
         )}
@@ -121,6 +125,12 @@ export function DeliverySection({
     </details>
   );
 }
+
+/** The fleet said it will be late and the delivery is not over. */
+const isLate = (detail: PartDelivery | null): boolean =>
+  detail !== null &&
+  (detail.delay ?? null) !== null &&
+  (detail.progress === 'booked' || detail.progress === 'picked-up');
 
 function fleetName(code: string, t: ReturnType<typeof useTranslations>): string {
   return FLEETS.some((fleet) => fleet === code) ? t(`fleet.${known(code, FLEETS)}`) : code;
@@ -163,7 +173,22 @@ function CourierCard({ detail }: { readonly detail: PartDelivery }) {
   const statusOf = useCourierStatus();
   const instant = useInstant();
   const t = useTranslations('orders.delivery');
+  const locale = useLocale();
   const tracking = safeTrackingUrl(detail.trackingUrl);
+  const delay = detail.delay ?? null;
+  const proof = detail.proof ?? null;
+  const inZone = (iso: string, zone: string) => formatInstantInZone(iso, locale, zone);
+  const proofWord = (): string => {
+    if (proof === null) {
+      return detail.proofOfDelivery ? t('courier.proof-yes') : t('courier.proof-none');
+    }
+    const method = proof.method === null ? 'none' : known(proof.method, ['pin', 'photo']);
+    const word =
+      method === 'unknown' ? t('courier.proof-yes') : t(`courier.proof-method.${method}`);
+    return proof.recordedAt === null
+      ? word
+      : t('courier.proof-at', { method: word, when: instant(proof.recordedAt) });
+  };
   const rows: readonly DataListRow[] = [
     { label: t('courier.fleet'), value: fleetName(detail.fleet, t) },
     {
@@ -181,10 +206,32 @@ function CourierCard({ detail }: { readonly detail: PartDelivery }) {
     ...(detail.lastPolledAt === null
       ? []
       : [{ label: t('courier.polled'), value: instant(detail.lastPolledAt) }]),
-    {
-      label: t('courier.proof'),
-      value: detail.proofOfDelivery ? t('courier.proof-yes') : t('courier.proof-none'),
-    },
+    ...(delay === null
+      ? []
+      : [
+          { label: t('courier.due'), value: inZone(delay.dueAt, delay.zone) },
+          {
+            label: t(isLate(detail) ? 'courier.new-time' : 'courier.last-new-time'),
+            value: t('courier.late-by', {
+              when: inZone(delay.estimatedArrivalAt, delay.zone),
+              minutes: delay.lateMinutes,
+            }),
+          },
+        ]),
+    { label: t('courier.proof'), value: proofWord() },
+    ...(proof === null
+      ? []
+      : [{ label: t('courier.attempt'), value: numberFormat(locale, {}).format(proof.attempt) }]),
+    ...(proof === null || proof.temperatureCelsius === null
+      ? []
+      : [
+          {
+            label: t('courier.temperature'),
+            value: t('courier.celsius', {
+              degrees: numberFormat(locale, {}).format(proof.temperatureCelsius),
+            }),
+          },
+        ]),
     {
       label: t('courier.tracking'),
       value:

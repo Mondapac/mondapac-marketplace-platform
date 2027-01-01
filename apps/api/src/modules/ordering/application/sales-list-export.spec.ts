@@ -347,6 +347,7 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
       carrierStatus: 'PICKED_UP',
       updatedAt: T0.add({ minutes: 5 }),
       proofOfDelivery: false,
+      delay: null,
       fleet: 'acme',
     });
 
@@ -503,6 +504,7 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
       carrierStatus: null,
       updatedAt: T0,
       proofOfDelivery: false,
+      delay: null,
       fleet: 'acme',
     });
     const first = await exportShipments.execute(context, { columns: 'carrierProgress' });
@@ -532,6 +534,7 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
         carrierStatus: status,
         updatedAt: T0,
         proofOfDelivery: false,
+        delay: null,
         fleet: 'acme',
       });
       return row;

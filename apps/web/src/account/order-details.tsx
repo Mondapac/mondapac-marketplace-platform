@@ -232,6 +232,19 @@ export function OrderDetails({
               </a>
             </p>
           )}
+          {part.delay === undefined ? null : (
+            <p className="ac-note" role="status">
+              <Icon name="clock" />
+              <span>
+                {t('order.late', {
+                  when: isolate(
+                    formatDeadline(part.delay.expectedAt, locale, part.delay.zone),
+                    locale,
+                  ),
+                })}
+              </span>
+            </p>
+          )}
           {part.collectBy === undefined || marketTimezone === null ? null : (
             <p className="ac-note">
               <Icon name="clock" />

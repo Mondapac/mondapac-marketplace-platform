@@ -1,7 +1,7 @@
 ---
 title: Orders, cancel and refund
 description: What a buyer sees of an order, until when they can cancel, and how money goes back.
-reviewed: 2026-12-30
+reviewed: 2027-01-01
 sidebar:
   order: 4
 covers:
@@ -70,7 +70,7 @@ The team decides it in the admin panel, not the store. Refunds must be on for th
 
 | The buyer says | Check | Do |
 | --- | --- | --- |
-| "It is late" | The status of the part, and the courier if one has it | Tell the buyer where it is. If the store missed its time, the platform cancels and refunds by itself |
+| "It is late" | The status of the part, and the courier if one has it. If the courier told us, the page of the order says the new expected time | Tell the buyer where it is. If the store missed its time, the platform cancels and refunds by itself |
 | "It did not arrive" | Does the order say **Delivered**? Ask where the driver usually leaves things | Ask the courier. If it is lost, refund with **Not received** and choose **Platform**, when the store is not at fault |
 | "I got the wrong product" | The items of the part, and a photo | Refund with **Wrong item**, and tell the store |
 | "Something is missing or broken" | Which product, how many, and a photo | Refund that item only |

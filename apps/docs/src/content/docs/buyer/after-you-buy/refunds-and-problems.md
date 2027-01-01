@@ -1,7 +1,7 @@
 ---
 title: Refunds and problems
 description: Tell us what went wrong with an order, and know when and how your money comes back.
-reviewed: 2026-12-30
+reviewed: 2027-01-01
 sidebar:
   order: 3
 covers:

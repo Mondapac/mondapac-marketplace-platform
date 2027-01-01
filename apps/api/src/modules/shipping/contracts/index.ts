@@ -50,6 +50,7 @@ export {
   SHIPPING_EVENTS,
 } from '../domain/events';
 export type { CarrierProgressView } from '../domain/carrier-progress';
+export type { DeliveryDelayView, HandoverProof } from '../domain/delivery-delay';
 export type { DeliveryCostView } from '../domain/delivery-cost';
 export type { AdminCarrierDetailView, AdminFleetCost } from '../domain/admin-carrier-detail';
 export {

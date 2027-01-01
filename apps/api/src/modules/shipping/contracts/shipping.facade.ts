@@ -2,6 +2,7 @@ import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { AdminCarrierDetailView } from '../domain/admin-carrier-detail';
 import type { CarrierProgressView } from '../domain/carrier-progress';
+import type { DeliveryDelayView } from '../domain/delivery-delay';
 import type { DeliveryCostView } from '../domain/delivery-cost';
 import type { PricedDelivery } from '../domain/delivery-margin';
 import type { DeliveryGoods } from '../domain/delivery-parcel';
@@ -385,12 +386,28 @@ export interface ShippingFacade {
   ): Promise<Result<ReadonlyMap<string, string>, ShippingFailure>>;
 
   /**
+   * The seller orders of one order that their courier will bring late, keyed by seller order id,
+   * with when each was due, when it is now expected and the delivery's zone: for the buyer's own
+   * order page and the seller's. One on time, over, or without a carrier delivery is absent. Rule
+   * `own-resources`: `ordering` asks under the customer's or the seller's own context for ids it
+   * has just read as theirs; shipping refuses any other actor and answers nothing for a booking of
+   * another order or another seller. Not exposed over HTTP. A failed read is
+   * `shipping.unavailable`: the page shows no delay.
+   */
+  deliveryDelays(
+    context: CallContext,
+    orderId: string,
+    sellerOrderIds: readonly string[],
+  ): Promise<Result<ReadonlyMap<string, DeliveryDelayView>, ShippingFailure>>;
+
+  /**
    * Where the real-time carrier deliveries of some seller orders stand, for an admin list (the
    * Shipments list's carrier progress), keyed by seller order id. Each value holds exactly
    * `fleet` (the fleet that holds the booking), `progress`, `carrierStatus` (the carrier's last
    * raw code, or null when it is not of the shape `^[A-Za-z0-9][A-Za-z0-9_.-]{0,59}$`), `updatedAt` (when
-   * the PLATFORM recorded the last change of progress or status, not the carrier's event time)
-   * and `proofOfDelivery`. Never the carrier reference or the tracking link. A seller order
+   * the PLATFORM recorded the last change of progress or status, not the carrier's event time),
+   * `proofOfDelivery` and `delay` (the fleet will be late, with the new time and its zone). Never
+   * the carrier reference or the tracking link. A seller order
    * without a carrier booking, or of another Market, is absent. Duplicates are removed; more
    * than {@link MAX_CARRIER_PROGRESS_IDS} distinct ids, or one that is not an id, is
    * `validation.failed`. Rule `permissions [shipping.carrier-delivery.view]` under the admin's
@@ -420,7 +437,8 @@ export interface ShippingFacade {
   /**
    * The courier and fleet cost of ONE seller order's carrier delivery, for the delivery section
    * of the admin order page: the fleet, progress, the carrier's raw status code, the carrier
-   * reference and tracking link, whether proof of delivery exists, when the platform recorded the
+   * reference and tracking link, whether proof of delivery exists and its method, a
+   * delay with the new time, when the platform recorded the
    * last change, and (when another fleet than the charged one holds the booking) what the
    * platform absorbs against the Market's cap, plus the fees fleets charged the platform. A
    * seller order without a booking, or of another Market, answers `null`. Rule `permissions
