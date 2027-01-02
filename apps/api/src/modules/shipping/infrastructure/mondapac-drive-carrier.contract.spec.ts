@@ -47,6 +47,7 @@ type Scripted = { readonly status: number; readonly body?: unknown } | 'hang';
 /** The top-level fields of Drive's strict `createDeliveryBody` (its delivery.schemas.ts). */
 const DRIVE_BOOKING_FIELDS: ReadonlySet<string> = new Set([
   'externalReference',
+  'displayReference',
   'pickup',
   'dropoff',
   'expectedTotal',
@@ -137,6 +138,9 @@ class FakeDrive {
         breakdown: { base: '700', distance: '550', coldChain: '0', scheduledDiscount: '0' },
         total: { amount: '1250', currency: String(market) === 'ZZ' ? 'JPY' : 'AUD' },
         tax: { amount: '114', currency: String(market) === 'ZZ' ? 'JPY' : 'AUD' },
+        expiresAt: '2026-10-24T10:10:00.000Z',
+        pickupEtaMinutes: body.mode === 'scheduled' ? null : 15,
+        dropoffEtaMinutes: body.mode === 'scheduled' ? null : 37,
       });
     }
     const read = /^\/delivery\/deliveries\/([0-9a-f-]{36})$/.exec(req.url ?? '');
@@ -256,7 +260,7 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
     mode: configured.mode,
   };
 
-  it('quotes with the two postcodes only, reads only the total, and refuses a bad total', async () => {
+  it('quotes with the two postcodes only, reads the total, estimate and expiry, and refuses a bad total', async () => {
     drive.script.push({ status: 200, body: { total: { amount: '12.50', currency: 'AUD' } } });
     expect(await carrier.quote(market, quote)).toEqual({
       ok: false,
@@ -272,8 +276,8 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
       ok: true,
       value: {
         price: { amount: 1250n, currency: code === 'ZZ' ? 'JPY' : 'AUD' },
-        etaMinutes: null,
-        expiresAt: null,
+        etaMinutes: configured.mode === 'scheduled' ? null : 37,
+        expiresAt: Temporal.Instant.from('2026-10-24T10:10:00Z'),
       },
     });
     expect(drive.seen[0]).toMatchObject({
@@ -314,7 +318,7 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
 
   it('tells Drive what it knows of the order: ready, the buyer’s language and what was paid', async () => {
     expect((await carrier.book(market, request)).ok).toBe(true);
-    for (const field of ['prepMinutes', 'checkoutFee']) {
+    for (const field of ['prepMinutes', 'checkoutFee', 'displayReference']) {
       expect(drive.seen[0]!.body).not.toHaveProperty(field);
     }
     expect(drive.seen[0]!.body.dropoff).not.toHaveProperty('language');
@@ -325,11 +329,13 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
       ready: true,
       dropoffLanguage: 'fa',
       buyerPaid: { amount: 0n, currency: 'AUD' },
+      displayReference: 'MP-7K3D-9QXA-2',
     };
     expect((await carrier.book(market, told)).ok).toBe(true);
     expect(drive.seen[0]!.body).toMatchObject({
       prepMinutes: 0,
       checkoutFee: '0',
+      displayReference: 'MP-7K3D-9QXA-2',
       dropoff: { language: 'fa' },
     });
     expect(drive.seen[0]!.body.pickup).not.toHaveProperty('language');
@@ -340,6 +346,12 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
       expect((await carrier.book(market, { ...request, dropoffLanguage })).ok).toBe(true);
     }
     for (const seen of drive.seen) expect(seen.body.dropoff).not.toHaveProperty('language');
+
+    drive.seen.length = 0;
+    for (const displayReference of ['', 'x'.repeat(33), 'Ali Reza', 'MP/1']) {
+      expect((await carrier.book(market, { ...request, displayReference })).ok).toBe(true);
+    }
+    for (const seen of drive.seen) expect(seen.body).not.toHaveProperty('displayReference');
   });
 
   it('signals that the parcel is ready, and reads a late signal as a refusal', async () => {
@@ -609,6 +621,46 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
     expect(keyless.fleet).toBe('mondapac_drive');
   });
 
+  it('never takes dangerous goods, also when a fleet entry of the Market forgets them', () => {
+    expect(carrier.capabilities(market)!.prohibitedClasses).toEqual(['hazardous-materials']);
+    const entry = {
+      enabled: true,
+      serviceAreas: [...configured.serviceAreas],
+      outsideCityAreasOnly: false,
+      methods: ['instant'],
+      temperatures: ['ambient'],
+      maxItemWeightGrams: null,
+      maxItems: null,
+      maxOrderValueMinor: null,
+      prohibitedClasses: ['alcohol'],
+    } as unknown as ReturnType<ConfigCarrierPolicy['fleetEntry']>;
+    class ListedDrivePolicy extends LocalDrivePolicy {
+      override fleetEntry() {
+        return entry;
+      }
+    }
+    const listed = new MondapacDriveCarrier(
+      new ListedDrivePolicy(() => drive.url),
+      new DriveHttpClient(new CircuitBreaker(clock)),
+      clock,
+    );
+    expect(listed.capabilities(market)).toMatchObject({
+      methods: ['instant'],
+      prohibitedClasses: ['alcohol', 'hazardous-materials'],
+    });
+  });
+
+  it('asks again once the quote it kept is past Drive’s own expiry', async () => {
+    const body = { total: { amount: '990', currency: 'AUD' }, expiresAt: '2026-10-24T10:01:00Z' };
+    drive.script.push({ status: 200, body });
+    await carrier.quote(market, quote);
+    await carrier.quote(market, quote);
+    expect(drive.seen).toHaveLength(1);
+    clock.advance(Temporal.Duration.from({ seconds: 60 }));
+    await carrier.quote(market, quote);
+    expect(drive.seen).toHaveLength(2);
+  });
+
   it('answers unauthorized to a 401 or 403 without retrying, on every call', async () => {
     for (const status of [401, 403]) {
       drive.seen.length = 0;
@@ -657,7 +709,7 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
       status: 200,
       body: {
         total: { amount: '990', currency: 'AUD' },
-        etaMinutes: 45,
+        dropoffEtaMinutes: 45,
         expiresAt: '2026-10-24T10:15:00Z',
       },
     });

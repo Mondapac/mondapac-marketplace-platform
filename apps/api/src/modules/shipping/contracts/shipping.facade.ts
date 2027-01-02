@@ -53,6 +53,8 @@ export interface CarrierDeliveryRequest {
   readonly ready?: boolean;
   /** What the buyer paid for this delivery, net of discounts, in minor units of the Market currency. */
   readonly buyerPaidMinor?: number;
+  /** The seller order's number as the buyer sees it, for the fleet's messages to the buyer. */
+  readonly displayReference?: string;
   /**
    * The fleet the buyer was quoted and charged for and its price (the seller order's frozen
    * quote), when there is one. The router tries that fleet first; when it books another, the

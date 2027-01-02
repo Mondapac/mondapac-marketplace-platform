@@ -21,6 +21,7 @@ const STATUS = /^[A-Z][A-Z_]{1,39}$/;
 const AMOUNT = /^(0|[1-9][0-9]{0,15})$/;
 const CURRENCY = /^[A-Z]{3}$/;
 /** What Drive takes as `dropoff.language`: a language, an optional script and an optional region. */
+const DISPLAY_REFERENCE = /^[A-Za-z0-9_#-]{1,32}$/;
 const LANGUAGE = /^(?=.{2,12}$)[a-z]{2,3}(-[a-z]{4})?(-([a-z]{2}|[0-9]{3}))?$/iu;
 
 /**
@@ -82,7 +83,8 @@ function quoteOf(body: unknown): CarrierQuote | null {
   if (!isObject(body)) return null;
   const price = moneyOf(body.total);
   if (price === null) return null;
-  const eta = body.etaMinutes;
+  // Minutes until the drop-off; null for a scheduled trip, whose window is the promise.
+  const eta = body.dropoffEtaMinutes;
   const expires = typeof body.expiresAt === 'string' ? body.expiresAt : null;
   let expiresAt: Temporal.Instant | null = null;
   if (expires !== null) {
@@ -163,6 +165,10 @@ export class MondapacDriveCarrier implements CarrierGateway {
       '/delivery/deliveries',
       {
         externalReference: request.externalReference,
+        // What Drive's SMS and tracking page show instead of our id; one Drive would refuse is left out.
+        ...(request.displayReference != null && DISPLAY_REFERENCE.test(request.displayReference)
+          ? { displayReference: request.displayReference }
+          : {}),
         pickup: stopBody(request.pickup),
         dropoff: {
           ...stopBody(request.dropoff),
@@ -209,7 +215,14 @@ export class MondapacDriveCarrier implements CarrierGateway {
     const key = `${market.marketId}|${JSON.stringify(body)}`;
     const now = this.clock.now().epochMilliseconds;
     const cached = this.#quotes.get(key);
-    if (cached !== undefined && now - cached.at < QUOTE_CACHE_MS) return ok(cached.quote);
+    if (
+      cached !== undefined &&
+      now - cached.at < QUOTE_CACHE_MS &&
+      // Drive's own validity is a setting of Drive's and may be shorter than the cache.
+      (cached.quote.expiresAt === null || cached.quote.expiresAt.epochMilliseconds > now)
+    ) {
+      return ok(cached.quote);
+    }
     const answer = await this.http.post(target.endpoint, '/delivery/quotes', body, 'quote');
     if (!answer.ok) return err(failureOf(answer.error));
     const quote = quoteOf(answer.value.body);

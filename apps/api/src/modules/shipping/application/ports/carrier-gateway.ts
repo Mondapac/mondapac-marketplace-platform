@@ -44,6 +44,8 @@ export interface CarrierBookingRequest {
   readonly dropoffLanguage?: string | null;
   /** What the buyer paid for the delivery, for a fleet that settles against it; null: unknown. */
   readonly buyerPaid?: Money | null;
+  /** The order number the buyer knows, for the fleet's messages and tracking page; null: none. */
+  readonly displayReference?: string | null;
 }
 
 /**

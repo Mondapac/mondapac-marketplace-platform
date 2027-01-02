@@ -13,6 +13,7 @@ import {
   type OrderState,
   type SellerOrder,
 } from '../domain/order';
+import { formatSellerOrderReference } from '../domain/order-reference';
 import { refundedInFull } from '../domain/refund';
 import type { CarrierDeliveryRequest } from '../../shipping';
 import type { OrderingDependencies } from './checkout-flow';
@@ -96,6 +97,7 @@ export function carrierRequestOf(
       language,
     },
     ready: sellerOrder.readyAt !== null,
+    displayReference: formatSellerOrderReference(order.reference, sellerOrder.position),
     buyerPaidMinor: Number(
       sellerOrder.shipping -
         sellerOrder.shippingDiscount +
