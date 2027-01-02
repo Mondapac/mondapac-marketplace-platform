@@ -11,7 +11,9 @@ import type {
 } from '../contracts/shipping.facade';
 import {
   advanceBooking,
+  delayBooking,
   newBooking,
+  openDelay,
   progressOfFleetStatus,
   safeTrackingUrl,
   type CarrierBooking,
@@ -21,6 +23,7 @@ import { parseCarrierStop } from '../domain/carrier-stop';
 import { auditCode, CarrierAttemptCleared } from '../domain/audit';
 import { parseDriveWebhook, toFleetStatus } from '../domain/drive-webhook-event';
 import { MAX_PARCEL_GRAMS, MAX_PARCEL_LITRES } from '../domain/delivery-parcel';
+import { delayView, type DeliveryDelayView } from '../domain/delivery-delay';
 import { assessFallback } from '../domain/delivery-fallback';
 import { CarrierDeliveryProgressed, DeliveryFallbackOverCap } from '../domain/events';
 import { isFleetCode, TEMPERATURES, type FleetCode, type FleetNeed } from '../domain/fleet';
@@ -33,6 +36,7 @@ import {
   serviceAreaOrUnreadable,
   UNREADABLE,
 } from './fleet-router';
+import { deliveryZones } from './delivery-zones';
 import type { CarrierBookingRequest, CarrierGateway } from './ports/carrier-gateway';
 import type { OpenAttempt } from './ports/carrier-booking.repository';
 import type { DeliveryFallbackRecord } from './ports/fleet-ledger.repository';
@@ -712,6 +716,73 @@ export async function readTrackingLinks(
 }
 
 /**
+ * `delivery-delays`: the seller orders of one order whose courier will be late, with the new time,
+ * for the buyer's own order page and the seller's. A customer or a seller asks; a delay is answered
+ * only when the booking belongs to that order and, for a seller, to that seller. A delivery that is
+ * on time, over, or without a courier is absent. Nothing else of the booking leaves.
+ */
+export async function readDeliveryDelays(
+  deps: ShippingDependencies,
+  context: CallContext,
+  input: { readonly orderId: unknown; readonly sellerOrderIds: unknown },
+): Promise<
+  Result<
+    ReadonlyMap<string, DeliveryDelayView>,
+    | { readonly code: 'access.denied' }
+    | { readonly code: 'validation.failed' }
+    | { readonly code: 'shipping.unavailable' }
+  >
+> {
+  const { actor, market } = context;
+  if (
+    actor.kind !== 'authenticated' ||
+    (actor.population !== 'customer' && actor.population !== 'seller')
+  ) {
+    return err({ code: 'access.denied' });
+  }
+  const orderId = idOf<'Order'>(input?.orderId);
+  const raw = input?.sellerOrderIds;
+  if (orderId === null || !Array.isArray(raw) || raw.length > MAX_TRACKING_LINKS) {
+    return err({ code: 'validation.failed' });
+  }
+  const ids: Id<'SellerOrder'>[] = [];
+  for (const value of raw as unknown[]) {
+    const id = idOf<'SellerOrder'>(value);
+    if (id === null) return err({ code: 'validation.failed' });
+    ids.push(id);
+  }
+  const found = await deps.unitOfWork.run(
+    market,
+    async () => {
+      const late: CarrierBooking[] = [];
+      for (const id of ids) {
+        const booking = await deps.bookings.findBySellerOrder(market, id);
+        if (booking === null || booking.orderId !== orderId) continue;
+        if (actor.population === 'seller' && booking.sellerId !== actor.sellerId) continue;
+        if (openDelay(booking) !== null) late.push(booking);
+      }
+      return ok(late);
+    },
+    { readOnly: true },
+  );
+  if (!found.ok) return err({ code: 'shipping.unavailable' });
+  const zoneOf = await deliveryZones(
+    deps,
+    context,
+    found.value.map((booking) => booking.sellerId),
+  );
+  return ok(
+    new Map(
+      found.value.flatMap((booking) =>
+        booking.delay === null
+          ? []
+          : [[booking.sellerOrderId, delayView(booking.delay, zoneOf(booking.sellerId))] as const],
+      ),
+    ),
+  );
+}
+
+/**
  * `signal-carrier-ready`: the seller has the parcel ready, so the fleet that holds the delivery is
  * told, while it still waits for its pickup. A fleet without such a signal, and a refusal (picked up
  * meanwhile, or unknown there), is `not-needed`: the delivery goes on as it is. Stores nothing.
@@ -875,7 +946,8 @@ async function recordSignatureFailure(
  * `receive-carrier-webhook`: the signature is checked on the raw bytes (HMAC with timestamp,
  * within the replay window) before anything is read. A status event is taken once by its id
  * (`shipping.carrier_events`), in the same unit as the booking change and its event, so a
- * repeat changes nothing. Progress only moves forward (`advanceBooking`).
+ * repeat changes nothing. Progress only moves forward (`advanceBooking`). A delay event goes the
+ * same way and changes the delay only (`delayBooking`): never a status, and no event of ours.
  */
 export async function receiveCarrierWebhook(
   deps: ShippingDependencies,
@@ -895,16 +967,13 @@ export async function receiveCarrierWebhook(
     await recordSignatureFailure(deps, context, input.clientAddress ?? null);
     return err({ code: 'shipping.signature-invalid' });
   }
-  const parsed = parseDriveWebhook(input.payload);
+  const now = deps.clock.now();
+  const parsed = parseDriveWebhook(input.payload, now);
   if (parsed.kind === 'invalid') return err({ code: 'validation.failed' });
   if (parsed.kind === 'other') return ok('ignored');
   const event = parsed.event;
   if (event.marketId !== market.marketId) return err({ code: 'shipping.event-refused' });
-  // The common status first (Drive's words stop here); an unknown word is taken and ignored.
-  const fleetStatus = toFleetStatus(event.status);
-  const progress = fleetStatus === null ? null : progressOfFleetStatus(fleetStatus);
   const sellerOrderId = event.externalReference as Id<'SellerOrder'>;
-  const now = deps.clock.now();
 
   return deps.unitOfWork.run<ReceiveWebhookOutcome, ReceiveWebhookFailure>(market, async () => {
     const booking = await deps.bookings.findBySellerOrder(market, sellerOrderId);
@@ -918,9 +987,25 @@ export async function receiveCarrierWebhook(
       receivedAt: now,
     });
     if (taken === 'duplicate') return ok('duplicate');
-    // A status this version does not know yet is taken (so it is not sent again) and ignored.
-    if (progress === null) return ok('ignored');
-    const advanced = advanceBooking(booking, { progress, carrierStatus: event.status }, now);
+    let advanced: CarrierBooking | null;
+    if (parsed.kind === 'delayed') {
+      advanced = delayBooking(booking, parsed.event.delay);
+    } else {
+      // The common status first (Drive's words stop here).
+      const { status, proof } = parsed.event;
+      const fleetStatus = toFleetStatus(status);
+      // A status this version does not know yet is taken (so it is not sent again) and ignored.
+      if (fleetStatus === null) return ok('ignored');
+      advanced = advanceBooking(
+        booking,
+        {
+          progress: progressOfFleetStatus(fleetStatus),
+          carrierStatus: status,
+          ...(proof === null ? {} : { proof }),
+        },
+        now,
+      );
+    }
     if (advanced === null) return ok('unchanged');
     if ((await deps.bookings.save(market, advanced, booking.version)) !== 'saved') {
       // A concurrent event moved it: commit nothing, the carrier sends this one again.

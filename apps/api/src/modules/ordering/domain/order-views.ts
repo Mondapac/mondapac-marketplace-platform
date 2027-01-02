@@ -1,3 +1,4 @@
+import type { DeliveryDelayView } from './delivery-delay';
 import { money as makeMoney } from '@mondapac/shared-kernel';
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type { DeliveryAttention, DeliveryMethod } from './delivery-method';
@@ -161,6 +162,17 @@ export interface OwnOrderView extends OrderView {
    * reach (the page then shows no link).
    */
   readonly trackingLinks: readonly OwnTrackingLinkView[];
+  /**
+   * The parts their courier will bring late, with the new time. Empty when none is late or shipping
+   * was out of reach.
+   */
+  readonly deliveryDelays: readonly OwnDeliveryDelayView[];
+}
+
+/** One late part, in the buyer's own view of an order. */
+export interface OwnDeliveryDelayView extends DeliveryDelayView {
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly sellerId: Id<'Seller'>;
 }
 
 /** One shipped part's tracking link, in the buyer's own view of an order. */
@@ -302,6 +314,8 @@ export interface LabelledSellerOrderShipView extends LabelledSellerOrderDetailVi
    * automatic cancel is off.
    */
   readonly collectBy: Temporal.Instant | null;
+  /** The courier will be late, with the new time; null when on time, over or unknown. */
+  readonly deliveryDelay: DeliveryDelayView | null;
 }
 
 /** The seller's paid seller orders per fulfilment step, whatever the page or filter. */

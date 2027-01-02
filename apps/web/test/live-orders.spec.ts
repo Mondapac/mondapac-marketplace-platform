@@ -598,3 +598,33 @@ describe('order tab counts', () => {
     expect(orderTabCountsOf({ all: '9', inProgress: 4, delivered: 3, cancelled: 2 })).toBeNull();
   });
 });
+
+describe('a late delivery', () => {
+  const delay = {
+    sellerId: SELLER_B.toUpperCase(),
+    estimatedArrivalAt: '2026-10-21T05:10:00Z',
+    zone: 'Australia/Brisbane',
+  };
+  const partOf = (extra: object, at = 1) =>
+    accountOrderOf(orderBody('AUD', { deliveryDelays: [extra] }), LABELS)?.parts[at];
+
+  it('shows the new time with the zone of the delivery on an open part only', () => {
+    expect(partOf(delay)?.delay).toEqual({
+      expectedAt: '2026-10-21T05:10:00Z',
+      zone: 'Australia/Brisbane',
+    });
+    // The other part is delivered.
+    expect(partOf({ ...delay, sellerId: SELLER }, 0)?.delay).toBeUndefined();
+  });
+
+  it.each([
+    ['no time', { estimatedArrivalAt: null }],
+    ['a time that does not exist', { estimatedArrivalAt: '2026-13-45T99:00:00Z' }],
+    ['an unknown zone', { zone: 'Mars/Base' }],
+    ['no seller', { sellerId: 4 }],
+  ])('still shows the order, without the delay, for %s', (_label, bad) => {
+    const part = partOf({ ...delay, ...bad });
+    expect(part?.reference).toBe('MP-7K3D-9QXA-2');
+    expect(part?.delay).toBeUndefined();
+  });
+});

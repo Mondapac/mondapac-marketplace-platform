@@ -38,6 +38,7 @@ export class FacadeCarrierProgressReader implements CarrierProgressReader {
         carrierStatus: value.carrierStatus,
         updatedAt: value.updatedAt,
         proofOfDelivery: value.proofOfDelivery,
+        delay: value.delay,
         fleet: value.fleet,
       });
     }

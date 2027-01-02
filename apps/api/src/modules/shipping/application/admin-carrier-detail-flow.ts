@@ -4,6 +4,7 @@ import {
   adminCarrierDetailView,
   type AdminCarrierDetailView,
 } from '../domain/admin-carrier-detail';
+import { deliveryZones } from './delivery-zones';
 import type { ShippingDependencies } from './shipping-dependencies';
 
 export type AdminCarrierDetailFailure =
@@ -18,7 +19,7 @@ export type AdminCarrierDetailFailure =
  * case's rule.
  */
 export async function readAdminCarrierDetail(
-  deps: Pick<ShippingDependencies, 'unitOfWork' | 'bookings' | 'ledger'>,
+  deps: Pick<ShippingDependencies, 'unitOfWork' | 'bookings' | 'ledger' | 'pickups' | 'policy'>,
   context: CallContext,
   input: { readonly sellerOrderId: unknown },
 ): Promise<Result<AdminCarrierDetailView | null, AdminCarrierDetailFailure>> {
@@ -36,10 +37,14 @@ export async function readAdminCarrierDetail(
         deps.ledger.findFallback(market, sellerOrderId),
         deps.ledger.feesTotalOf(market, sellerOrderId),
       ]);
-      return ok(adminCarrierDetailView(booking, fallback, fees));
+      return ok({ booking, fallback, fees });
     },
     { readOnly: true },
   );
   if (!read.ok) return err({ code: 'shipping.unavailable' });
-  return ok(read.value);
+  if (read.value === null) return ok(null);
+  const { booking, fallback, fees } = read.value;
+  const late = booking.delay === null ? [] : [booking.sellerId];
+  const zoneOf = await deliveryZones(deps, context, late);
+  return ok(adminCarrierDetailView(booking, fallback, fees, zoneOf(booking.sellerId)));
 }

@@ -1,6 +1,7 @@
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 import { safeTrackingUrl, type CarrierBooking, type CarrierProgress } from './carrier-booking';
 import { shownCarrierStatus } from './carrier-progress';
+import { delayView, type DeliveryDelayView, type HandoverProof } from './delivery-delay';
 
 // What an admin sees of one seller order's carrier delivery on the order page: the courier card
 // and the fleet-cost card of the delivery section. Pure rules only. The carrier reference and the
@@ -48,6 +49,10 @@ export interface AdminCarrierDetailView {
   /** A plain https link, or null when the fleet gave none. */
   readonly trackingUrl: string | null;
   readonly proofOfDelivery: boolean;
+  /** How it was handed over, when the fleet says so (never the PIN or the photo itself). */
+  readonly proof: (HandoverProof & { readonly recordedAt: Temporal.Instant | null }) | null;
+  /** The fleet's last word that it will be (or was) late; kept once the delivery is over. */
+  readonly delay: DeliveryDelayView | null;
   /** When the carrier accepted the booking. */
   readonly bookedAt: Temporal.Instant;
   /** When the PLATFORM recorded the last change of progress or status. */
@@ -64,6 +69,7 @@ export function adminCarrierDetailView(
   booking: CarrierBooking,
   fallback: FallbackRecord | null,
   feesPaid: Money | null,
+  zone: string,
 ): AdminCarrierDetailView {
   return {
     sellerOrderId: booking.sellerOrderId,
@@ -74,6 +80,8 @@ export function adminCarrierDetailView(
     // Checked again here: whatever a fleet adapter stored, an admin screen gets a plain https link.
     trackingUrl: safeTrackingUrl(booking.trackingUrl),
     proofOfDelivery: booking.podRecordedAt !== null,
+    proof: booking.proof === null ? null : { ...booking.proof, recordedAt: booking.podRecordedAt },
+    delay: booking.delay === null ? null : delayView(booking.delay, zone),
     bookedAt: booking.createdAt,
     updatedAt: booking.updatedAt,
     lastPolledAt: booking.polledAt,

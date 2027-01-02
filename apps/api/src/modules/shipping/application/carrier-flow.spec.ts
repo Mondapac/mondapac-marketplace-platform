@@ -41,6 +41,8 @@ import { ClearCarrierAttempt } from './use-cases/clear-carrier-attempt.use-case'
 import { BookCarrierDelivery } from './use-cases/book-carrier-delivery.use-case';
 import { CancelCarrierDelivery } from './use-cases/cancel-carrier-delivery.use-case';
 import { SignalCarrierReady } from './use-cases/signal-carrier-ready.use-case';
+import type { CarrierBooking } from '../domain/carrier-booking';
+import { DeliveryDelays } from './use-cases/delivery-delays.use-case';
 import { CarrierTrackingLinks } from './use-cases/carrier-tracking-links.use-case';
 import { CarrierShipmentQuery } from './use-cases/carrier-shipment.use-case';
 import { ReceiveCarrierWebhook } from './use-cases/receive-carrier-webhook.use-case';
@@ -499,6 +501,8 @@ describe.each([
     const webhook = (
       status: string,
       overrides: { eventId?: string; marketId?: string; deliveryId?: string; type?: string } = {},
+      data: Record<string, unknown> = {},
+      occurredAt = T0,
     ) => {
       n += 1;
       const payload = new TextEncoder().encode(
@@ -507,12 +511,13 @@ describe.each([
             overrides.eventId ??
             `01990000-0000-7000-8000-${(0xe000 + n).toString(16).padStart(12, '0')}`,
           type: overrides.type ?? 'delivery.status-changed',
-          occurredAt: T0.toString(),
+          occurredAt: occurredAt.toString(),
           marketId: overrides.marketId ?? code,
           data: {
             deliveryId: overrides.deliveryId ?? DELIVERY,
             externalReference: SELLER_ORDER,
             status,
+            ...data,
           },
         }),
       );
@@ -559,6 +564,143 @@ describe.each([
           progress: 'delivered',
         }),
       );
+    });
+
+    const dueAt = T0.add({ minutes: 30 });
+    const delayed = (
+      lateMinutes: number,
+      occurredAt = T0,
+      overrides: Parameters<typeof webhook>[1] = {},
+    ) =>
+      webhook(
+        'DELAYED',
+        { type: 'delivery.delayed', ...overrides },
+        {
+          dueAt: dueAt.toString(),
+          estimatedArrivalAt: dueAt.add({ minutes: lateMinutes }).toString(),
+          lateMinutes,
+        },
+        occurredAt,
+      );
+    const stored = () => [...bookings.rows.values()][0]!;
+
+    it('keeps the newest delay of an open delivery, moves nothing and announces nothing', async () => {
+      clock.advance(Temporal.Duration.from({ minutes: 10 }));
+      const first = delayed(25, T0.add({ minutes: 2 }));
+      expect(await receive(first)).toEqual(ok('applied'));
+      expect(await receive(first)).toEqual(ok('duplicate'));
+      // An earlier prediction that arrives later.
+      expect(await receive(delayed(10, T0.add({ minutes: 1 })))).toEqual(ok('unchanged'));
+      expect(stored()).toMatchObject({
+        progress: 'booked',
+        carrierStatus: 'SCHEDULED',
+        version: 2,
+        delay: { dueAt, estimatedArrivalAt: dueAt.add({ minutes: 25 }), lateMinutes: 25 },
+      });
+      expect(await receive(webhook('PICKED_UP'))).toEqual(ok('applied'));
+      expect(stored().delay?.lateMinutes).toBe(25);
+      expect(await receive(delayed(40, T0.add({ minutes: 9 })))).toEqual(ok('applied'));
+      expect(stored()).toMatchObject({ progress: 'picked-up', delay: { lateMinutes: 40 } });
+      expect(written.map((e) => e.aggregateVersion)).toEqual([3]);
+    });
+
+    it.each(['DELIVERED', 'DELIVERY_FAILED', 'CANCELLED'])(
+      'changes nothing for a delay that arrives after %s',
+      async (status) => {
+        await receive(webhook(status));
+        const before = stored();
+        expect(await receive(delayed(25))).toEqual(ok('unchanged'));
+        expect(stored()).toEqual(before);
+      },
+    );
+
+    it("refuses a delay of another Market, another delivery or another fleet's booking", async () => {
+      const refused = err({ code: 'shipping.event-refused' });
+      expect(await receive(delayed(25, T0, { marketId: code === 'AU' ? 'ZZ' : 'AU' }))).toEqual(
+        refused,
+      );
+      expect(
+        await receive(delayed(25, T0, { deliveryId: '01990000-0000-7000-8000-0000000000d9' })),
+      ).toEqual(refused);
+      const [[key, row]] = [...bookings.rows.entries()] as [[string, CarrierBooking]];
+      bookings.rows.set(key, { ...row, fleet: 'uber_direct' });
+      expect(await receive(delayed(25))).toEqual(refused);
+      expect(stored().delay).toBeNull();
+      const bad = webhook('DELAYED', { type: 'delivery.delayed' });
+      expect(await receive(bad)).toEqual(err({ code: 'validation.failed' }));
+      const signed = delayed(25);
+      expect(await receive({ ...signed, signature: signed.signature.replace(/.$/, 'g') })).toEqual(
+        err({ code: 'shipping.signature-invalid' }),
+      );
+    });
+
+    it('commits nothing of a delay when another event moved the booking meanwhile', async () => {
+      bookings.save = () => Promise.resolve('conflict' as const);
+      await expect(receive(delayed(25))).rejects.toThrow('changed meanwhile');
+    });
+
+    it('stores how it was handed over, and delivers without a proof it cannot read', async () => {
+      const proof = {
+        method: 'photo',
+        deliveredAt: T0.add({ seconds: 10 }).toString(),
+        attempt: 1,
+        temperatureCelsius: 4.2,
+      };
+      const open = stored();
+      expect(await receive(webhook('DELIVERED', {}, { proof }))).toEqual(ok('applied'));
+      expect(stored()).toMatchObject({
+        progress: 'delivered',
+        podRecordedAt: T0.add({ seconds: 10 }),
+        proof: { method: 'photo', attempt: 1, temperatureCelsius: 4.2 },
+      });
+      bookings.rows.set([...bookings.rows.keys()][0]!, open);
+      expect(
+        await receive(webhook('DELIVERED', {}, { proof: { ...proof, method: 'signature' } })),
+      ).toEqual(ok('applied'));
+      expect(stored()).toMatchObject({ progress: 'delivered', podRecordedAt: null, proof: null });
+    });
+
+    it("tells a delay to the order's buyer and to its seller only, in the delivery's zone", async () => {
+      await receive(delayed(25));
+      pickups.zones = ok(new Map([[SELLER, 'Pacific/Chatham']]));
+      const as = (population: 'customer' | 'seller' | 'admin', sellerId = SELLER) =>
+        testCallContext(
+          market,
+          testAuthenticatedActor(market, {
+            population,
+            accountId: id<'Account'>(0x63),
+            sessionId: id<'Session'>(0x64),
+            sellerId: population === 'seller' ? sellerId : null,
+          }),
+          'carrier-0006-abcd',
+        );
+      const ask = (
+        context: CallContext,
+        orderId: unknown = ORDER,
+        ids: unknown = [SELLER_ORDER, SELLER_ORDER_2],
+      ) => new DeliveryDelays(gate, deps).execute(context, { orderId, sellerOrderIds: ids });
+      const estimatedArrivalAt = dueAt.add({ minutes: 25 });
+      const told = (zone: string) =>
+        ok(new Map([[SELLER_ORDER, { dueAt, estimatedArrivalAt, lateMinutes: 25, zone }]]));
+
+      expect(await ask(as('customer'))).toEqual(told('Pacific/Chatham'));
+      expect(await ask(as('seller'))).toEqual(told('Pacific/Chatham'));
+      pickups.zones = err({ code: 'pickup.unavailable' });
+      expect(await ask(as('customer'))).toEqual(told(markets.get(market.marketId).timezone));
+
+      expect(await ask(as('seller', id<'Seller'>(0x52)))).toEqual(ok(new Map()));
+      expect(await ask(as('customer'), id<'Order'>(0x0b))).toEqual(ok(new Map()));
+      for (const context of [as('admin'), system]) {
+        expect(await ask(context)).toMatchObject({ ok: false, error: { code: 'access.denied' } });
+      }
+      for (const bad of [['nope'], 'x', Array.from({ length: 51 }, () => SELLER_ORDER)]) {
+        expect(await ask(as('customer'), ORDER, bad)).toMatchObject({
+          ok: false,
+          error: { code: 'validation.failed' },
+        });
+      }
+      await receive(webhook('DELIVERED'));
+      expect(await ask(as('customer'))).toEqual(ok(new Map()));
     });
 
     it('maps a failed or returned delivery to an exception', async () => {

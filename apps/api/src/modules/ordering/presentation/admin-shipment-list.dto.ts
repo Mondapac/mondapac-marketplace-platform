@@ -7,6 +7,7 @@ import {
 } from '../domain/admin-shipment-list';
 import { DELIVERY_METHODS } from '../domain/delivery-method';
 import { CANCEL_KINDS, REJECT_REASONS } from '../domain/order';
+import { DeliveryDelayBody, deliveryDelayBody } from './delivery-delay.dto';
 import { moneyBody } from './http-answers';
 import { MoneyView, OrderCustomerBody } from './orders.dto';
 
@@ -42,6 +43,12 @@ export class ShipmentCarrierProgressBody {
   updatedAt!: string;
   @ApiProperty({ description: 'Whether the fleet reported proof of delivery.' })
   proofOfDelivery!: boolean;
+  @ApiProperty({
+    type: DeliveryDelayBody,
+    nullable: true,
+    description: 'The fleet said it will be late; null when on time or once the delivery is over.',
+  })
+  delay!: DeliveryDelayBody | null;
   @ApiProperty({
     description:
       "The fleet that holds the booking (shipping's code); it may differ from the row's quoted " +
@@ -328,6 +335,10 @@ export function shipmentListPageBody(page: ShipmentListPage): ShipmentListPageBo
               carrierStatus: row.carrierProgress.carrierStatus,
               updatedAt: row.carrierProgress.updatedAt.toString(),
               proofOfDelivery: row.carrierProgress.proofOfDelivery,
+              delay:
+                row.carrierProgress.delay === null
+                  ? null
+                  : deliveryDelayBody(row.carrierProgress.delay),
               fleet: row.carrierProgress.fleet,
             },
       collectBy: instant(row.collectBy),

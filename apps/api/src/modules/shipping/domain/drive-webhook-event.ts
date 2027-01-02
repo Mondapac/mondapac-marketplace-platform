@@ -6,10 +6,15 @@
 //     "data": { "deliveryId": "<uuid>", "externalReference": "<seller order uuid>",
 //               "status": "PICKED_UP", "previousStatus": "AT_PICKUP", "reason": "<code>" } }
 //
-// The three types (`delivery.booked`, `delivery.status-changed`, `delivery.cancelled`) all carry
-// the delivery's status after the change, which is all the marketplace reads. Pure: the signature
-// is checked on the raw bytes before this runs. Nothing else of the body is read.
+// Three types (`delivery.booked`, `delivery.status-changed`, `delivery.cancelled`) carry the
+// delivery's status after the change; a change to DELIVERED also carries `proof`
+// (`{ method: "pin" | "photo" | null, deliveredAt, attempt, temperatureCelsius | null }`).
+// `delivery.delayed` carries `dueAt`, `estimatedArrivalAt` and `lateMinutes` instead; its status
+// `DELAYED` is not a status of the delivery and is not read. Pure: the signature is checked on the
+// raw bytes before this runs. Nothing else of the body is read.
 
+import { Temporal } from '@mondapac/shared-kernel';
+import { PROOF_METHODS, type DeliveryDelay, type HandoverProof } from './delivery-delay';
 import type { FleetDeliveryStatus } from './fleet';
 
 /** The webhook types that carry a delivery status. */
@@ -19,16 +24,31 @@ export const DRIVE_DELIVERY_EVENTS: readonly string[] = [
   'delivery.cancelled',
 ];
 
-export interface DriveStatusChanged {
+/** The webhook type of a delivery predicted late. Drive sends it only to a subscription naming it. */
+export const DRIVE_DELAY_EVENT = 'delivery.delayed';
+
+interface DriveDeliveryEvent {
   readonly eventId: string;
   readonly marketId: string;
   readonly deliveryId: string;
   readonly externalReference: string;
+}
+
+export type DriveProof = HandoverProof & { readonly deliveredAt: Temporal.Instant };
+
+export interface DriveStatusChanged extends DriveDeliveryEvent {
   readonly status: string;
+  /** Only of a DELIVERED status, and only when it can be read. */
+  readonly proof: DriveProof | null;
+}
+
+export interface DriveDelayed extends DriveDeliveryEvent {
+  readonly delay: DeliveryDelay;
 }
 
 export type ParsedDriveWebhook =
   | { readonly kind: 'delivery'; readonly event: DriveStatusChanged }
+  | { readonly kind: 'delayed'; readonly event: DriveDelayed }
   /** Another event type: acknowledged and dropped. */
   | { readonly kind: 'other' }
   | { readonly kind: 'invalid' };
@@ -51,14 +71,64 @@ function json(payload: Uint8Array): Record<string, unknown> | null {
   }
 }
 
-/** Reads a signed webhook body. Ids must be lower-case UUIDs; the status an upper-case code. */
-export function parseDriveWebhook(payload: Uint8Array): ParsedDriveWebhook {
+const INSTANT = /^\d{4}-\d{2}-\d{2}T[0-9:.]{5,18}(?:Z|[+-]\d{2}:\d{2})$/;
+/** The longest delay that can be stored, in minutes (about 69 days). */
+const MAX_LATE_MINUTES = 100_000;
+const MAX_ATTEMPT = 1_000;
+const MAX_CELSIUS = 100;
+/** How far from now a time of a delivery may lie. Farther ones may not even fit the database. */
+const MAX_DISTANCE_HOURS = 366 * 24;
+
+/** An instant no farther from `now` than a delivery can be; null otherwise. */
+function instant(value: unknown, now: Temporal.Instant): Temporal.Instant | null {
+  if (typeof value !== 'string' || !INSTANT.test(value)) return null;
+  try {
+    const at = Temporal.Instant.from(value);
+    const limit = { hours: MAX_DISTANCE_HOURS };
+    const near =
+      Temporal.Instant.compare(at, now.subtract(limit)) >= 0 &&
+      Temporal.Instant.compare(at, now.add(limit)) <= 0;
+    return near ? at : null;
+  } catch {
+    return null;
+  }
+}
+
+const wholeIn = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+
+/** The proof of a DELIVERED body; null when absent or malformed, which never refuses the status. */
+function proofOf(value: unknown, now: Temporal.Instant): DriveProof | null {
+  if (!isObject(value)) return null;
+  const method = value.method === null ? null : PROOF_METHODS.find((m) => m === value.method);
+  const deliveredAt = instant(value.deliveredAt, now);
+  const celsius = value.temperatureCelsius ?? null;
+  if (method === undefined || deliveredAt === null || !wholeIn(value.attempt, 1, MAX_ATTEMPT)) {
+    return null;
+  }
+  if (celsius !== null && !(typeof celsius === 'number' && Math.abs(celsius) <= MAX_CELSIUS)) {
+    return null;
+  }
+  return {
+    method,
+    deliveredAt,
+    attempt: value.attempt,
+    temperatureCelsius: celsius === null ? null : Math.round(celsius * 10) / 10,
+  };
+}
+
+/**
+ * Reads a signed webhook body. Ids must be lower-case UUIDs; the status an upper-case code. A delay
+ * stamped later than `now` counts as told now, so a wrong clock cannot shut out the later ones.
+ */
+export function parseDriveWebhook(payload: Uint8Array, now: Temporal.Instant): ParsedDriveWebhook {
   const body = json(payload);
   if (body === null || typeof body.id !== 'string' || !UUID.test(body.id)) {
     return { kind: 'invalid' };
   }
   if (typeof body.type !== 'string' || !TYPE.test(body.type)) return { kind: 'invalid' };
-  if (!DRIVE_DELIVERY_EVENTS.includes(body.type)) return { kind: 'other' };
+  const delayed = body.type === DRIVE_DELAY_EVENT;
+  if (!delayed && !DRIVE_DELIVERY_EVENTS.includes(body.type)) return { kind: 'other' };
   const data = body.data;
   if (
     typeof body.marketId !== 'string' ||
@@ -67,20 +137,43 @@ export function parseDriveWebhook(payload: Uint8Array): ParsedDriveWebhook {
     typeof data.deliveryId !== 'string' ||
     !UUID.test(data.deliveryId) ||
     typeof data.externalReference !== 'string' ||
-    !UUID.test(data.externalReference) ||
-    typeof data.status !== 'string' ||
-    !STATUS.test(data.status)
+    !UUID.test(data.externalReference)
   ) {
     return { kind: 'invalid' };
   }
+  const about: DriveDeliveryEvent = {
+    eventId: body.id,
+    marketId: body.marketId,
+    deliveryId: data.deliveryId,
+    externalReference: data.externalReference,
+  };
+  if (delayed) {
+    const dueAt = instant(data.dueAt, now);
+    const estimatedArrivalAt = instant(data.estimatedArrivalAt, now);
+    const occurredAt = instant(body.occurredAt, now);
+    const { lateMinutes } = data;
+    if (
+      dueAt === null ||
+      estimatedArrivalAt === null ||
+      occurredAt === null ||
+      Temporal.Instant.compare(estimatedArrivalAt, dueAt) < 0 ||
+      !wholeIn(lateMinutes, 0, MAX_LATE_MINUTES)
+    ) {
+      return { kind: 'invalid' };
+    }
+    const reportedAt = Temporal.Instant.compare(occurredAt, now) > 0 ? now : occurredAt;
+    return {
+      kind: 'delayed',
+      event: { ...about, delay: { dueAt, estimatedArrivalAt, lateMinutes, reportedAt } },
+    };
+  }
+  if (typeof data.status !== 'string' || !STATUS.test(data.status)) return { kind: 'invalid' };
   return {
     kind: 'delivery',
     event: {
-      eventId: body.id,
-      marketId: body.marketId,
-      deliveryId: data.deliveryId,
-      externalReference: data.externalReference,
+      ...about,
       status: data.status,
+      proof: data.status === 'DELIVERED' ? proofOf(data.proof, now) : null,
     },
   };
 }

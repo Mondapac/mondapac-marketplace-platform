@@ -1,4 +1,5 @@
 import type { Id, Temporal } from '@mondapac/shared-kernel';
+import type { DeliveryDelay, HandoverProof } from './delivery-delay';
 import type { FleetCode, FleetDeliveryStatus } from './fleet';
 
 // A seller order handed to a real-time carrier (SHP-02/03, Mondapac Drive first): the
@@ -47,6 +48,10 @@ export interface CarrierBooking {
   /** When it was first reported picked up and delivered (set once, by its progress). */
   readonly pickedUpAt: Temporal.Instant | null;
   readonly deliveredAt: Temporal.Instant | null;
+  /** The fleet's last word that it will be late; kept once the delivery is over. */
+  readonly delay: DeliveryDelay | null;
+  /** How it was handed over, when the fleet says so; set with `delivered`. */
+  readonly proof: HandoverProof | null;
   readonly createdAt: Temporal.Instant;
   readonly updatedAt: Temporal.Instant;
 }
@@ -117,6 +122,8 @@ export function advanceBooking(
     readonly carrierStatus: string;
     /** The fleet says a proof of delivery exists (the flag only, never its content). */
     readonly proofOfDelivery?: boolean;
+    /** How and when it was handed over, from a fleet that tells it. */
+    readonly proof?: HandoverProof & { readonly deliveredAt: Temporal.Instant };
   },
   now: Temporal.Instant,
 ): CarrierBooking | null {
@@ -126,18 +133,51 @@ export function advanceBooking(
   if (RANK[to] < RANK[from]) return null;
   if (to === 'cancelled' && RANK[from] >= RANK['picked-up']) return null;
   if (to === from && report.carrierStatus === booking.carrierStatus) return null;
+  const proof = to === 'delivered' ? (report.proof ?? null) : null;
+  // A handover without a PIN or a photo is delivered, but it is no proof.
+  const provedAt =
+    proof !== null && proof.method !== null
+      ? proof.deliveredAt
+      : to === 'delivered' && report.proofOfDelivery === true
+        ? now
+        : null;
   return {
     ...booking,
     progress: to,
     carrierStatus: report.carrierStatus,
-    podRecordedAt:
-      booking.podRecordedAt ?? (to === 'delivered' && report.proofOfDelivery === true ? now : null),
+    podRecordedAt: booking.podRecordedAt ?? provedAt,
+    proof:
+      proof === null
+        ? booking.proof
+        : {
+            method: proof.method,
+            attempt: proof.attempt,
+            temperatureCelsius: proof.temperatureCelsius,
+          },
     pickedUpAt: booking.pickedUpAt ?? (to === 'picked-up' ? now : null),
     deliveredAt: booking.deliveredAt ?? (to === 'delivered' ? now : null),
     version: booking.version + 1,
     updatedAt: now,
   };
 }
+
+/**
+ * The booking after the fleet said it will be late: null when nothing changes. A delivery that is
+ * over (delivered, failed, cancelled) is never late any more, and a prediction not newer than the
+ * stored one is ignored, because webhooks arrive in no order. Progress, status and `updatedAt`
+ * stay: a delay is no change of status.
+ */
+export function delayBooking(booking: CarrierBooking, delay: DeliveryDelay): CarrierBooking | null {
+  if (isFinalProgress(booking.progress)) return null;
+  const known = booking.delay?.reportedAt.epochMilliseconds;
+  if (known !== undefined && delay.reportedAt.epochMilliseconds <= known) return null;
+  return { ...booking, delay, version: booking.version + 1 };
+}
+
+/** The delay of a delivery still on its way; null once it is over. */
+export const openDelay = (
+  booking: Pick<CarrierBooking, 'progress' | 'delay'>,
+): DeliveryDelay | null => (isFinalProgress(booking.progress) ? null : booking.delay);
 
 /** A booking the carrier has just confirmed, at version 1, `booked`. */
 export function newBooking(input: {
@@ -166,6 +206,8 @@ export function newBooking(input: {
     polledAt: null,
     pickedUpAt: null,
     deliveredAt: null,
+    delay: null,
+    proof: null,
     createdAt: input.now,
     updatedAt: input.now,
   };

@@ -482,6 +482,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
       carrierStatus: 'EN_ROUTE',
       updatedAt: T0.add({ minutes: 20 }),
       proofOfDelivery: false,
+      delay: null,
       fleet: 'uber_direct',
     };
     carrierProgress.progress.set(booked.sellerOrderId, progress);
@@ -507,6 +508,35 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
     expect(carrierProgress.calls).toEqual([[booked.sellerOrderId, pickup.sellerOrderId]]);
   });
 
+  it('shows a late delivery of an open part only, whatever its courier last said', async () => {
+    const { list, reader, carrierProgress, context } = setup();
+    const delay = {
+      dueAt: T0,
+      estimatedArrivalAt: T0.add({ minutes: 25 }),
+      lateMinutes: 25,
+      zone: 'Pacific/Chatham',
+    };
+    const open = record({ readyAt: T0, fulfilment: 'shipped' });
+    const delivered = record({ readyAt: T0, fulfilment: 'delivered' });
+    const cancelled = record({ readyAt: T0, cancelledAt: T0 });
+    reader.records = [open, delivered, cancelled];
+    for (const { sellerOrderId } of reader.records) {
+      carrierProgress.progress.set(sellerOrderId, {
+        progress: 'picked-up',
+        carrierStatus: 'PICKED_UP',
+        updatedAt: T0,
+        proofOfDelivery: false,
+        delay,
+        fleet: 'mondapac_drive',
+      });
+    }
+
+    const result = await list.execute(context, {});
+
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.rows.map((row) => row.carrierProgress?.delay)).toEqual([delay, null, null]);
+  });
+
   it('marks the progress not available when denied or failed, and keeps the seller carrier', async () => {
     const { list, reader, labels, carrierProgress, context } = setup();
     const row = record({
@@ -522,6 +552,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
       carrierStatus: 'SCHEDULED',
       updatedAt: T0,
       proofOfDelivery: false,
+      delay: null,
       fleet: 'mondapac_drive',
     });
 

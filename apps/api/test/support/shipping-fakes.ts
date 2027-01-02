@@ -66,11 +66,13 @@ export class MemoryBookings implements CarrierBookingRepository {
       if (b === undefined) continue;
       out.push({
         sellerOrderId: b.sellerOrderId,
+        sellerId: b.sellerId,
         fleet: b.fleet,
         progress: b.progress,
         carrierStatus: b.carrierStatus,
         updatedAt: b.updatedAt,
         podRecordedAt: b.podRecordedAt,
+        delay: b.delay,
       });
     }
     return Promise.resolve(out);

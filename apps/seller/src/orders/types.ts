@@ -145,6 +145,13 @@ export interface SellerOrderView {
   readonly pickup?: PickupStatus | null;
   /** For a ready pickup order not yet collected: when the platform cancels it if nobody comes. */
   readonly collectBy?: string | null;
+  /** The courier will be late, with the new time; null when on time or over; absent on list rows. */
+  readonly deliveryDelay?: {
+    readonly dueAt: string;
+    readonly estimatedArrivalAt: string;
+    readonly lateMinutes: number;
+    readonly zone: string;
+  } | null;
   /** Every refund of this order; absent on list rows. */
   readonly refunds?: readonly SellerOrderRefund[];
   /** Absent on list rows; null while the shop's customer code is not given yet. */

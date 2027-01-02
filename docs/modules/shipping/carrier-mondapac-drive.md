@@ -65,6 +65,10 @@ per-seller settings plug in there). Drive receives the window as `window`
 An unknown status is recorded as taken and changes nothing. A final state is never left, and a
 cancellation after pickup is ignored.
 
+Open before Drive is switched on: Drive can send the courier back to the door after `DELIVERY_FAILED`
+(`PICKED_UP`, then `DELIVERED`). We ignore that second attempt, because `exception` is final here
+(FE-20270101-drive-second-attempt-after-failure).
+
 ## The fee at checkout (delivery quotes)
 
 Owner decision (delivery models, package 5): the buyer pays the fleet quote plus the admin-set
@@ -163,8 +167,9 @@ the format Drive's notifications package emits (Drive `docs/notifications/webhoo
 - The request is accepted when the timestamp is within 300 seconds of now and one `v1` matches
   (constant-time comparison).
 - Body: `{ id (UUID), type, occurredAt, marketId, data: { deliveryId, externalReference, status,
-... } }`. The types `delivery.booked`, `delivery.status-changed` and `delivery.cancelled` are
-  applied; any other type answers 200 and is dropped.
+... } }`. The types `delivery.booked`, `delivery.status-changed`, `delivery.cancelled` and
+  `delivery.delayed` are applied; any other type answers 200 and is dropped. The courier's
+  subscription must name `delivery.delayed`, or no delay ever arrives.
 - Each event is taken once by `id` (`shipping.carrier_events`), in the same unit as the booking
   change and its outbox event.
 - Answers:
@@ -174,6 +179,31 @@ the format Drive's notifications package emits (Drive `docs/notifications/webhoo
   - 404: no booking for the reference yet (Drive retries).
   - 415: not JSON.
   - 503: no secret for the Market.
+
+### A late delivery (`delivery.delayed`)
+
+- Drive sends it when it expects to miss the promised time: `status` is `DELAYED`, with `dueAt`,
+  `estimatedArrivalAt` and `lateMinutes`. It is a kind of event of its own, never a progress: the
+  booking's progress, `carrier_status` and `updated_at` stay as they are and nothing is published.
+- Stored on the booking: `due_at`, `estimated_arrival_at`, `late_minutes` and `delayed_at` (the
+  event's `occurredAt`). The newest prediction counts; an older one that arrives later changes
+  nothing, and so does a delay after the delivery has ended. An `occurredAt` in the future counts as
+  now. A time more than a year away, or an arrival before `dueAt`, answers 400 (in a proof: no proof).
+- Every check of a status event holds here too: signature, Market, a booking of Drive with the same
+  delivery id, each event once, save by version.
+- Shown while the delivery is open, with the new time in the delivery's zone (the seller's operating
+  zone, else the Market's): Shipments and the order page in the admin panel, the seller's order page
+  and the buyer's order page. The admin order page keeps the last expected time after the end.
+- We send the buyer no message about it: Drive sends its own SMS.
+
+### How it was handed over (`data.proof`)
+
+- Optional on a `DELIVERED` event: `{ method: 'pin' | 'photo' | null, deliveredAt, attempt,
+temperatureCelsius }`. Stored as `proof_method`, `proof_attempt` and `proof_temperature_c`.
+- `pod_recorded_at` is set from `deliveredAt` only when there is a `method`: a handover without a PIN
+  or a photo is not a proof.
+- A missing or malformed proof never refuses the delivered status. It is then stored without one.
+- Only the admin order page shows it. The picture itself stays with Drive.
 
 ## Configuration
 
@@ -266,7 +296,7 @@ others (`CarrierGateway`: `fleet`, `capabilities(market)`, `book`, `quote`, `can
   `permissions [shipping.carrier-delivery.view, ordering.order.view]`; the order key is named by its
   string because shipping may not import `ordering`). Answers `AdminCarrierDetailView` or `null`
   when the seller order has no booking: fleet, progress, `carrierStatus` (same shown shape),
-  `carrierReference`, `trackingUrl`, `proofOfDelivery`, `bookedAt`, `updatedAt`, `lastPolledAt`,
+  `carrierReference`, `trackingUrl`, `proofOfDelivery`, `proof`, `delay`, `bookedAt`, `updatedAt`, `lastPolledAt`,
   the fallback `fleetCost` (charged and booked fleet, prices, what the platform absorbs, cap,
   over-cap) and `feesPaid` (sum of `fleet_fees`). One read-only unit: the booking row, the
   `delivery_fallbacks` row and a `groupBy` sum of `fleet_fees`, all by `(market_id,
@@ -278,12 +308,16 @@ sellerOrderIds)` (use case `shipping.carrier-progress-of`, rule `permissions
 [shipping.carrier-delivery.view]`: a plain key of scope `platform`, not protected, held by the Viewer seed role from
   version 36). Ids are deduplicated, then capped at `MAX_CARRIER_PROGRESS_IDS` (100), else
   `validation.failed`. One `findMany` in a read-only unit on the unique
-  `(market_id, seller_order_id)` index, selecting only the seller order id, `fleet`, `progress`,
-  `carrier_status`, `updated_at` and `pod_recorded_at` (never `carrier_reference` or
+  `(market_id, seller_order_id)` index, selecting only the seller order id, the seller id (for the zone), `fleet`, `progress`,
+  `carrier_status`, `updated_at`, `pod_recorded_at` and the four columns of a delay (never `carrier_reference` or
   `tracking_url`). Each answer holds exactly `fleet`, `progress`, `carrierStatus` (null unless it
   matches `^[A-Za-z0-9][A-Za-z0-9_.-]{0,59}$`, so a leading `-` is refused too), `updatedAt` (when the platform recorded the last change of
   progress or status, not the carrier's event time; a poll that changes nothing leaves it) and
-  `proofOfDelivery` (from `pod_recorded_at`).
+  `proofOfDelivery` (from `pod_recorded_at`) and `delay` (only while the delivery is open).
+- **Delays for the buyer and the seller (2027-01-01).** Facade `deliveryDelays(context, { orderId,
+sellerOrderIds })` (use case `shipping.delivery-delays`, own resources, at most 50 ids). It answers the
+  open late deliveries of that order only, and to a seller only its own. Ordering calls it after its
+  own ownership check; when it fails the order page is shown without the delay.
 - `GET /delivery/deliveries/:id` answers the delivery as a booking does, for `status()`.
 - **Assumed Drive fields** (not in Drive's contract yet; read when present, ignored otherwise): `etaMinutes`, `expiresAt` and `trackingUrl`
   in answers. The Drive quote request is unchanged (postcode only).

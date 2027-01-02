@@ -24,6 +24,7 @@ import type {
 } from '../application/use-cases/delivery-quotes.use-case';
 import type { OwnSavings } from '../application/use-cases/view-own-savings.use-case';
 import type { WaitingOrdersView } from '../application/use-cases/seller-view-waiting-orders.use-case';
+import { DeliveryDelayBody, deliveryDelayBody } from './delivery-delay.dto';
 import { moneyBody } from './http-answers';
 
 // Bodies and answers of the ordering routes. Ids, codes, minor-unit strings and instants only.
@@ -710,6 +711,11 @@ export class OwnTrackingLinkBody {
   url!: string;
 }
 
+export class OwnDeliveryDelayBody extends DeliveryDelayBody {
+  @ApiProperty({ format: 'uuid' }) sellerOrderId!: string;
+  @ApiProperty({ format: 'uuid' }) sellerId!: string;
+}
+
 export class OwnOrderBody extends OrderBody {
   @ApiProperty({ type: () => [OwnSellerOrderBody] }) declare sellerOrders: OwnSellerOrderBody[];
 
@@ -749,6 +755,13 @@ export class OwnOrderBody extends OrderBody {
       'when there is none.',
   })
   trackingLinks!: OwnTrackingLinkBody[];
+
+  @ApiProperty({
+    type: [OwnDeliveryDelayBody],
+    description:
+      'The order parts their courier will bring late, with the new time. Empty when none.',
+  })
+  deliveryDelays!: OwnDeliveryDelayBody[];
 }
 
 export class CheckoutRequest {
@@ -1293,6 +1306,12 @@ export class SellerOrderShipBody extends SellerOrderDetailBody {
       'every other order or when the automatic cancel is off.',
   })
   collectBy!: string | null;
+  @ApiProperty({
+    type: DeliveryDelayBody,
+    nullable: true,
+    description: 'The courier said it will be late; null when on time, over or not known.',
+  })
+  deliveryDelay!: DeliveryDelayBody | null;
 }
 
 export class SellerOrderCountsBody {
@@ -1398,6 +1417,7 @@ export const sellerOrderShipBody = (order: LabelledSellerOrderShipView): SellerO
       ? null
       : { attemptsLeft: order.pickup.attemptsLeft, locked: order.pickup.locked },
   collectBy: order.collectBy?.toString() ?? null,
+  deliveryDelay: order.deliveryDelay === null ? null : deliveryDelayBody(order.deliveryDelay),
 });
 
 export const sellerOrderPageBody = (page: SellerOrderListView): SellerOrderPageBody => ({
@@ -1474,6 +1494,11 @@ export const ownOrderBody = (order: LabelledOwnOrderView): OwnOrderBody => ({
     sellerOrderId: link.sellerOrderId,
     sellerId: link.sellerId,
     url: link.url,
+  })),
+  deliveryDelays: order.deliveryDelays.map((delay) => ({
+    sellerOrderId: delay.sellerOrderId,
+    sellerId: delay.sellerId,
+    ...deliveryDelayBody(delay),
   })),
 });
 

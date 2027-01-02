@@ -1,4 +1,4 @@
-import { err, money, parseId, Temporal } from '@mondapac/shared-kernel';
+import { err, money, parseId, Temporal, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   testAuthenticatedActor,
@@ -126,7 +126,16 @@ describe.each(['AU', 'ZZ'] as const)(
       bookings = new MemoryBookings();
       ledger = new MemoryFleetLedger();
       unitOfWork = new FakeUnitOfWork();
-      const deps = { unitOfWork, bookings, ledger } as unknown as ShippingDependencies;
+      const zones = new Map([[id<'Seller'>(0x51), 'Pacific/Chatham']]);
+      const pickups = { zonesOf: () => Promise.resolve(ok(zones)) };
+      const policy = { timeZone: () => 'UTC' };
+      const deps = {
+        unitOfWork,
+        bookings,
+        ledger,
+        pickups,
+        policy,
+      } as unknown as ShippingDependencies;
       const detail = new AdminCarrierDetail(createUseCaseGate(markets, check), deps);
       facade = new ShippingFacadeImplementation({ detail } as unknown as ShippingFacadeUseCases);
     });
@@ -137,7 +146,9 @@ describe.each(['AU', 'ZZ'] as const)(
     const book = (
       m: MarketContext,
       sellerOrderId: Id<'SellerOrder'>,
-      fields: { fleet?: FleetCode; progress?: CarrierProgress; carrierStatus?: string } = {},
+      fields: { fleet?: FleetCode; progress?: CarrierProgress; carrierStatus?: string } & Partial<
+        Pick<CarrierBooking, 'delay' | 'proof'>
+      > = {},
     ) => {
       const booking: CarrierBooking = {
         id: id<'CarrierBooking'>(0xb000 + bookings.rows.size),
@@ -151,6 +162,8 @@ describe.each(['AU', 'ZZ'] as const)(
         version: 1,
         trackingUrl: 'https://track.example/abc',
         podRecordedAt: null,
+        delay: fields.delay ?? null,
+        proof: fields.proof ?? null,
         polledAt: T0.add({ minutes: 45 }),
         createdAt: T0,
         pickedUpAt: null,
@@ -159,6 +172,22 @@ describe.each(['AU', 'ZZ'] as const)(
       };
       bookings.rows.set(`${m.marketId}|${sellerOrderId}`, booking);
     };
+
+    it('keeps the delay and how it was handed over after the delivery', async () => {
+      const dueAt = T0.add({ hours: 1 });
+      const estimatedArrivalAt = T0.add({ hours: 2 });
+      book(market, SO1, {
+        progress: 'delivered',
+        delay: { dueAt, estimatedArrivalAt, lateMinutes: 60, reportedAt: T0 },
+        proof: { method: null, attempt: 2, temperatureCelsius: -3.5 },
+      });
+      const answer = await facade.adminCarrierDetail(admin, SO1);
+      expect(answer.ok && answer.value).toMatchObject({
+        proofOfDelivery: false,
+        proof: { method: null, attempt: 2, temperatureCelsius: -3.5, recordedAt: null },
+        delay: { dueAt, estimatedArrivalAt, lateMinutes: 60, zone: 'Pacific/Chatham' },
+      });
+    });
 
     it('declares the shipping key and the order key as its rule', () => {
       expect(AdminCarrierDetail.access.rule).toEqual({
@@ -185,6 +214,8 @@ describe.each(['AU', 'ZZ'] as const)(
         carrierReference: `REF-${SO1}`,
         trackingUrl: 'https://track.example/abc',
         proofOfDelivery: false,
+        proof: null,
+        delay: null,
         bookedAt: T0,
         updatedAt: T0.add({ minutes: 10 }),
         fleetCost: null,

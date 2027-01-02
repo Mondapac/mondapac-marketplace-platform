@@ -1677,6 +1677,36 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
   });
 
   describe('order reads', () => {
+    it('tells the buyer the new time of a late delivery', async () => {
+      const mine = customer();
+      const order = orders.rows.get(body(await checkout(mine)).orderId)!;
+      const part = { ...order.sellerOrders[0]!, acceptedAt: START };
+      orders.rows.set(order.id, { ...order, status: 'confirmed', sellerOrders: [part] });
+      shipping.delays.set(part.id, {
+        dueAt: START,
+        estimatedArrivalAt: START.add({ minutes: 25 }),
+        lateMinutes: 25,
+        zone: 'Pacific/Chatham',
+      });
+
+      const own = await http()
+        .get(`/orders/${order.id}`)
+        .set({ 'x-market-id': code, cookie: mine.cookie });
+
+      expect(own.status).toBe(200);
+      expect(own.body).toMatchObject({
+        deliveryDelays: [
+          {
+            sellerId: SELLER,
+            dueAt: START.toString(),
+            estimatedArrivalAt: START.add({ minutes: 25 }).toString(),
+            lateMinutes: 25,
+            zone: 'Pacific/Chatham',
+          },
+        ],
+      });
+    });
+
     it("shows a customer their own orders and answers another's order as unknown", async () => {
       const mine = customer();
       const theirs = customer(OTHER_CUSTOMER, 2);
@@ -2002,6 +2032,12 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         carrierStatus: 'EN_ROUTE',
         updatedAt: START,
         proofOfDelivery: false,
+        delay: {
+          dueAt: START,
+          estimatedArrivalAt: START.add({ minutes: 25 }),
+          lateMinutes: 25,
+          zone: 'Pacific/Chatham',
+        },
       });
       shipping.carrierProgress.set(id<'SellerOrder'>(0x5fff), {
         fleet: 'uber_direct',
@@ -2009,6 +2045,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         carrierStatus: 'DELIVERED',
         updatedAt: START,
         proofOfDelivery: true,
+        delay: null,
       });
 
       const paged = await http()
@@ -2049,6 +2086,12 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
               carrierStatus: 'EN_ROUTE',
               updatedAt: START.toString(),
               proofOfDelivery: false,
+              delay: {
+                dueAt: START.toString(),
+                estimatedArrivalAt: START.add({ minutes: 25 }).toString(),
+                lateMinutes: 25,
+                zone: 'Pacific/Chatham',
+              },
               fleet: 'uber_direct',
             },
           },

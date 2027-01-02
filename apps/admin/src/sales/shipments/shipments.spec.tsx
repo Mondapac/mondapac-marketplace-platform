@@ -1828,7 +1828,9 @@ describe('Shipments export column ids', () => {
 
 describe('Shipments carrier progress column', () => {
   const KEY = 'mp:admin:AU:acc-1:shipments-columns';
-  const progress = (over: Partial<NonNullable<ShipmentRow['carrierProgress']>> = {}) => ({
+  const progress = (
+    over: Partial<NonNullable<ShipmentRow['carrierProgress']>> = {},
+  ): NonNullable<ShipmentRow['carrierProgress']> => ({
     progress: 'booked',
     carrierStatus: null,
     updatedAt: '2026-11-16T14:30:00.000Z',
@@ -1857,6 +1859,21 @@ describe('Shipments carrier progress column', () => {
       'carrier',
       'carrierProgress',
     ]);
+  });
+
+  it("shows a late delivery with its new time on the delivery's own clock", async () => {
+    turnOn();
+    const delay = {
+      dueAt: '2026-11-16T15:00:00.000Z',
+      estimatedArrivalAt: '2026-11-16T15:25:00.000Z',
+      lateMinutes: 25,
+      zone: 'Pacific/Chatham',
+    };
+    serve(() => pageWith(progress({ delay })));
+    mount();
+    await screen.findByText('Cedar Lane Halal Meats');
+    expect(within(cellOf()).getByText('Late')).toBeTruthy();
+    expect(within(cellOf()).getByText(/^Expected .*5:10/)).toBeTruthy();
   });
 
   it('is in the picker after Carrier and tracking, and not in the default table', async () => {

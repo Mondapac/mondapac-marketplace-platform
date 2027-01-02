@@ -217,3 +217,55 @@ describe('DeliverySection', () => {
     expect(section()?.open).toBe(true);
   });
 });
+
+describe('a late delivery and how it was handed over', () => {
+  const delay = {
+    dueAt: '2026-12-04T02:00:00.000Z',
+    estimatedArrivalAt: '2026-12-04T02:25:00.000Z',
+    lateMinutes: 25,
+    zone: 'Pacific/Chatham',
+  };
+  const valueOf = (label: string) => screen.queryByText(label)?.nextElementSibling?.textContent;
+
+  it("marks an open late delivery and shows both times on the delivery's own clock", () => {
+    show({ delivery: answer(detail({ delay })) });
+    expect(screen.getByText('Late')).toBeTruthy();
+    expect(valueOf('Was due')).toMatch(/3:45/);
+    expect(valueOf('New expected time')).toMatch(/4:10.*\(25 minutes late\)/);
+  });
+
+  it('keeps the last news after the end, without the mark', () => {
+    show({ delivery: answer(detail({ delay, progress: 'delivered' })) });
+    expect(screen.queryByText('Late')).toBeNull();
+    expect(valueOf('Last expected time')).toMatch(/4:10/);
+    cleanup();
+    // Delivered by hand, before the courier says so.
+    const over = part({ fulfilment: 'delivered' });
+    show({ part: over, delivery: answer(detail({ delay })) });
+    expect(screen.queryByText('Late')).toBeNull();
+  });
+
+  it('says how it was handed over, the attempt and the temperature', () => {
+    const proof = {
+      method: 'photo',
+      recordedAt: '2026-12-04T02:20:00.000Z',
+      attempt: 2,
+      temperatureCelsius: 3.5,
+    };
+    show({ delivery: answer(detail({ progress: 'delivered', proofOfDelivery: true, proof })) });
+    expect(valueOf('Proof of delivery')).toMatch(/^Photo · /);
+    expect(valueOf('Delivery attempt')).toBe('2');
+    expect(valueOf('Temperature at the door')).toBe('3.5 °C');
+    cleanup();
+    show({
+      delivery: answer(
+        detail({
+          progress: 'delivered',
+          proof: { method: null, recordedAt: null, attempt: 1, temperatureCelsius: null },
+        }),
+      ),
+    });
+    expect(valueOf('Proof of delivery')).toBe('Handed over without a PIN or photo');
+    expect(screen.queryByText('Temperature at the door')).toBeNull();
+  });
+});

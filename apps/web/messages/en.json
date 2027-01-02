@@ -542,6 +542,7 @@
       "delivered-on": "Delivered {date}",
       "collected-on": "Collected {date}",
       "collect-by": "Please collect it by {when}. After that we cancel this part and refund you in full.",
+      "late": "This delivery is running late. New expected time: {when}.",
       "cancelled-part": "Cancelled",
       "awaiting-note": "{seller} has to accept this order first. If it does not answer in time, the order is cancelled and you are refunded in full.",
       "cancel-part": "Cancel this part",

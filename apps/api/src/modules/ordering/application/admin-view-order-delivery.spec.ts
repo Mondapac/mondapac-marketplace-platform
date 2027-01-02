@@ -40,6 +40,8 @@ const detail = (sellerOrderId: Id<'SellerOrder'>): AdminCarrierDetailView => ({
   carrierReference: 'del_8f3',
   trackingUrl: 'https://track.example/x',
   proofOfDelivery: false,
+  proof: null,
+  delay: null,
   bookedAt: T0,
   updatedAt: T0.add({ minutes: 30 }),
   lastPolledAt: null,

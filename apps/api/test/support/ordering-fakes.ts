@@ -187,6 +187,7 @@ import type {
   AdminCarrierDetailView,
   CarrierProgressView,
   DeliveryCostView,
+  DeliveryDelayView,
 } from '../../src/modules/shipping';
 import type {
   CarrierProgressAnswer,
@@ -2263,6 +2264,21 @@ export class FakeShipping implements ShippingFacade {
         ),
       ),
     );
+  }
+  /** The delay of each seller order id; `delaysDown` makes the read fail. */
+  delays = new Map<string, DeliveryDelayView>();
+  delaysDown = false;
+  /** Each `deliveryDelays` call: who asked, about which order and parts. */
+  delayReads: { population: string | null; orderId: string; ids: readonly string[] }[] = [];
+  deliveryDelays(
+    c: CallContext,
+    orderId: string,
+    ids: readonly string[],
+  ): Promise<Result<ReadonlyMap<string, DeliveryDelayView>, ShippingFailure>> {
+    const population = c.actor.kind === 'authenticated' ? c.actor.population : null;
+    this.delayReads.push({ population, orderId, ids });
+    if (this.delaysDown) return Promise.resolve(err({ code: 'shipping.unavailable' }));
+    return Promise.resolve(ok(new Map([...this.delays].filter(([id]) => ids.includes(id)))));
   }
   /** The seller order ids `signalCarrierReady` was asked for, and its answer. */
   readySignals: string[] = [];

@@ -1,7 +1,7 @@
 ---
 title: Track or cancel an order
 description: See where each part of your order is, cancel a part in time, and buy the same things again.
-reviewed: 2026-12-30
+reviewed: 2027-01-01
 sidebar:
   order: 2
 covers:
@@ -36,6 +36,8 @@ The page of an order shows what you bought, what you paid, and how far each stor
 | **Declined by the seller, refunded** | The store could not supply it | Nothing. Your money is on its way back |
 | **Cancelled** | You or Mondapac cancelled this part | Nothing. If you paid, your money is on its way back |
 | **Not fulfilled in time, refunded** | The store did not answer or was not ready in time, or a pickup was not collected | Nothing. Your money is on its way back |
+
+If the courier is late and tells us, the new expected time stands at that part of the order. This is off by default today.
 
 We also send you an email at each important step.
 

@@ -40,6 +40,7 @@ describe.each(['AU', 'ZZ'] as const)('carrier progress through the facade in mar
     carrierStatus: 'DELIVERED',
     updatedAt: T0,
     proofOfDelivery: true,
+    delay: null,
   };
 
   it('asks once with distinct ids, maps the five fields and ignores an id not asked', async () => {
@@ -63,6 +64,7 @@ describe.each(['AU', 'ZZ'] as const)('carrier progress through the facade in mar
           carrierStatus: 'DELIVERED',
           updatedAt: T0,
           proofOfDelivery: true,
+          delay: null,
           fleet: 'doordash_drive',
         },
       ],

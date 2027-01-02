@@ -1,5 +1,6 @@
 import { isOrderReference, isPartReference } from './order-reference.ts';
 import { unitKey, type Departments } from '../cart/live-cart.ts';
+import { isTimeZone } from '../format/instant.ts';
 import type { PhotoUrl } from '../storefront/photos.ts';
 import type {
   DeliveryMethod,
@@ -232,6 +233,16 @@ export function accountOrderOf(
       deadlines.set(entry.sellerId.toLowerCase(), collectBy);
     }
   }
+  // The parts their courier will bring late (`deliveryDelays[]`), by seller id.
+  const delays = new Map<string, NonNullable<OrderPart['delay']>>();
+  for (const entry of Array.isArray(body.deliveryDelays) ? body.deliveryDelays : []) {
+    if (!isRecord(entry) || typeof entry.sellerId !== 'string') continue;
+    const expectedAt = instantOf(entry.estimatedArrivalAt);
+    if (expectedAt === undefined || Number.isNaN(Date.parse(expectedAt))) continue;
+    if (isTimeZone(entry.zone)) {
+      delays.set(entry.sellerId.toLowerCase(), { expectedAt, zone: entry.zone });
+    }
+  }
   const parts: OrderPart[] = [];
   for (const seller of body.sellerOrders) {
     if (!isRecord(seller) || !Array.isArray(seller.lines)) return null;
@@ -274,6 +285,8 @@ export function accountOrderOf(
     const pickup = waiting ? codes.get(sellerId.toLowerCase()) : undefined;
     const collectBy = waiting ? deadlines.get(sellerId.toLowerCase()) : undefined;
     const trackingUrl = tracking.get(sellerId.toLowerCase());
+    const over = status === 'delivered' || status === 'cancelled' || status === 'rejected';
+    const delay = over || status === 'expired' ? undefined : delays.get(sellerId.toLowerCase());
     parts.push({
       sellerId,
       ...(sellerOrderId === undefined ? {} : { sellerOrderId }),
@@ -291,6 +304,7 @@ export function accountOrderOf(
       ...(pickup === undefined ? {} : { pickup }),
       ...(collectBy === undefined ? {} : { collectBy }),
       ...(trackingUrl === undefined ? {} : { trackingUrl }),
+      ...(delay === undefined ? {} : { delay }),
       lines: lines as OrderLine[],
     });
   }

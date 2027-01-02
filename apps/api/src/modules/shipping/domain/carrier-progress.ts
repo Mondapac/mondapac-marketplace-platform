@@ -1,20 +1,24 @@
 import type { Id, Temporal } from '@mondapac/shared-kernel';
-import type { CarrierProgress } from './carrier-booking';
+import { openDelay, type CarrierProgress } from './carrier-booking';
+import { delayView, type DeliveryDelay, type DeliveryDelayView } from './delivery-delay';
 import type { FleetCode } from './fleet';
 
 // Where a seller order's real-time carrier delivery stands, for an admin list (the Shipments
-// list's carrier progress column). Pure rules only. The read takes five columns of a booking and
+// list's carrier progress column). Pure rules only. The read takes ten columns of a booking and
 // never the carrier reference or the tracking link: a fleet's tracking page shows the drop-off
 // and the courier, and the reference is a lookup key at the fleet.
 
 /** The columns the progress read selects from `shipping.carrier_bookings`, and nothing else. */
 export interface CarrierProgressRecord {
   readonly sellerOrderId: Id<'SellerOrder'>;
+  /** For the zone of the delivery. */
+  readonly sellerId: Id<'Seller'>;
   readonly fleet: FleetCode;
   readonly progress: CarrierProgress;
   readonly carrierStatus: string;
   readonly updatedAt: Temporal.Instant;
   readonly podRecordedAt: Temporal.Instant | null;
+  readonly delay: DeliveryDelay | null;
 }
 
 /** What shipping answers about one seller order's carrier delivery. */
@@ -34,6 +38,8 @@ export interface CarrierProgressView {
   readonly updatedAt: Temporal.Instant;
   /** Whether the fleet reported proof of delivery (the photo, signature or name is never kept). */
   readonly proofOfDelivery: boolean;
+  /** The fleet will be late, with the new time; null when on time or once the delivery is over. */
+  readonly delay: DeliveryDelayView | null;
 }
 
 /**
@@ -48,12 +54,17 @@ export function shownCarrierStatus(value: string): string | null {
   return SHOWN_CARRIER_STATUS.test(value) ? value : null;
 }
 
-export function carrierProgressView(record: CarrierProgressRecord): CarrierProgressView {
+export function carrierProgressView(
+  record: CarrierProgressRecord,
+  zone: string,
+): CarrierProgressView {
+  const delay = openDelay(record);
   return {
     fleet: record.fleet,
     progress: record.progress,
     carrierStatus: shownCarrierStatus(record.carrierStatus),
     updatedAt: record.updatedAt,
     proofOfDelivery: record.podRecordedAt !== null,
+    delay: delay === null ? null : delayView(delay, zone),
   };
 }

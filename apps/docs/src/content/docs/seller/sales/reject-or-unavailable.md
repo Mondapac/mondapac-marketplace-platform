@@ -1,7 +1,7 @@
 ---
 title: Reject an order or mark items unavailable
 description: What to do when you cannot supply an order, or only a part of it.
-reviewed: 2026-12-26
+reviewed: 2027-01-01
 sources:
   - apps/seller/messages/en.json#orders.reject
   - apps/seller/messages/en.json#orders.unavailable

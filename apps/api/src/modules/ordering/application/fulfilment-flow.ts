@@ -30,6 +30,7 @@ import {
   type SellerOrderDetailView,
   type SellerOrderPageView,
 } from '../domain/order-views';
+import { deliveryDelaysOf } from './delivery-delays';
 import type { OrderingDependencies } from './checkout-flow';
 import { readStepDeadlines, type StepDeadlines } from './store-deadlines-flow';
 import { deliveredEvent } from './delivery-event';
@@ -860,6 +861,7 @@ export async function labelled(
   const customer = customers?.get(record.accountId) ?? null;
   const deadlines = await collectDeadlinesOf(deps, context, record.orderId, [record.sellerOrder]);
   const collectBy = deadlines.get(record.sellerOrder.id) ?? null;
+  const delays = await deliveryDelaysOf(deps, context, record.orderId, [record.sellerOrder]);
   return ok({
     ...one!,
     // Built field by field, so nothing else of the sealed details reaches the seller.
@@ -868,6 +870,7 @@ export async function labelled(
     refunds: refunds.ok ? refunds.value.map((r) => sellerOrderRefundView(r)) : [],
     pickup: result.value.pickup ?? null,
     collectBy,
+    deliveryDelay: delays.get(record.sellerOrder.id) ?? null,
   });
 }
 

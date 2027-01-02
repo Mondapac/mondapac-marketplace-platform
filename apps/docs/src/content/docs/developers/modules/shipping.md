@@ -26,8 +26,8 @@ sources:
 
 - The buyer site for [quotes, areas and address search](/api/reference/shipping/site/), and the admin panel for [settings, fleets and invoices](/api/reference/shipping/admin/).
 - When the seller marks an order ready, the courier that holds the ride is told, if it takes such a message.
-- Couriers call an endpoint of their own when something happens on the way. The message is signed, and the signature is checked over the exact bytes.
-- `ordering` books and cancels through the facade and hears the progress as events.
+- Couriers call an endpoint of their own when something happens on the way. The message is signed, and the signature is checked over the exact bytes. Mondapac Drive also says when a delivery will be late and how it was handed over. Both are kept on the booking, and a delay never changes its progress.
+- `ordering` books and cancels through the facade, hears the progress as events, and reads a delay with `deliveryDelays` when a buyer or a seller opens the order.
 
 ## Example
 
