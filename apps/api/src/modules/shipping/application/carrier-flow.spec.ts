@@ -604,6 +604,32 @@ describe.each([
       expect(written.map((e) => e.aggregateVersion)).toEqual([3]);
     });
 
+    it('follows a second attempt after a failed one and announces each step', async () => {
+      const at = (minutes: number) => {
+        clock.advance(Temporal.Duration.from({ minutes: 1 }));
+        return T0.add({ minutes });
+      };
+      const proof = { method: 'pin', deliveredAt: T0.toString(), attempt: 2 };
+      expect(await receive(webhook('PICKED_UP', {}, {}, at(1)))).toEqual(ok('applied'));
+      expect(await receive(webhook('DELIVERY_FAILED', {}, {}, at(2)))).toEqual(ok('applied'));
+      // The first pickup, sent again by Drive under another id: older than the failure.
+      expect(await receive(webhook('PICKED_UP', {}, {}, T0.add({ minutes: 1 })))).toEqual(
+        ok('unchanged'),
+      );
+      expect(stored().progress).toBe('exception');
+      expect(
+        await receive(webhook('PICKED_UP', {}, { previousStatus: 'DELIVERY_FAILED' }, at(3))),
+      ).toEqual(ok('applied'));
+      expect(stored()).toMatchObject({ progress: 'picked-up', carrierStatus: 'PICKED_UP' });
+      expect(await receive(webhook('DELIVERED', {}, { proof }, at(4)))).toEqual(ok('applied'));
+      expect(stored()).toMatchObject({
+        progress: 'delivered',
+        podRecordedAt: T0,
+        proof: { method: 'pin', attempt: 2 },
+      });
+      expect(written.map((e) => e.aggregateVersion)).toEqual([2, 3, 4, 5]);
+    });
+
     it.each(['DELIVERED', 'DELIVERY_FAILED', 'CANCELLED'])(
       'changes nothing for a delay that arrives after %s',
       async (status) => {

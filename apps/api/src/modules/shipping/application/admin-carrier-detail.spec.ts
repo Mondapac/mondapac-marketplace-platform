@@ -160,6 +160,7 @@ describe.each(['AU', 'ZZ'] as const)(
         carrierReference: `REF-${sellerOrderId}`,
         progress: fields.progress ?? 'booked',
         carrierStatus: fields.carrierStatus ?? 'SCHEDULED',
+        statusAt: null,
         version: 1,
         trackingUrl: 'https://track.example/abc',
         podRecordedAt: null,

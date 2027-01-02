@@ -43,6 +43,8 @@ export type DriveProof = HandoverProof & { readonly deliveredAt: Temporal.Instan
 
 export interface DriveStatusChanged extends DriveDeliveryEvent {
   readonly status: string;
+  /** When it happened at Drive; null when it cannot be read, which never refuses the status. */
+  readonly occurredAt: Temporal.Instant | null;
   /** Only of a DELIVERED status, and only when it can be read. */
   readonly proof: DriveProof | null;
 }
@@ -62,7 +64,7 @@ export type ParsedDriveWebhook =
   | { readonly kind: 'delayed'; readonly event: DriveDelayed }
   | { readonly kind: 'charged'; readonly event: DriveCharged }
   /** A charge of a kind this version does not know: acknowledged, and told to an operator. */
-  | { readonly kind: 'unknown-charge' }
+  | { readonly kind: 'unknown-charge'; readonly deliveryId: string }
   /** Another event type: acknowledged and dropped. */
   | { readonly kind: 'other' }
   | { readonly kind: 'invalid' };
@@ -107,6 +109,9 @@ function instant(value: unknown, now: Temporal.Instant): Temporal.Instant | null
     return null;
   }
 }
+
+const notAfter = (at: Temporal.Instant | null, now: Temporal.Instant): Temporal.Instant | null =>
+  at !== null && Temporal.Instant.compare(at, now) > 0 ? now : at;
 
 const wholeIn = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
@@ -201,7 +206,7 @@ function totalOf(value: unknown, currency: string): DriveCharged['total'] {
 }
 
 /**
- * Reads a signed webhook body. Ids must be lower-case UUIDs; the status an upper-case code. A delay
+ * Reads a signed webhook body. Ids must be lower-case UUIDs; the status an upper-case code. An event
  * stamped later than `now` counts as told now, so a wrong clock cannot shut out the later ones.
  */
 export function parseDriveWebhook(payload: Uint8Array, now: Temporal.Instant): ParsedDriveWebhook {
@@ -234,7 +239,9 @@ export function parseDriveWebhook(payload: Uint8Array, now: Temporal.Instant): P
   if (charged) {
     const charge = chargeOf(data.feeLine, now);
     if (charge === null) return { kind: 'invalid' };
-    if (charge === 'unknown-kind') return { kind: 'unknown-charge' };
+    if (charge === 'unknown-kind') {
+      return { kind: 'unknown-charge', deliveryId: data.deliveryId };
+    }
     return {
       kind: 'charged',
       event: { ...about, charge, total: totalOf(data.deliveryTotal, charge.amount.currency) },
@@ -243,18 +250,17 @@ export function parseDriveWebhook(payload: Uint8Array, now: Temporal.Instant): P
   if (delayed) {
     const dueAt = instant(data.dueAt, now);
     const estimatedArrivalAt = instant(data.estimatedArrivalAt, now);
-    const occurredAt = instant(body.occurredAt, now);
+    const reportedAt = notAfter(instant(body.occurredAt, now), now);
     const { lateMinutes } = data;
     if (
       dueAt === null ||
       estimatedArrivalAt === null ||
-      occurredAt === null ||
+      reportedAt === null ||
       Temporal.Instant.compare(estimatedArrivalAt, dueAt) < 0 ||
       !wholeIn(lateMinutes, 0, MAX_LATE_MINUTES)
     ) {
       return { kind: 'invalid' };
     }
-    const reportedAt = Temporal.Instant.compare(occurredAt, now) > 0 ? now : occurredAt;
     return {
       kind: 'delayed',
       event: { ...about, delay: { dueAt, estimatedArrivalAt, lateMinutes, reportedAt } },
@@ -266,6 +272,7 @@ export function parseDriveWebhook(payload: Uint8Array, now: Temporal.Instant): P
     event: {
       ...about,
       status: data.status,
+      occurredAt: notAfter(instant(body.occurredAt, now), now),
       proof: data.status === 'DELIVERED' ? proofOf(data.proof, now) : null,
     },
   };

@@ -39,9 +39,12 @@ export interface InvoicedDelivery {
   readonly disputed: { readonly charges: number; readonly amount: Money };
 }
 
-/** What a fleet says it charged, as far as no confirmed invoice counts the same charge. */
+/** What a fleet says it charged. Beside the trip, only what no confirmed invoice counts already. */
 export interface ChargedDelivery {
-  /** The trip of the last courier; null while the fleet charged none. */
+  /**
+   * The trip of the last courier; null while the fleet charged none. Also told when an invoice bills
+   * the trip: the billed price then counts, and this is what it is compared with.
+   */
   readonly price: Money | null;
   /** The last courier charged a cancellation: its cost is known although no trip is charged. */
   readonly cancelCharged: boolean;
@@ -53,12 +56,12 @@ export interface ChargedDelivery {
 export type FleetCharge = Pick<BookedCharge, 'fleet' | 'kind' | 'amount' | 'superseded'>;
 
 /** A fleet's own fee as the kind an invoice bills it under; null for the trip and for a credit. */
-const FEE_OF: Record<CarrierChargeKind, FleetFeeReason | null> = {
+const FEE_OF = {
   'delivery-fee': null,
   'waiting-fee': 'waiting',
   'cancellation-fee': 'cancel',
   credit: null,
-};
+} as const satisfies Record<CarrierChargeKind, FleetFeeReason | null>;
 
 /** The kinds that are courier fees, as a fleet also reports them. */
 const FEE_KINDS: readonly CourierChargeKind[] = [
@@ -130,22 +133,34 @@ export function invoicedDeliveryOf(charges: readonly InvoicedCharge[]): Invoiced
 }
 
 /**
- * What the fleet's own charges add beside its fees ({@link courierFeesOf}): the trip, and the rest. A
- * trip a confirmed invoice counts for the same fleet replaces the fleet's own, and so does money that
- * invoice gives back; a fleet has at most one booking of a delivery. Null when nothing is left.
+ * What the fleet's own charges say beside its fees ({@link courierFeesOf}): the trip, and the rest.
+ * The trip of a replaced courier is left out once a confirmed invoice counts it, and so is a credit
+ * that a counted invoice line of the same fleet gives back in the same amount: another amount is
+ * another credit or adjustment. Null when nothing is left.
  */
 export function chargedDeliveryOf(
   fleetCharges: readonly FleetCharge[],
   charges: readonly InvoicedCharge[],
 ): ChargedDelivery | null {
   const counted = charges.filter(({ state }) => state === 'counted');
-  const billed = (fleet: FleetCode, kind: CarrierChargeKind): boolean =>
-    counted.some((charge) => {
-      if (charge.fleet !== fleet) return false;
-      if (charge.amount.amount < 0n) return kind === 'credit';
-      return charge.kind === (FEE_OF[kind] ?? 'delivery') && kind !== 'credit';
-    });
-  const left = fleetCharges.filter(({ fleet, kind }) => !billed(fleet, kind));
+  const billed = (fleet: FleetCode, kind: CourierChargeKind): boolean =>
+    counted.some(
+      (charge) => charge.fleet === fleet && charge.kind === kind && charge.amount.amount >= 0n,
+    );
+  const givenBack = counted.filter(({ amount }) => amount.amount < 0n);
+  const left = fleetCharges.filter(({ fleet, kind, amount, superseded }) => {
+    if (kind === 'credit') {
+      const same = givenBack.findIndex(
+        (charge) => charge.fleet === fleet && charge.amount.amount === amount.amount,
+      );
+      // Each invoice line stands for one credit.
+      if (same >= 0) givenBack.splice(same, 1);
+      return same < 0;
+    }
+    return kind === 'delivery-fee'
+      ? !superseded || !billed(fleet, 'delivery')
+      : !billed(fleet, FEE_OF[kind]);
+  });
   const [first] = left;
   if (first === undefined) return null;
   const total = (chosen: readonly FleetCharge[]) =>

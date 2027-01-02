@@ -214,7 +214,7 @@ describe('DeliverySection', () => {
     show({ delivery: answer(detail({ charges })) });
     const text = section()!.textContent;
     expect(text).toContain('Charged by the courier');
-    expect(text).toContain('Went over the cap');
+    expect(text).toContain('Courier charges over the cap');
     for (const line of ['$9.90', '$12.40', 'Waiting time$3.50', '$14.90']) {
       expect(text).toContain(line);
     }
@@ -222,6 +222,7 @@ describe('DeliverySection', () => {
     // A kind nobody charged has no line.
     expect(text).not.toContain('Cancellation');
     expect(text).not.toContain('Replaced couriers');
+    expect(text).toContain('Courier quote at checkout: $9.90');
   });
 
   it('says the detail is not available, and never "no courier", when it is hidden or failed', () => {

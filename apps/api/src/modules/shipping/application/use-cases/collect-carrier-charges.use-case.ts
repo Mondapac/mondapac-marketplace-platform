@@ -7,13 +7,18 @@ import {
 } from '../carrier-charge-flow';
 import type { ShippingDependencies } from '../shipping-dependencies';
 
+export interface CollectCarrierChargesInput {
+  /** Read the last days again instead of going on from the noted place. */
+  readonly recheck: boolean;
+}
+
 /**
  * `shipping.collect-carrier-charges`: reads what the fleets that tell their charges line by line
- * (Mondapac Drive) charged, for the lines no webhook brought. Rule `system`, run by the worker's job
- * once per hosted Market. Not exposed over HTTP.
+ * (Mondapac Drive) charged, for the lines no webhook brought. Rule `system`, run by the worker's two
+ * jobs once per hosted Market. Not exposed over HTTP.
  */
 export class CollectCarrierCharges extends UseCase<
-  Record<string, never>,
+  CollectCarrierChargesInput,
   CollectSummary,
   CollectFailure
 > {
@@ -29,7 +34,7 @@ export class CollectCarrierCharges extends UseCase<
     super(gate);
   }
 
-  protected handle(context: CallContext) {
-    return collectCarrierCharges(this.deps, context);
+  protected handle(context: CallContext, input: CollectCarrierChargesInput) {
+    return collectCarrierCharges(this.deps, context, input);
   }
 }

@@ -15354,12 +15354,12 @@
       },
       "cost": {
         "title": "Fleet cost",
-        "charged": "Buyer was quoted",
+        "charged": "Courier quote at checkout",
         "booked": "Booked with",
         "absorbed": "Platform absorbs",
         "cap": "Cap",
         "unread": "Price not available",
-        "over-cap": "Over the cap",
+        "over-cap": "New courier over the cap",
         "never-more": "The buyer is never charged more than they paid.",
         "fees": "Fleet fees charged to the platform: {amount}",
         "charges": {
@@ -15368,10 +15368,10 @@
           "waiting": "Waiting time",
           "cancellation": "Cancellation",
           "credit": "Given back",
-          "replaced": "Replaced couriers",
-          "total": "Total",
-          "quote": "Buyer was quoted",
-          "over-cap": "Went over the cap"
+          "replaced": "Replaced couriers’ charges",
+          "total": "Total charged",
+          "quote": "Courier quote at checkout: {amount}",
+          "over-cap": "Courier charges over the cap"
         }
       },
       "fleet": {
@@ -34839,7 +34839,7 @@
     "no-access": "You don't have access to shipments.",
     "back-home": "Back to home",
     "tabs": "Shipment views",
-    "cost-over-cap-title": "The delivery cost the platform more than the courier quote the buyer was charged for, over the Market's limit.",
+    "cost-over-cap-title": "This delivery cost Mondapac more than the courier quote the buyer was charged for, over the Market's limit.",
     "announce": "{view}, {count, plural, one {# shipment} other {# shipments}}",
     "saved-filters": "Saved filters",
     "save-current": "Save current filter",
@@ -35156,7 +35156,7 @@
       "cancelled": "Cancelled"
     },
     "tab-title": {
-      "cost-over-cap": "The delivery cost the platform more than the courier quote the buyer was charged for, over the Market's limit, and the order is still open.",
+      "cost-over-cap": "This delivery cost Mondapac more than the courier quote the buyer was charged for, over the Market's limit, and the order is still open.",
       "in-progress": "Not delivered, cancelled or refunded in full yet.",
       "delivered": "Delivered by a courier.",
       "cancelled": "Cancelled, or refunded in full, before shipping.",
@@ -35182,12 +35182,12 @@
       "fake_test": "Test fleet"
     },
     "cost-over-cap": "Cost over cap",
-    "cost-over-cap-title": "The delivery cost the platform more than the courier quote the buyer was charged for, over the Market's limit.",
+    "cost-over-cap-title": "This delivery cost Mondapac more than the courier quote the buyer was charged for, over the Market's limit.",
     "loss": "Loss",
     "not-available": "Unavailable",
     "not-available-title": "This value could not be read.",
     "not-recorded": "Not recorded",
-    "estimate-title": "From what the courier charged, or its quote while it charged nothing, plus its fees.",
+    "estimate-title": "From the courier’s charges, or its quote if it has charged nothing yet, plus its fees.",
     "confirmed-title": "Billed on a confirmed courier invoice.",
     "price-source": {
       "invoice": "From the invoice",
@@ -35448,7 +35448,7 @@
           "courier-changed": "Courier price changed",
           "courier-cancelled": "Courier cancelled",
           "courier-fees": "Courier fees",
-          "invoice-difference": "Invoice differs from estimate",
+          "invoice-difference": "Invoice differences and credits",
           "credited-to-stores": "Paid to stores by mistake",
           "other": "Other"
         },
@@ -35474,8 +35474,8 @@
             "any": "Waiting, return and cancel fees"
           },
           "invoice-difference": {
-            "cost": "Couriers billed more than the estimate",
-            "gain": "Couriers billed less than the estimate"
+            "cost": "Couriers billed more than expected",
+            "gain": "Couriers billed less, or gave money back"
           },
           "credited-to-stores": {
             "any": "Delivery money paid to stores by mistake"
@@ -35544,7 +35544,7 @@
           "refunded": "Delivery refunded",
           "courier-changed": "Courier price changed",
           "courier-fees": "Courier fees",
-          "invoice-difference": "Invoice differs from estimate",
+          "invoice-difference": "Invoice differences and credits",
           "credited-to-stores": "Paid to the store by mistake",
           "price-below-quote": "Price below the quote",
           "other": "Another reason"

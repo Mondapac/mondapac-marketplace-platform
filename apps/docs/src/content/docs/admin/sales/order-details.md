@@ -41,19 +41,21 @@ The part shows **Delivery needs a look** and says why.
 2. If no courier could take it, or the courier failed or cancelled, select **Book another courier…** on that part, then **Book another courier**, and type your two-step code if you are asked. The platform picks a different courier.
 3. If the panel says that the courier may already hold a booking, call the courier first. Then select **Mark as checked…** and choose what you found, for example "The parcel was delivered". This only clears the flag. It books nothing.
 
+After a failed delivery, Mondapac Drive can send the same courier to the door again. The **Delivery** card then goes from **Delivery failed** back to **On the way**, and **Delivery needs a look** stays until the parcel is delivered. Do not book another courier while it is on the way.
+
 A delivery with the mark **Late** is not stuck. The courier said that it will miss the promised time, and the card shows when it **Was due** and the **New expected time**. The buyer and the store see the new time too, so you only act when it passes.
 
 After the delivery, **Proof of delivery** says how the parcel was handed over: with a PIN from the buyer, with a photo, or without either. If the courier measured it, the **Temperature at the door** stands below. For the photo itself, ask the courier.
 
 :::note[Off by default]
-Only Mondapac Drive sends delays and the way of handing over, and Mondapac Drive is switched off today.
+Only Mondapac Drive sends delays, the way of handing over and a second attempt, and Mondapac Drive is switched off today.
 :::
 
 :::note[Who pays for the new courier]
 The buyer never pays more. If the new courier costs more than the buyer paid, Mondapac pays the difference.
 :::
 
-**Fleet cost** shows what a delivery cost Mondapac. Under **Charged by the courier** you read what the courier says it charged, next to what the buyer was quoted. Waiting time, a cancellation and money given back each stand on a line of their own, and so do the charges of a courier that was replaced. **Went over the cap** means that the charges passed the quote by more than the limit of the market. You get a notice then, and the order stands under **Cost over cap** until it is delivered. Only Mondapac Drive sends its charges, and it is off by default.
+**Fleet cost** shows what a delivery cost Mondapac. Under **Charged by the courier** you read what the courier says it charged, next to the courier quote at checkout. Waiting time, a cancellation and money given back each stand on a line of their own, and so do the charges of a courier that was replaced. **Courier charges over the cap** means that the charges passed the quote by more than the limit of the market. You get a notice then. A courier usually charges a ride when it is delivered, and a delivered order does not stand under **Cost over cap**, so open the order from the notice. Only Mondapac Drive sends its charges, and it is off by default.
 
 ## Give a new pickup code
 

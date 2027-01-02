@@ -175,10 +175,10 @@ describe('Delivery cost report', () => {
     expect(textOf(bridge)).toContain('Billed, not counted: $38.40 in 3 disputed charges.');
     const rows = within(bridge).getAllByRole('listitem').map(textOf);
     expect(rows).toContain(
-      'Invoice differs from estimate−$12.40Couriers billed more than the estimate',
+      'Invoice differences and credits−$12.40Couriers billed more than expected',
     );
     expect(textOf(card('Biggest losses'))).toContain(
-      'Free delivery, invoice differs from estimate',
+      'Free delivery, invoice differences and credits',
     );
   });
 

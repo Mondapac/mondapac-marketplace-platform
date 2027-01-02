@@ -191,6 +191,7 @@ describe.each(['AU', 'ZZ'] as const)('carrier progress of seller orders in marke
       carrierReference: `REF-SECRET-${sellerOrderId}`,
       progress: fields.progress ?? 'booked',
       carrierStatus: fields.carrierStatus ?? 'SCHEDULED',
+      statusAt: null,
       version: 1,
       trackingUrl: 'https://track.example/secret-dropoff',
       podRecordedAt: fields.pod === true ? T0.add({ minutes: 30 }) : null,

@@ -176,7 +176,7 @@ import { ShippingReportingFacadeImplementation } from './presentation/shipping-r
 import { SHIPPING_AUDIT_ACTIONS } from './domain/audit';
 import { SHIPPING_EVENTS } from './domain/events';
 import { shippingProviders } from './infrastructure/shipping-providers';
-import { collectCarrierChargesJob } from './presentation/jobs/collect-carrier-charges.job';
+import { carrierChargesJobs } from './presentation/jobs/collect-carrier-charges.job';
 import { pollFleetStatusJob } from './presentation/jobs/poll-fleet-status.job';
 import { FakeTestWebhookController } from './presentation/fake-test-webhook.controller';
 import { UberWebhookController } from './presentation/uber-webhook.controller';
@@ -420,7 +420,7 @@ const addressSearchUseCaseProvider = <U>(
       [PollFleetStatus, CollectCarrierCharges],
       (poll: PollFleetStatus, collect: CollectCarrierCharges) => [
         pollFleetStatusJob(poll),
-        collectCarrierChargesJob(collect),
+        ...carrierChargesJobs(collect),
       ],
     ),
     {

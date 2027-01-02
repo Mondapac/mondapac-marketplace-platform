@@ -87,7 +87,10 @@ describe("Drive's fee line", () => {
 
   it('of a later kind is told apart from a malformed one', () => {
     expect(parseDriveFeeLine(line({ kind: 'toll-fee' }), NOW)).toBe('unknown-kind');
-    expect(webhook({ feeLine: line({ kind: 'toll-fee' }) })).toEqual({ kind: 'unknown-charge' });
+    expect(webhook({ feeLine: line({ kind: 'toll-fee' }) })).toEqual({
+      kind: 'unknown-charge',
+      deliveryId: DELIVERY,
+    });
   });
 
   it('arrives by webhook with the total after it; a total that cannot be read is left out', () => {

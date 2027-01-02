@@ -99,7 +99,7 @@ export interface InvoicedCost {
 }
 
 export interface ChargedCost {
-  /** The trip of the last courier; null while it charged none. */
+  /** The trip of the last courier, also when an invoice bills it; null while it charged none. */
   readonly price: Money | null;
   /** The last courier charged a cancellation. */
   readonly cancelCharged: boolean;

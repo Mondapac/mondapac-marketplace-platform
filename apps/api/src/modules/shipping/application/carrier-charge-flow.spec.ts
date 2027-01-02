@@ -18,7 +18,7 @@ import { expectSystemOnly, openGate } from '../../../../test/support/system-only
 import { TEST_MARKETS } from '../../../../test/support/test-config';
 import { newBooking } from '../domain/carrier-booking';
 import type { ReportedCharge } from '../domain/carrier-charge';
-import { CHARGES_OVERLAP, MAX_CHARGE_PAGES } from './carrier-charge-flow';
+import { CHARGES_OVERLAP, MAX_CHARGE_PAGES, RECHECK_BACK } from './carrier-charge-flow';
 import { receiveCarrierWebhook } from './carrier-flow';
 import type { CarrierChargesPage, CarrierFailure, CarrierGateway } from './ports/carrier-gateway';
 import type { ShippingDependencies } from './shipping-dependencies';
@@ -62,7 +62,8 @@ describe.each(TEST_MARKETS)("a courier's own charges in market %s", (code) => {
   });
   const page = (lines: readonly ReportedCharge[], next: string | null = null, unreadable = 0) =>
     ok({ lines, next, unreadable });
-  const collect = () => new CollectCarrierCharges(openGate(), deps).execute(system, {});
+  const collect = (recheck = false) =>
+    new CollectCarrierCharges(openGate(), deps).execute(system, { recheck });
   const book = (chargedQuote: number | null = 1000) =>
     bookings.insert(
       market,
@@ -360,12 +361,28 @@ describe.each(TEST_MARKETS)("a courier's own charges in market %s", (code) => {
       expect(warnings()).toEqual(['shipping.carrier-charges-more']);
     });
 
+    it('finds a charge again whose booking was stored hours later', async () => {
+      const lost = line(1, 1600);
+      pages = [page([lost, line(40, 10, { deliveryId: at(0xd9) })])];
+      expect(await collect()).toMatchObject({ value: { recorded: 0, skipped: 2 } });
+      const place = ledger.readUntil.get(`${market.marketId}|mondapac_drive`);
+      expect(place).toEqual(T0.add({ minutes: 40 }));
+      await book();
+      clock.advance(Temporal.Duration.from({ hours: 12 }));
+      pages = [page([lost, line(600, 0)])];
+      expect(await collect(true)).toMatchObject({ value: { recorded: 2 } });
+      expect(asked.at(-1)!.recordedFrom).toBe(clock.now().subtract(RECHECK_BACK).toString());
+      expect(written).toHaveLength(1);
+      // The recheck does not move the place of the other job.
+      expect(ledger.readUntil.get(`${market.marketId}|mondapac_drive`)).toEqual(place);
+    });
+
     it('asks no courier without keys, and admits only the system actor', async () => {
       reachable = false;
       expect(await collect()).toEqual(ok({ fleets: 0, read: 0, recorded: 0, skipped: 0 }));
       expect(asked).toEqual([]);
       await expectSystemOnly(code, (context) =>
-        new CollectCarrierCharges(openGate(), deps).execute(context, {}),
+        new CollectCarrierCharges(openGate(), deps).execute(context, { recheck: false }),
       );
     });
   });

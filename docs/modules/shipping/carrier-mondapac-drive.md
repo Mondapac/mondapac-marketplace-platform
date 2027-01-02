@@ -62,12 +62,20 @@ per-seller settings plug in there). Drive receives the window as `window`
 | DELIVERY_FAILED, RETURNING, RETURNED        | exception | unchanged (an admin follows up) |
 | CANCELLED                                   | cancelled | unchanged                       |
 
-An unknown status is recorded as taken and changes nothing. A final state is never left, and a
-cancellation after pickup is ignored.
+An unknown status is recorded as taken and changes nothing. A final state is never left, with one
+exception below, and a cancellation after pickup is ignored.
 
-Open before Drive is switched on: Drive can send the courier back to the door after `DELIVERY_FAILED`
-(`PICKED_UP`, then `DELIVERED`). We ignore that second attempt, because `exception` is final here
-(FE-20270101-drive-second-attempt-after-failure).
+**A second attempt.** Drive can send the courier back to the door after `DELIVERY_FAILED`. It tells it
+with `delivery.status-changed` to `PICKED_UP` (`previousStatus` `DELIVERY_FAILED`), then `AT_DROPOFF` and
+`DELIVERED`. Webhooks come in no order, so the booking keeps the `occurredAt` of the newest status
+(`carrier_status_at`; one in the future counts as now). From `exception` a Drive booking goes back to
+`picked-up` only with a later event, and a failure older than that line is ignored. `DELIVERED` is always
+taken. A newer failure or return moves the line, without a new event of ours. Before an admin's rebook we
+cancel the old delivery; when Drive refuses and says that it is moving or delivered, the rebook is refused
+(`shipping.rebook-not-allowed`). Open: a failed parcel that Drive still holds can be rebooked and tried
+again there (FE-20270101-rebook-while-drive-holds-parcel). The seller order keeps its
+`carrier-exception` flag until it is delivered, so an admin keeps an eye on the second attempt. Other
+fleets keep the old rule: their `exception` is final.
 
 ## The fee at checkout (delivery quotes)
 
@@ -132,7 +140,7 @@ Weight, volume and temperature come from the products (`shipping/domain/delivery
 - The booking sends `displayReference`, the seller order's number as the buyer knows it
   (`MP-7K3D-9QXA-2`): Drive's SMS and tracking page show it instead of our id. Drive's webhooks and
   our keys keep `externalReference`.
-- `GET /billing/fee-lines?marketId=&from=&to=&cursor=&limit=` reads the charges of all our deliveries
+- `GET /billing/fee-lines?recordedFrom=&after=&limit=` reads the charges of all our deliveries
   (the catch-up job). Pages of 100: an answer over 64 KB is refused by our client.
 - Any 4xx but a 429 means that Drive did not do it: the next fleet is tried, or there is no price. It is
   logged as `shipping.drive-refused` with the status and Drive's error code only. A 422 about the trip
@@ -205,7 +213,7 @@ Drive calculates the price of a delivery and announces it; we never calculate on
 charges is one insert-only row of `shipping.carrier_charges`, unique by `(market_id, fleet,
 external_ref)` (Drive's line id), so a repeated message changes nothing.
 
-- **Kinds.** `DELIVERY`, `WAITING`, `CANCELLATION` and `CREDIT` (the only one below zero). A line of
+- **Kinds.** `delivery-fee`, `waiting-fee`, `cancellation-fee` and `credit` (the only one below zero). A line of
   another kind is not stored: it is logged as `shipping.carrier-charge-unknown-kind` and answers 200.
   A malformed line answers 400.
 - **Checks.** As for a status event: signature, Market, a Drive booking with the same delivery id. The
@@ -216,15 +224,23 @@ external_ref)` (Drive's line id), so a repeated message changes nothing.
   that can answer. It reads from a stored point per Market and fleet
   (`shipping.carrier_charge_cursors`), 10 minutes back, never past now. The point is stored, not taken
   from the newest line held: a later webhook would hide an earlier line that was lost.
-- **Over the cap.** A booking keeps the quote the buyer was charged for (`charged_quote_amount`). When
+- **Recheck.** `shipping.recheck-carrier-charges` reads the last 7 days again once a day, without
+  moving that point. It finds the charge of a booking that was stored hours later (a call that timed
+  out and an admin settled) and a line of a kind that a newer release knows.
+- **Over the cap.** A booking keeps the quote the buyer was charged for (`charged_quote`). When
   the charges of the booking pass it by more than the limit in force, `charges_over_cap_at` is set once
   and `shipping.delivery-charged-over-cap.v1` is published: the admin notice and the "Cost over cap"
   flag of the order, as for a dearer fallback. It is a type of its own, because the outbox holds one
   event per aggregate and version, and it is not raised when the fallback to this fleet was flagged
-  already. The buyer is never charged more.
+  already. The buyer is never charged more. Drive charges a ride at its end, and the "Cost over cap"
+  chip shows open parts only, so the notice is what an admin sees
+  (`FE-20270102-over-cap-after-delivery`). A booking from before this release holds no quote and is
+  never flagged.
 - **In the reports.** The courier price is, in this order: the confirmed invoice, the fleet's own
   charge, the booked price, the quote. `reporting.delivery_costs.price_source` says which. A charge
-  that a confirmed invoice bills is left out, so nothing counts twice.
+  that a confirmed invoice bills is left out, so nothing counts twice. A credit is left
+  out when a counted invoice line gives back the same amount. The report compares a billed trip with
+  what the fleet charged, not with the quote.
 - Comparing an invoice with these charges instead of the booked price is not built:
   `FE-20270101-invoice-check-against-courier-charges`.
 

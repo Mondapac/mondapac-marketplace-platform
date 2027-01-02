@@ -341,8 +341,30 @@ describe('deliveryCostOf', () => {
 
     it('a confirmed invoice comes first', () => {
       expect(
-        deliveryCostOf(source({ invoiced: invoiced({ price: aud(1100n) }), charged: null })),
-      ).toMatchObject({ status: 'confirmed', courierPrice: 1100n, priceSource: 'invoice' });
+        deliveryCostOf(
+          source({ invoiced: invoiced({ price: aud(1350n) }), charged: charged(1300n) }),
+        ),
+      ).toMatchObject({
+        status: 'confirmed',
+        // What the courier charged, not the quote, is what the invoice is compared with.
+        courierEstimate: 1300n,
+        courierPrice: 1350n,
+        priceSource: 'invoice',
+        cost: 1350n,
+      });
+    });
+
+    it('keeps a cancel unknown while only a waiting fee or a replaced courier is charged', () => {
+      const cancelled = {
+        stage: 'cancelled',
+        closed: true,
+        attention: 'cancel-unknown',
+        booking: { fleet: 'fleet_a', progress: 'booked' },
+        fees: aud(300n),
+      } as const;
+      expect(deliveryCostOf(source({ ...cancelled, charged: charged(null) })).status).toBe(
+        'unknown',
+      );
     });
 
     it('answers a price that could not be read, and a cancel the fleet never answered', () => {

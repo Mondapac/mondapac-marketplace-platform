@@ -96,6 +96,13 @@ export function warnOfTotal(
 export const CHARGES_OVERLAP = Temporal.Duration.from({ minutes: 10 });
 /** Pages read per fleet and run; the next run goes on where this one stopped. */
 export const MAX_CHARGE_PAGES = 20;
+/**
+ * The daily recheck reads this far back again, for the lines that were left out: of a booking stored
+ * hours after its charge (an unanswered call an admin settled later), or of a kind a later release
+ * knows.
+ */
+export const RECHECK_BACK = Temporal.Duration.from({ hours: 7 * 24 });
+export const MAX_RECHECK_PAGES = 200;
 
 export interface CollectSummary {
   readonly fleets: number;
@@ -114,11 +121,13 @@ const UNAVAILABLE = { code: 'shipping.carrier-unavailable' } as const;
  * (also while it is switched off for new orders), its list from ten minutes before where the last run
  * stopped, and stores the lines the webhooks did not bring. Each line has a unit of its own, and the
  * place is noted only after a whole page is stored, so a failure loses nothing. Idempotent and safe
- * to overlap with itself and with a webhook.
+ * to overlap with itself and with a webhook. A `recheck` reads the last {@link RECHECK_BACK} again
+ * and leaves the noted place alone.
  */
 export async function collectCarrierCharges(
   deps: ShippingDependencies,
   context: CallContext,
+  { recheck }: { readonly recheck: boolean },
 ): Promise<Result<CollectSummary, CollectFailure>> {
   const { market } = context;
   const gateways = deps.fleets
@@ -130,11 +139,12 @@ export async function collectCarrierCharges(
   if (limits === UNREADABLE) return err(UNAVAILABLE);
   let failed = false;
   for (const gateway of gateways) {
-    if (!(await collectFrom(deps, context, gateway, limits, summary))) failed = true;
+    if (!(await collectFrom(deps, context, gateway, limits, recheck, summary))) failed = true;
   }
   logger.log({
     msg: 'shipping.carrier-charges-collected',
     ...summary,
+    recheck,
     failed,
     marketId: market.marketId,
     correlationId: context.correlationId,
@@ -148,6 +158,7 @@ async function collectFrom(
   context: CallContext,
   gateway: CarrierGateway,
   limits: DeliveryLimitsInForce,
+  recheck: boolean,
   summary: { read: number; recorded: number; skipped: number },
 ): Promise<boolean> {
   const { market } = context;
@@ -160,15 +171,19 @@ async function collectFrom(
       marketId: market.marketId,
       correlationId: context.correlationId,
     });
-  const since = await deps.unitOfWork.run(
-    market,
-    async () => ok(await deps.ledger.chargesReadUntil(market, fleet)),
-    { readOnly: true },
-  );
-  if (!since.ok) return false;
-  const recordedFrom = since.value?.subtract(CHARGES_OVERLAP) ?? null;
+  let recordedFrom: Temporal.Instant | null = deps.clock.now().subtract(RECHECK_BACK);
+  if (!recheck) {
+    const since = await deps.unitOfWork.run(
+      market,
+      async () => ok(await deps.ledger.chargesReadUntil(market, fleet)),
+      { readOnly: true },
+    );
+    if (!since.ok) return false;
+    recordedFrom = since.value?.subtract(CHARGES_OVERLAP) ?? null;
+  }
+  const maxPages = recheck ? MAX_RECHECK_PAGES : MAX_CHARGE_PAGES;
   let after: string | null = null;
-  for (let page = 0; page < MAX_CHARGE_PAGES; page += 1) {
+  for (let page = 0; page < maxPages; page += 1) {
     const answer = await gateway.charges!(market, { recordedFrom, after });
     if (!answer.ok) {
       warn('shipping.carrier-charges-unread', { code: answer.error.code });
@@ -184,10 +199,13 @@ async function collectFrom(
     ) {
       return false;
     }
+    if (lines.length > 0 && !recheck && !(await notePlace(deps, context, fleet, lines))) {
+      return false;
+    }
     if (next === null) return true;
     after = next;
   }
-  warn('shipping.carrier-charges-more', { pages: MAX_CHARGE_PAGES });
+  warn('shipping.carrier-charges-more', { pages: maxPages });
   return true;
 }
 
@@ -236,6 +254,16 @@ async function storePage(
       warn('shipping.carrier-charge-unknown-delivery', about);
     }
   }
+  return true;
+}
+
+/** Notes that the list was read up to the newest of these lines. */
+async function notePlace(
+  deps: ShippingDependencies,
+  { market }: CallContext,
+  fleet: FleetCode,
+  lines: readonly ReportedCharge[],
+): Promise<boolean> {
   const now = deps.clock.now();
   const latest = lines
     .map(({ recordedAt }) => recordedAt)

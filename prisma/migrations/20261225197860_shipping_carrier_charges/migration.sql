@@ -48,7 +48,7 @@ CREATE TABLE "shipping"."carrier_charges" (
 CREATE INDEX "carrier_charges_market_id_seller_order_id_idx" ON "shipping"."carrier_charges"("market_id", "seller_order_id");
 
 -- CreateIndex
-CREATE INDEX "carrier_charges_market_id_booking_id_idx" ON "shipping"."carrier_charges"("market_id", "booking_id");
+CREATE INDEX "carrier_charges_market_id_recorded_at_seller_order_id_idx" ON "shipping"."carrier_charges"("market_id", "recorded_at", "seller_order_id");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "carrier_charges_market_id_fleet_external_ref_key" ON "shipping"."carrier_charges"("market_id", "fleet", "external_ref");
@@ -92,13 +92,11 @@ GRANT SELECT, INSERT ON TABLE "shipping"."carrier_charge_cursors" TO "mondapac_a
 GRANT UPDATE ("read_until", "updated_at") ON TABLE "shipping"."carrier_charge_cursors" TO "mondapac_app";
 
 -- 4. The delivery cost report says which price it used. Empty on the rows that exist, until the report
--- reads the delivery again.
+-- reads the delivery again. The CHECK holds the closed list only: the release before this one rewrites
+-- these rows without the column, so a rule across columns would stop it after a rollback.
 ALTER TABLE "reporting"."delivery_costs"
   ADD COLUMN "price_source" VARCHAR(8),
   ADD CONSTRAINT "delivery_costs_price_source_check" CHECK (
-    "price_source" IS NULL
-    OR ("price_source" IN ('invoice', 'fleet', 'booked', 'quote')
-      AND "courier_price_amount" IS NOT NULL
-      AND ("price_source" <> 'invoice' OR "cost_status" = 'confirmed')));
+    "price_source" IN ('invoice', 'fleet', 'booked', 'quote'));
 
 GRANT UPDATE ("price_source") ON TABLE "reporting"."delivery_costs" TO "mondapac_app";

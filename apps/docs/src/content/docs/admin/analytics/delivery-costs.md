@@ -39,7 +39,7 @@ Select a number of deliveries, a day in the chart or a loss to open those delive
 
 ## Estimates and invoices
 
-A courier cost is an estimate until a courier invoice confirms it. The estimate is what the courier says it charged, and its quote while it has said nothing. **Courier price changed** shows how far the couriers' prices moved away from their quotes. The note above the cards says how many are confirmed. Charges you dispute stand as **Billed, not counted**.
+A courier cost is an estimate until a courier invoice confirms it. The estimate is what the courier says it charged, and its quote while it has said nothing. **Courier price changed** shows how far the couriers' prices moved away from their quotes. **Invoice differences and credits** shows what an invoice changed after that, and money that couriers gave back. The note above the cards says how many are confirmed. Charges you dispute stand as **Billed, not counted**.
 
 Deliveries that wait for a courier, or whose cost is unknown, are in no amount. The line **Not in the result** counts them.
 

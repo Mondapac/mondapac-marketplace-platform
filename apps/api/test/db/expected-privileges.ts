@@ -2909,6 +2909,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'carrier_status',
+        'carrier_status_at',
         // The charged quote is written once, with the booking.
         'charges_over_cap_at',
         'charges_recorded_at',

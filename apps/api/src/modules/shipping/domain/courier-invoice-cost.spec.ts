@@ -149,14 +149,23 @@ describe("the fleet's own charges", () => {
     const billed = [charge(1100), charge(220, { kind: 'waiting' })];
     expect(courierFeesOf(reported, billed, charges)).toEqual(jpy(270));
     // The invoice says nothing of the money given back, so the fleet's own word stays.
+    // Its own trip price stays too: the billed one is compared with it.
     expect(chargedDeliveryOf(charges, billed)).toEqual({
-      price: null,
+      price: jpy(1000),
       cancelCharged: false,
       other: jpy(-150),
     });
-    expect(chargedDeliveryOf(charges, [...billed, charge(-150, { kind: 'adjustment' })])).toEqual(
-      null,
-    );
+    const other = (amount: number, credits = charges) =>
+      chargedDeliveryOf(credits, [...billed, charge(amount, { kind: 'adjustment' })])?.other;
+    expect(other(-150)).toEqual(jpy(0));
+    // An adjustment in another amount is not that credit, and one line stands for one credit.
+    expect(other(-50)).toEqual(jpy(-150));
+    expect(other(-150, [...charges, told('credit', -150)])).toEqual(jpy(-150));
+    // The trip of a replaced courier counts once.
+    const replaced = { superseded: true, fleet: 'zoom2u' } as const;
+    expect(
+      chargedDeliveryOf([told('delivery-fee', 400, replaced)], [charge(450, replaced)]),
+    ).toBeNull();
   });
 
   it('stay beside a disputed invoice charge and that of another fleet', () => {

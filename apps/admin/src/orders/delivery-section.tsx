@@ -315,7 +315,9 @@ function FleetCostCard({
           {t('cost.fees', { amount: formatMoney(detail.feesPaid, locale) })}
         </p>
       )}
-      {detail.charges == null ? null : <CourierCharges charges={detail.charges} locale={locale} />}
+      {detail.charges == null ? null : (
+        <CourierCharges charges={detail.charges} quoteShown={cost !== null} locale={locale} />
+      )}
     </section>
   );
 }
@@ -323,25 +325,43 @@ function FleetCostCard({
 /** What the courier says it charged: the trip apart from waiting, a cancellation and a credit. */
 function CourierCharges({
   charges,
+  quoteShown,
   locale,
 }: {
   readonly charges: PartCourierCharges;
+  /** The rows of a changed courier above show the quote already. */
+  readonly quoteShown: boolean;
   readonly locale: string;
 }) {
   const t = useTranslations('orders.delivery');
   const rows = (
-    ['quote', 'delivery', 'waiting', 'cancellation', 'credit', 'replaced', 'total'] as const
+    ['delivery', 'waiting', 'cancellation', 'credit', 'replaced', 'total'] as const
   ).flatMap((kind): DataListRow[] => {
     const money = charges[kind];
     return money === null
       ? []
-      : [{ label: t(`cost.charges.${kind}`), value: formatSignedMoney(money, locale) }];
+      : [
+          {
+            label: t(`cost.charges.${kind}`),
+            value: formatSignedMoney(money, locale),
+            emphasis: kind === 'total',
+          },
+        ];
   });
   return (
     <>
       <h5 className="text-sm font-semibold">{t('cost.charges.title')}</h5>
-      {charges.overCap ? <Badge tone="attention">{t('cost.charges.over-cap')}</Badge> : null}
-      <DataList rows={rows} missing={t('none')} />
+      {charges.overCap ? (
+        <div>
+          <Badge tone="attention">{t('cost.charges.over-cap')}</Badge>
+        </div>
+      ) : null}
+      <DataList rows={rows} variant="totals" missing={t('none')} />
+      {quoteShown || charges.quote === null ? null : (
+        <p className="text-sm">
+          {t('cost.charges.quote', { amount: formatSignedMoney(charges.quote, locale) })}
+        </p>
+      )}
     </>
   );
 }

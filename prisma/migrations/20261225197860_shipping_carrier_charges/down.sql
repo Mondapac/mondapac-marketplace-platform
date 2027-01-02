@@ -1,5 +1,5 @@
--- Reverses 20261225197860_shipping_carrier_charges. The recorded charges are lost; the courier's own list
--- holds them still.
+-- Reverses 20261225197860_shipping_carrier_charges. The recorded charges are lost (the courier's own
+-- list holds them still), and so are the charged quotes and the over-cap marks, which no list gives back.
 SET lock_timeout = '5s';
 ALTER TABLE "reporting"."delivery_costs"
   DROP CONSTRAINT "delivery_costs_price_source_check",
