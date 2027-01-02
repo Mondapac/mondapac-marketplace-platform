@@ -37,6 +37,11 @@ per-seller settings plug in there). Drive receives the window as `window`
    stores `shipping.carrier_bookings` plus `shipping.carrier-delivery-progressed.v1` in one unit.
    Drive books once per merchant and `externalReference` (the seller order id), so a retry after a
    lost answer gets the first delivery back.
+   Whichever comes last, the booking or the seller's "ready", tells the courier that the parcel is
+   ready (`shipping.signalCarrierReady`): ordering reads the seller order afresh when shipping
+   reports a booking (`shipping.carrier-delivery-progressed.v1`, an admin's rebook too), and for a
+   `scheduled` one on `ordering.seller-order-ready.v1`. A repeat is harmless. A fleet without such a
+   signal is left alone, and so is a seller order refunded in full or on its way to it.
 3. Drive's signed webhooks move the booking forward only. Each change of progress publishes
    `shipping.carrier-delivery-progressed.v1` (ids only). Ordering's subscriber
    `ordering.record-carrier-progress` reads the current state and records picked up as shipped
@@ -99,10 +104,18 @@ margin. The seller flat fee is removed.
   as decimal text) is read.
 - `POST /delivery/deliveries/:id/cancel` with `{ "reason": "..." }`. A 409 (picked up already)
   is taken as not cancellable.
+- The booking also names, when it is known: `prepMinutes: 0` for a parcel that is ready (without it
+  Drive adds the Market's usual preparation time to an on-demand order), `dropoff.language` (the
+  language the buyer keeps on the account, for Drive's SMS; a tag Drive would refuse is left out, and
+  an admin's rebook has none) and `checkoutFee` (what the buyer paid for the delivery, net of
+  discounts and with its tax). Drive keeps `checkoutFee` for the settlement only; its own price is
+  what the delivery costs.
+- `POST /delivery/deliveries/:id/ready` without a body. A 409 (`ready.too-late`, picked up already) is
+  taken as nothing to do.
 - No merchant field: Drive's merchant is the API key's, and its schemas reject unknown fields.
 - Headers: `Authorization: Bearer <MONDAPAC_DRIVE_API_KEY of the Market>` and `x-market-id`.
 - Client: a timeout per attempt (the whole call at most 6 s); retries with backoff (`backoffMs * 2^(n-1)`) on a 5xx, a 429 (not on a quote, which is then no quote at once), a timeout
-  or a network fault, never on a 4xx; redirects refused; a circuit breaker per Market, endpoint and kind of call (book, cancel, quote), so failing
+  or a network fault, never on a 4xx; redirects refused; a circuit breaker per Market, endpoint and kind of call (book, cancel, quote, ready), so failing
   quotes never stop bookings.
   Only the delivery id, status, `trackingUrl` and price (`quote.total`) are read from an answer; the
   echoed stops are dropped. Drive prices a booking from the full addresses, so that price may differ
@@ -142,8 +155,8 @@ the format Drive's notifications package emits (Drive `docs/notifications/webhoo
 
 ## Personal data
 
-The two stops (names, phones, addresses) go to Drive only. They are never stored, logged or put
-in an event or an error.
+The two stops (names, phones, addresses) and the buyer's language go to Drive only. They are never
+stored by shipping, logged or put in an event or an error.
 
 ## Limits and open items (security review, Hassan, 2026-10-24)
 
@@ -226,12 +239,12 @@ others (`CarrierGateway`: `fleet`, `capabilities(market)`, `book`, `quote`, `can
   the fallback `fleetCost` (charged and booked fleet, prices, what the platform absorbs, cap,
   over-cap) and `feesPaid` (sum of `fleet_fees`). One read-only unit: the booking row, the
   `delivery_fallbacks` row and a `groupBy` sum of `fleet_fees`, all by `(market_id,
-  seller_order_id)`. `ordering` reads it through `GET ordering/admin/orders/:orderId/delivery`
+seller_order_id)`. `ordering` reads it through `GET ordering/admin/orders/:orderId/delivery`
   (`ordering.admin-view-order-delivery`), one call per part; a refusal or failure answers
   `available: false`, never "no courier".
 - **Carrier progress for admin lists (2026-11-16).** Facade `carrierProgressOf(context,
-  sellerOrderIds)` (use case `shipping.carrier-progress-of`, rule `permissions
-  [shipping.carrier-delivery.view]`: a plain key of scope `platform`, not protected, held by the Viewer seed role from
+sellerOrderIds)` (use case `shipping.carrier-progress-of`, rule `permissions
+[shipping.carrier-delivery.view]`: a plain key of scope `platform`, not protected, held by the Viewer seed role from
   version 36). Ids are deduplicated, then capped at `MAX_CARRIER_PROGRESS_IDS` (100), else
   `validation.failed`. One `findMany` in a read-only unit on the unique
   `(market_id, seller_order_id)` index, selecting only the seller order id, `fleet`, `progress`,

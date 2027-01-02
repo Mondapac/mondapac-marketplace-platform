@@ -1,7 +1,7 @@
 ---
 title: shipping
 description: Delivery methods, delivery prices, couriers and the invoices of couriers.
-reviewed: 2026-12-30
+reviewed: 2027-01-01
 covers:
   - module:shipping
 sources:
@@ -23,6 +23,7 @@ sources:
 ## What talks to it
 
 - The buyer site for [quotes, areas and address search](/api/reference/shipping/site/), and the admin panel for [settings, fleets and invoices](/api/reference/shipping/admin/).
+- When the seller marks an order ready, the courier that holds the ride is told, if it takes such a message.
 - Couriers call an endpoint of their own when something happens on the way. The message is signed, and the signature is checked over the exact bytes.
 - `ordering` books and cancels through the facade and hears the progress as events.
 

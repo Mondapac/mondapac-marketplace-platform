@@ -38,6 +38,12 @@ export interface CarrierBookingRequest {
   readonly mode: 'on_demand' | 'scheduled';
   /** The buyer's chosen window for a `scheduled` trip (UTC instants); null otherwise. */
   readonly window: { readonly start: Temporal.Instant; readonly end: Temporal.Instant } | null;
+  /** True when the seller already said the parcel is ready: a courier may come at once. */
+  readonly ready?: boolean;
+  /** The language the buyer reads, as a BCP 47 tag, for the fleet's own messages; null: unknown. */
+  readonly dropoffLanguage?: string | null;
+  /** What the buyer paid for the delivery, for a fleet that settles against it; null: unknown. */
+  readonly buyerPaid?: Money | null;
 }
 
 /**
@@ -152,6 +158,15 @@ export interface CarrierGateway {
     market: MarketContext,
     carrierReference: string,
   ): Promise<Result<{ readonly carrierStatus: string }, CarrierFailure>>;
+
+  /**
+   * Tells the fleet that the seller has the parcel of a booked delivery ready. Only on a fleet that
+   * takes the signal; a repeat is harmless. `carrier.refused`: too late (picked up) or unknown there.
+   */
+  ready?(
+    market: MarketContext,
+    carrierReference: string,
+  ): Promise<Result<'recorded', CarrierFailure>>;
 
   /** The fleet's current status of a delivery, as the common status and the raw code. */
   status(

@@ -414,6 +414,12 @@ export class ScriptedFleet implements CarrierGateway {
     return Promise.resolve(this.cancelAnswer);
   }
 
+  readyAnswer: Result<'recorded', CarrierFailure> = ok('recorded' as const);
+  ready() {
+    this.calls.push('ready');
+    return Promise.resolve(this.readyAnswer);
+  }
+
   status() {
     this.calls.push('status');
     return Promise.resolve(err({ code: 'carrier.unavailable' } as const));

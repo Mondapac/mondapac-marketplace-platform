@@ -4,6 +4,7 @@ import type { BookCarrierDelivery } from '../application/use-cases/book-carrier-
 import type { RebookCarrierDelivery } from '../application/use-cases/rebook-carrier-delivery.use-case';
 import type { ClearCarrierAttempt } from '../application/use-cases/clear-carrier-attempt.use-case';
 import type { CancelCarrierDelivery } from '../application/use-cases/cancel-carrier-delivery.use-case';
+import type { SignalCarrierReady } from '../application/use-cases/signal-carrier-ready.use-case';
 import type { CarrierProgressOf } from '../application/use-cases/carrier-progress-of.use-case';
 import type { DeliveryCostsOf } from '../application/use-cases/delivery-costs-of.use-case';
 import type { CarrierShipmentQuery } from '../application/use-cases/carrier-shipment.use-case';
@@ -33,6 +34,7 @@ export interface ShippingFacadeUseCases {
   readonly clearAttempt: ClearCarrierAttempt;
   readonly shipment: CarrierShipmentQuery;
   readonly cancel: CancelCarrierDelivery;
+  readonly signalReady: SignalCarrierReady;
   readonly trackingLinks: CarrierTrackingLinks;
   readonly progress: CarrierProgressOf;
   readonly detail: AdminCarrierDetail;
@@ -188,5 +190,9 @@ export class ShippingFacadeImplementation implements ShippingFacade {
 
   cancelCarrierDelivery(context: CallContext, sellerOrderId: string) {
     return this.useCases.cancel.execute(context, { sellerOrderId });
+  }
+
+  signalCarrierReady(context: CallContext, sellerOrderId: string) {
+    return this.useCases.signalReady.execute(context, { sellerOrderId });
   }
 }

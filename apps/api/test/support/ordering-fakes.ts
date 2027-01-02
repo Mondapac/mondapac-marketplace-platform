@@ -317,8 +317,17 @@ class EmptyRefunds implements RefundRepository {
 /** Identity's answer to "may this buyer spend store credit now" (marketing 3.1e): yes, unless set. */
 export class FakeCreditGuard implements Pick<
   IdentityFacade,
-  'creditSpendCheck' | 'ownAccountTiedToSeller'
+  'creditSpendCheck' | 'ownAccountTiedToSeller' | 'customerLanguageOf'
 > {
+  /** The language the buyer keeps on the account; `languageDown` when identity cannot say. */
+  language: string | null = null;
+  languageDown = false;
+  customerLanguageOf() {
+    return this.languageDown
+      ? Promise.reject(new Error('connection lost'))
+      : Promise.resolve(ok(this.language));
+  }
+
   /** The shops whose team the buyer belongs to; `down` when identity cannot say. */
   tiedTo: readonly Id<'Seller'>[] | 'down' = [];
 
@@ -2249,6 +2258,15 @@ export class FakeShipping implements ShippingFacade {
         ),
       ),
     );
+  }
+  /** The seller order ids `signalCarrierReady` was asked for, and its answer. */
+  readySignals: string[] = [];
+  readyAnswer: Result<'signalled' | 'not-needed', CarrierDeliveryFailure> = ok(
+    'signalled' as const,
+  );
+  signalCarrierReady(_c: CallContext, sellerOrderId: string) {
+    this.readySignals.push(sellerOrderId);
+    return Promise.resolve(this.readyAnswer);
   }
   /** The seller order ids `cancelCarrierDelivery` was asked for, and its answer. */
   carrierCancels: string[] = [];

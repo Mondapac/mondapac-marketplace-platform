@@ -100,6 +100,7 @@ import type { OrderState, ShipTo } from '../domain/order';
 import { NO_ORDER_STAGE_COUNTS } from '../domain/fulfilment-stage';
 import { SellerMarkOrderReady } from './use-cases/seller-mark-order-ready.use-case';
 import { SellerHealthCountsQuery } from './use-cases/seller-health-counts.use-case';
+import { carrierRequestOf } from './carrier-flow';
 import { BookReadyCarrierDelivery } from './use-cases/book-ready-carrier-delivery.use-case';
 import { BookAcceptedCarrierDelivery } from './use-cases/book-accepted-carrier-delivery.use-case';
 import { DeliveredPaidGoodsQuery } from './use-cases/delivered-paid-goods.use-case';
@@ -4693,6 +4694,13 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             }),
             'order-seller-ready',
           );
+        const bookedShipment = (sellerOrderId: Id<'SellerOrder'>) => ({
+          sellerOrderId,
+          carrierName: 'Mondapac Drive',
+          trackingRef: 'ref-1',
+          trackingUrl: null,
+          progress: 'booked' as const,
+        });
         const readyAndBook = async (order: OrderState, sellerId: Id<'Seller'>, n = 1) => {
           const sellerOrderId = sellerOrderIdOf(order.id, sellerId);
           const said = await new SellerMarkOrderReady(gate, deps).execute(sellerOf(sellerId), {
@@ -4737,6 +4745,89 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           expect(shipping.carrierRequests[0]).toMatchObject({
             service: { method: 'same_day', window: null },
           });
+        });
+
+        it('tells the courier of an instant order at once that it is ready, with what is known', async () => {
+          const order = await paidWith(methodsOf({ method: 'instant' }));
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          shipping.carrierBookings.set(a, ok('booked'));
+          (deps.identity as FakeCreditGuard).language = 'fa';
+          await readyAndBook(order, SELLER_A);
+
+          expect(shipping.carrierRequests[0]).toMatchObject({
+            ready: true,
+            dropoff: { language: 'fa' },
+          });
+          expect(shipping.readySignals).toEqual([]);
+
+          // Shipping reports the booking: the courier is told, and asked again when out of reach.
+          shipping.carrierShipments.set(a, bookedShipment(a));
+          shipping.readyAnswer = err({ code: 'shipping.carrier-unavailable' });
+          expect(await progress(order.id, a, 20)).toEqual(err({ code: 'ordering.try-again' }));
+          shipping.readyAnswer = ok('signalled');
+          expect((await progress(order.id, a, 20)).ok).toBe(true);
+          expect(shipping.readySignals).toEqual([a, a]);
+        });
+
+        it.each([
+          ['a free delivery', 1000n, 1000n, 0n, true, 0],
+          ['a discount, tax included', 1250n, 250n, 91n, true, 1000],
+          ['a discount, tax on top', 1250n, 250n, 50n, false, 1050],
+          ['an order older than its tax record', 900n, 0n, null, null, 900],
+        ] as const)(
+          'says what the buyer paid: %s',
+          async (_name, price, off, tax, inclusive, paid) => {
+            const order = await paidWith(methodsOf({ method: 'instant' }));
+            const part = {
+              ...order.sellerOrders[0]!,
+              shipping: price,
+              shippingDiscount: off,
+              shippingTax: tax,
+              shippingTaxInclusive: inclusive,
+            };
+            const shipTo = { recipientFirstName: 'A', recipientLastName: 'B' } as never;
+            expect(carrierRequestOf(order, part, 'instant', shipTo).buyerPaidMinor).toBe(paid);
+          },
+        );
+
+        it('tells the courier of a scheduled order once it is ready, whichever came first', async () => {
+          const order = await paidScheduled();
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          shipping.carrierBookings.set(a, ok('booked'));
+          (deps.identity as FakeCreditGuard).languageDown = true;
+          await book(order.id);
+          expect(shipping.carrierRequests.every((r) => r.ready === false)).toBe(true);
+          expect(shipping.carrierRequests.every((r) => r.dropoff.language === null)).toBe(true);
+          expect(shipping.readySignals).toEqual([]);
+
+          // Drive is out of reach: the event comes again, and the booking is not repeated.
+          shipping.readyAnswer = err({ code: 'shipping.carrier-unavailable' });
+          expect((await readyAndBook(order, SELLER_A)).answer).toEqual(
+            err({ code: 'ordering.try-again' }),
+          );
+          shipping.readyAnswer = ok('signalled');
+          const again = await new BookReadyCarrierDelivery(gate, deps).execute(system, {
+            delivery: delivery(1, 'ordering.book-ready-carrier-delivery'),
+            orderId: order.id,
+            sellerOrderId: a,
+          });
+          expect(again).toEqual(ok({ code: 'ordering.carrier.not-applicable' }));
+          expect(shipping.readySignals).toEqual([a, a]);
+
+          // Ready before shipping stored the booking, or a rebook of a ready order: the event of
+          // the booking sends the signal. A refund on its way does not hurry a courier.
+          shipping.readySignals.length = 0;
+          shipping.carrierShipments.set(a, bookedShipment(a));
+          expect((await progress(order.id, a, 30)).ok).toBe(true);
+          expect(shipping.readySignals).toEqual([a]);
+          const line = id<'OrderLine'>(0x0e3);
+          refundTargets.set(a, {
+            lines: [{ id: line, quantity: 1 }],
+            refundedUnits: new Map([[line, 1]]),
+            succeededUnits: new Map(),
+          });
+          expect((await progress(order.id, a, 31)).ok).toBe(true);
+          expect(shipping.readySignals).toEqual([a]);
         });
 
         it('books a pickup never and a scheduled order not again', async () => {

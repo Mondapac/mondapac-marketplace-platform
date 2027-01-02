@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { MarketId } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
@@ -143,6 +143,19 @@ class FakeDrive {
     if (req.method === 'GET' && read !== null) {
       const delivery = [...this.deliveries.values()].find((d) => d.id === read[1]);
       return delivery === undefined ? send(404, { error: 'not found' }) : send(200, delivery);
+    }
+    const ready = /^\/delivery\/deliveries\/([0-9a-f-]{36})\/ready$/.exec(req.url ?? '');
+    if (req.method === 'POST' && ready !== null) {
+      const delivery = [...this.deliveries.values()].find((d) => d.id === ready[1]);
+      if (delivery === undefined) return send(404, { error: 'not found' });
+      if (delivery.status === 'PICKED_UP') return send(409, { code: 'ready.too-late' });
+      return send(200, {
+        deliveryId: delivery.id,
+        prepMinutes: null,
+        readyBy: null,
+        readyAt: '2026-10-24T10:00:00Z',
+        changed: true,
+      });
     }
     const cancel = /^\/delivery\/deliveries\/([0-9a-f-]{36})\/cancel$/.exec(req.url ?? '');
     if (req.method === 'POST' && cancel !== null && typeof body.reason === 'string') {
@@ -297,6 +310,56 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
     drive.seen.length = 0;
     expect((await carrier.book(market, request)).ok).toBe(true);
     expect(drive.seen[0]!.body).not.toHaveProperty('window');
+  });
+
+  it('tells Drive what it knows of the order: ready, the buyer’s language and what was paid', async () => {
+    expect((await carrier.book(market, request)).ok).toBe(true);
+    for (const field of ['prepMinutes', 'checkoutFee']) {
+      expect(drive.seen[0]!.body).not.toHaveProperty(field);
+    }
+    expect(drive.seen[0]!.body.dropoff).not.toHaveProperty('language');
+
+    drive.seen.length = 0;
+    const told = {
+      ...request,
+      ready: true,
+      dropoffLanguage: 'fa',
+      buyerPaid: { amount: 0n, currency: 'AUD' },
+    };
+    expect((await carrier.book(market, told)).ok).toBe(true);
+    expect(drive.seen[0]!.body).toMatchObject({
+      prepMinutes: 0,
+      checkoutFee: '0',
+      dropoff: { language: 'fa' },
+    });
+    expect(drive.seen[0]!.body.pickup).not.toHaveProperty('language');
+
+    drive.seen.length = 0;
+    // A tag Drive refuses never costs the booking.
+    for (const dropoffLanguage of ['english', 'en_US', 'zh-Hant-TW-x-long']) {
+      expect((await carrier.book(market, { ...request, dropoffLanguage })).ok).toBe(true);
+    }
+    for (const seen of drive.seen) expect(seen.body.dropoff).not.toHaveProperty('language');
+  });
+
+  it('signals that the parcel is ready, and reads a late signal as a refusal', async () => {
+    const booked = await carrier.book(market, request);
+    if (!booked.ok) throw new Error('not booked');
+    const reference = booked.value.carrierReference;
+    drive.seen.length = 0;
+    expect(await carrier.ready(market, reference)).toEqual(ok('recorded'));
+    expect(drive.seen[0]).toMatchObject({
+      method: 'POST',
+      url: `/delivery/deliveries/${reference}/ready`,
+    });
+
+    [...drive.deliveries.values()][0]!.status = 'PICKED_UP';
+    expect(await carrier.ready(market, reference)).toEqual(err({ code: 'carrier.refused' }));
+    drive.script.push({ status: 200, body: { deliveryId: 'another' } });
+    expect(await carrier.ready(market, reference)).toEqual(err({ code: 'carrier.unavailable' }));
+    drive.seen.length = 0;
+    expect(await carrier.ready(market, '../quotes')).toEqual(err({ code: 'carrier.refused' }));
+    expect(drive.seen).toHaveLength(0);
   });
 
   it('keeps a quote for five minutes, so a repeated checkout asks Drive once', async () => {

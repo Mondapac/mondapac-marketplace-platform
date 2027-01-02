@@ -213,6 +213,8 @@ export async function bookCarrierDelivery(
     readonly parcel?: unknown;
     readonly charged?: unknown;
     readonly rebook?: unknown;
+    readonly ready?: unknown;
+    readonly buyerPaidMinor?: unknown;
   },
 ): Promise<Result<CarrierBookingOutcome, CarrierDeliveryFailure>> {
   const rebook = input?.rebook === true;
@@ -223,6 +225,9 @@ export async function bookCarrierDelivery(
   const service = parseBookingService(input?.service);
   const parcel = parcelOf(deps, context, input?.parcel);
   const charged = chargedOf(deps, context, input?.charged);
+  const paid = input?.buyerPaidMinor ?? null;
+  const paidOk = paid === null || (Number.isSafeInteger(paid) && (paid as number) >= 0);
+  const language = (input?.dropoff as { readonly language?: unknown } | null | undefined)?.language;
   const fields = [
     ...(orderId === null ? [{ path: 'orderId', code: 'format' }] : []),
     ...(sellerOrderId === null ? [{ path: 'sellerOrderId', code: 'format' }] : []),
@@ -231,6 +236,7 @@ export async function bookCarrierDelivery(
     ...(service.ok ? [] : service.fields),
     ...(parcel.ok ? [] : parcel.fields),
     ...(charged.ok ? [] : charged.fields),
+    ...(paidOk ? [] : [{ path: 'buyerPaidMinor', code: 'range' }]),
   ];
   if (
     orderId === null ||
@@ -239,7 +245,8 @@ export async function bookCarrierDelivery(
     !dropoff.ok ||
     !service.ok ||
     !parcel.ok ||
-    !charged.ok
+    !charged.ok ||
+    !paidOk
   ) {
     return err({ code: 'validation.failed', fields });
   }
@@ -343,6 +350,9 @@ export async function bookCarrierDelivery(
     method: service.service.method,
     mode: carrierModeOf(service.service),
     window: service.service.window,
+    ready: input.ready === true,
+    dropoffLanguage: typeof language === 'string' ? language : null,
+    buyerPaid: paid === null ? null : money(BigInt(paid as number), deps.policy.currency(market)),
   };
   const routed = await routeBooking(deps, context, {
     sellerOrderId,
@@ -691,6 +701,41 @@ export async function readTrackingLinks(
     { readOnly: true },
   );
   return found.ok ? found : err({ code: 'shipping.unavailable' });
+}
+
+/**
+ * `signal-carrier-ready`: the seller has the parcel ready, so the fleet that holds the delivery is
+ * told, while it still waits for its pickup. A fleet without such a signal, and a refusal (picked up
+ * meanwhile, or unknown there), is `not-needed`: the delivery goes on as it is. Stores nothing.
+ */
+export async function signalCarrierReady(
+  deps: ShippingDependencies,
+  context: CallContext,
+  input: { readonly sellerOrderId: unknown },
+): Promise<Result<'signalled' | 'not-needed', CarrierDeliveryFailure>> {
+  const sellerOrderId = idOf<'SellerOrder'>(input?.sellerOrderId);
+  if (sellerOrderId === null) {
+    return err({ code: 'validation.failed', fields: [{ path: 'sellerOrderId', code: 'format' }] });
+  }
+  const { market } = context;
+  const found = await deps.unitOfWork.run(
+    market,
+    async () => ok(await deps.bookings.findBySellerOrder(market, sellerOrderId)),
+    { readOnly: true },
+  );
+  if (!found.ok) return err(UNAVAILABLE);
+  const booking = found.value;
+  if (booking === null || booking.progress !== 'booked') return ok('not-needed');
+  const gateway = deps.fleets.get(booking.fleet);
+  if (gateway?.ready === undefined) return ok('not-needed');
+  const answer = await gateway.ready(market, booking.carrierReference);
+  log(context, 'shipping.carrier-ready', {
+    outcome: answer.ok ? answer.value : answer.error.code,
+    fleet: booking.fleet,
+    sellerOrderId,
+  });
+  if (answer.ok) return ok('signalled');
+  return answer.error.code === 'carrier.refused' ? ok('not-needed') : err(UNAVAILABLE);
 }
 
 /**

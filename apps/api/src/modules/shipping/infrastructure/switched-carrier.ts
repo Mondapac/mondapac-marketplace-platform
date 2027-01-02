@@ -17,12 +17,17 @@ const OFF: Result<never, CarrierFailure> = Object.freeze(
  */
 export class SwitchedCarrier implements CarrierGateway {
   readonly fleet;
+  /** Only when the courier behind the switch takes the signal; like a cancel, also while off. */
+  readonly ready?: NonNullable<CarrierGateway['ready']>;
 
   constructor(
     private readonly carrier: CarrierGateway,
     private readonly isOn: (market: MarketContext) => boolean,
   ) {
     this.fleet = carrier.fleet;
+    if (carrier.ready !== undefined) {
+      this.ready = (market, carrierReference) => carrier.ready!(market, carrierReference);
+    }
   }
 
   capabilities(market: MarketContext) {
