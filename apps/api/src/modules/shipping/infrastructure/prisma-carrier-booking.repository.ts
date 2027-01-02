@@ -57,6 +57,7 @@ interface Row extends DelayColumns {
   readonly carrierReference: string;
   readonly progress: string;
   readonly carrierStatus: string;
+  readonly carrierStatusAt: Date | null;
   readonly version: number;
   readonly trackingUrl: string | null;
   readonly podRecordedAt: Date | null;
@@ -80,6 +81,7 @@ const toBooking = (row: Row): CarrierBooking => ({
   carrierReference: row.carrierReference,
   progress: row.progress as CarrierProgress,
   carrierStatus: row.carrierStatus,
+  statusAt: row.carrierStatusAt === null ? null : toInstant(row.carrierStatusAt),
   version: row.version,
   trackingUrl: row.trackingUrl,
   podRecordedAt: row.podRecordedAt === null ? null : toInstant(row.podRecordedAt),
@@ -282,6 +284,7 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
           carrierReference: booking.carrierReference,
           progress: booking.progress,
           carrierStatus: booking.carrierStatus,
+          carrierStatusAt: booking.statusAt === null ? null : toDate(booking.statusAt),
           version: booking.version,
           trackingUrl: booking.trackingUrl,
           podRecordedAt: booking.podRecordedAt === null ? null : toDate(booking.podRecordedAt),
@@ -314,6 +317,7 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
       data: {
         progress: booking.progress,
         carrierStatus: booking.carrierStatus,
+        carrierStatusAt: booking.statusAt === null ? null : toDate(booking.statusAt),
         version: booking.version,
         podRecordedAt: booking.podRecordedAt === null ? null : toDate(booking.podRecordedAt),
         pickedUpAt: booking.pickedUpAt === null ? null : toDate(booking.pickedUpAt),

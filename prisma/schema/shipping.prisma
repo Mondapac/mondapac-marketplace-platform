@@ -41,6 +41,7 @@ model ShippingCarrierBooking {
   estimatedArrivalAt DateTime? @map("estimated_arrival_at") @db.Timestamptz(6)
   lateMinutes        Int?      @map("late_minutes")
   delayedAt          DateTime? @map("delayed_at") @db.Timestamptz(6)
+  carrierStatusAt    DateTime? @map("carrier_status_at") @db.Timestamptz(6)
   /// How it was handed over: pin | photo | null (neither), the attempt that succeeded and the
   /// temperature read at the door. Set with `delivered` (CHECK). Never the PIN or the photo.
   proofMethod        String?   @map("proof_method")

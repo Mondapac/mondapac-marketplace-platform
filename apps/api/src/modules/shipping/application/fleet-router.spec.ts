@@ -692,6 +692,35 @@ describe.each([
       expect(asLive()?.fleet).not.toBe('mondapac_drive');
     });
 
+    it('asks a fleet that does not drop a failed delivery, and sends no second courier to a door it tries again', async () => {
+      await book();
+      setProgress('exception');
+      drive.cancelAnswer = err({ code: 'carrier.refused' });
+      for (const status of ['pending', 'assigned', 'picked_up', 'delivered'] as const) {
+        drive.statusAnswer = ok({ status, carrierStatus: 'X' });
+        expect(await rebook()).toEqual(err({ code: 'shipping.rebook-not-allowed' }));
+      }
+      // The fleet cannot be asked: nobody knows where its courier is.
+      for (const code of [
+        'carrier.unavailable',
+        'carrier.not-sent',
+        'carrier.unauthorized',
+      ] as const) {
+        drive.statusAnswer = err({ code });
+        expect(await rebook()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+        drive.statusAnswer = ok({ status: 'failed', carrierStatus: 'X' });
+        drive.cancelAnswer = err({ code });
+        expect(await rebook()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+        drive.cancelAnswer = err({ code: 'carrier.refused' });
+      }
+      expect(uber.booked).toEqual([]);
+      expect(bookings.history).toEqual([]);
+
+      drive.statusAnswer = ok({ status: 'returned', carrierStatus: 'RETURNED' });
+      expect(await rebook()).toEqual(ok('booked'));
+      expect(bookings.history).toHaveLength(1);
+    });
+
     it('refuses to replace a delivery that is still moving, and changes nothing', async () => {
       await book();
       expect(await rebook()).toEqual(err({ code: 'shipping.rebook-not-allowed' }));

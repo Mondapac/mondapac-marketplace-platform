@@ -247,6 +247,7 @@ describe.each(TEST_MARKETS)('carrier booking repository in market %s (database)'
       {
         progress: 'delivered',
         carrierStatus: 'DELIVERED',
+        timed: { occurredAt: T0.add({ minutes: 50 }) },
         proof: {
           method: 'pin',
           deliveredAt: T0.add({ minutes: 50 }),

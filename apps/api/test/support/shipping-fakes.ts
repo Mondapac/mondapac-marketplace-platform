@@ -36,7 +36,11 @@ import type { CarrierGateway } from '../../src/modules/shipping/application/port
 import type { CarrierMethod } from '../../src/modules/shipping/domain/booking-service';
 import type { CarrierBooking } from '../../src/modules/shipping/domain/carrier-booking';
 import type { CarrierProgressRecord } from '../../src/modules/shipping/domain/carrier-progress';
-import type { FleetCapabilities, FleetCode } from '../../src/modules/shipping/domain/fleet';
+import type {
+  FleetCapabilities,
+  FleetCode,
+  FleetDeliveryStatus,
+} from '../../src/modules/shipping/domain/fleet';
 import type {
   FleetSelectionModel,
   SelectionRule,
@@ -422,9 +426,13 @@ export class ScriptedFleet implements CarrierGateway {
     return Promise.resolve(this.readyAnswer);
   }
 
+  statusAnswer: Result<
+    { readonly status: FleetDeliveryStatus; readonly carrierStatus: string },
+    CarrierFailure
+  > = err({ code: 'carrier.unavailable' });
   status() {
     this.calls.push('status');
-    return Promise.resolve(err({ code: 'carrier.unavailable' } as const));
+    return Promise.resolve(this.statusAnswer);
   }
 }
 
