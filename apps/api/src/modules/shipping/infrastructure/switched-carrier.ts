@@ -19,6 +19,8 @@ export class SwitchedCarrier implements CarrierGateway {
   readonly fleet;
   /** Only when the courier behind the switch takes the signal; like a cancel, also while off. */
   readonly ready?: NonNullable<CarrierGateway['ready']>;
+  /** Only when the courier behind the switch tells its charges; also while off, for what it carried. */
+  readonly charges?: NonNullable<CarrierGateway['charges']>;
 
   constructor(
     private readonly carrier: CarrierGateway,
@@ -27,6 +29,9 @@ export class SwitchedCarrier implements CarrierGateway {
     this.fleet = carrier.fleet;
     if (carrier.ready !== undefined) {
       this.ready = (market, carrierReference) => carrier.ready!(market, carrierReference);
+    }
+    if (carrier.charges !== undefined) {
+      this.charges = (market, from) => carrier.charges!(market, from);
     }
   }
 

@@ -46,6 +46,14 @@ model ShippingCarrierBooking {
   proofMethod        String?   @map("proof_method")
   proofAttempt       Int?      @map("proof_attempt")
   proofTemperatureC  Decimal?  @map("proof_temperature_c") @db.Decimal(4, 1)
+  /// The fleet quote the buyer was charged for when it was booked (minor units), to compare the
+  /// fleet's own charges with; both null when the order has none. Written once.
+  chargedQuote         BigInt?   @map("charged_quote")
+  chargedQuoteCurrency String?   @map("charged_quote_currency") @db.VarChar(3)
+  /// When the platform last recorded a charge of it: the write also makes two charges of one
+  /// delivery wait for each other. And when its charges first passed the Market's cap (once).
+  chargesRecordedAt    DateTime? @map("charges_recorded_at") @db.Timestamptz(6)
+  chargesOverCapAt     DateTime? @map("charges_over_cap_at") @db.Timestamptz(6)
   /// Set when an admin closed this booking and booked another fleet (Fulfilment phase 6). Only one
   /// booking per seller order is live (partial unique index on `superseded_at IS NULL`, hand-written).
   supersededAt       DateTime? @map("superseded_at") @db.Timestamptz(6)
@@ -53,6 +61,7 @@ model ShippingCarrierBooking {
   updatedAt          DateTime  @map("updated_at") @db.Timestamptz(6)
 
   invoiceLines ShippingCourierInvoiceLine[]
+  charges      ShippingCarrierCharge[]
 
   @@unique([marketId, fleet, carrierReference])
   /// The target of `courier_invoice_lines`: a line can only name a booking of its own Market.
@@ -285,6 +294,56 @@ model ShippingDeliveryQuote {
   @@unique([marketId, id])
   @@index([marketId, accountId, sellerId, method, quotedAt])
   @@map("delivery_quotes")
+  @@schema("shipping")
+}
+
+/// What a fleet itself says it charged for a delivery, line by line (Mondapac Drive's fee lines): the
+/// trip, waiting, a cancellation, money given back. Insert-only, once per the fleet's own id of the
+/// line. Not `fleet_fees`, which holds neither a trip nor money given back.
+model ShippingCarrierCharge {
+  id              String   @id @db.Uuid
+  marketId        String   @map("market_id") @db.VarChar(8)
+  tenantId        String   @map("tenant_id")
+  fleet           String
+  /// The booking it is for; one an admin replaced keeps its charges.
+  bookingId       String   @map("booking_id") @db.Uuid
+  sellerOrderId   String   @map("seller_order_id") @db.Uuid
+  /// delivery-fee | waiting-fee | cancellation-fee | credit (CHECK).
+  kind            String
+  /// Minor units of `currency`, tax included; below zero only for a credit (CHECK). `tax` is the
+  /// part of it that is tax, with the same sign.
+  amount          BigInt
+  tax             BigInt
+  currency        String   @db.VarChar(3)
+  /// The fleet's own id of the line.
+  externalRef     String   @map("external_ref")
+  /// The fleet cut a credit down to what was left to give back.
+  capped          Boolean
+  occurredAt      DateTime @map("occurred_at") @db.Timestamptz(6)
+  /// When the fleet recorded the line, and when the platform did.
+  fleetRecordedAt DateTime @map("fleet_recorded_at") @db.Timestamptz(6)
+  recordedAt      DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  booking ShippingCarrierBooking @relation(fields: [marketId, bookingId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, fleet, externalRef])
+  @@index([marketId, sellerOrderId])
+  @@index([marketId, bookingId])
+  @@map("carrier_charges")
+  @@schema("shipping")
+}
+
+/// How far the catch-up job has read a fleet's own list of charges: the fleet's recorded time of the
+/// last line read. Not the newest line held: a webhook may bring a later line than one that was lost.
+model ShippingCarrierChargeCursor {
+  marketId  String   @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  fleet     String
+  readUntil DateTime @map("read_until") @db.Timestamptz(6)
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(6)
+
+  @@id([marketId, fleet])
+  @@map("carrier_charge_cursors")
   @@schema("shipping")
 }
 

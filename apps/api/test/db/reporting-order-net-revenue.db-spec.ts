@@ -147,6 +147,7 @@ describe.each(TEST_MARKETS)('reporting net revenue in market %s (database)', (co
       fallback: null,
       fees: null,
       invoiced: null,
+      charged: null,
       creditedByMistake: null,
       ...over,
     });

@@ -94,6 +94,7 @@ describe.each(TEST_MARKETS)('the delivery cost report in market %s (database)', 
       fallback: null,
       fees: null,
       invoiced: null,
+      charged: null,
       creditedByMistake: null,
       ...over,
     };

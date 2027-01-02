@@ -15,6 +15,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { SHIPPING_CARRIER_DELIVERY_VIEW } from '../contracts';
 import type { CarrierBooking, CarrierProgress } from '../domain/carrier-booking';
+import type { CarrierCharge } from '../domain/carrier-charge';
 import type { FleetCode } from '../domain/fleet';
 import {
   ShippingFacadeImplementation,
@@ -147,7 +148,7 @@ describe.each(['AU', 'ZZ'] as const)(
       m: MarketContext,
       sellerOrderId: Id<'SellerOrder'>,
       fields: { fleet?: FleetCode; progress?: CarrierProgress; carrierStatus?: string } & Partial<
-        Pick<CarrierBooking, 'delay' | 'proof'>
+        Pick<CarrierBooking, 'delay' | 'proof' | 'chargedQuote' | 'chargesOverCapAt'>
       > = {},
     ) => {
       const booking: CarrierBooking = {
@@ -164,6 +165,8 @@ describe.each(['AU', 'ZZ'] as const)(
         podRecordedAt: null,
         delay: fields.delay ?? null,
         proof: fields.proof ?? null,
+        chargedQuote: fields.chargedQuote ?? null,
+        chargesOverCapAt: fields.chargesOverCapAt ?? null,
         polledAt: T0.add({ minutes: 45 }),
         createdAt: T0,
         pickedUpAt: null,
@@ -220,6 +223,7 @@ describe.each(['AU', 'ZZ'] as const)(
         updatedAt: T0.add({ minutes: 10 }),
         fleetCost: null,
         feesPaid: null,
+        charges: null,
       });
       expect(unitOfWork.units).toEqual([{ market: code, options: { readOnly: true } }]);
     });
@@ -266,6 +270,48 @@ describe.each(['AU', 'ZZ'] as const)(
         overCap: false,
       });
       expect(answer.value?.feesPaid).toEqual(money(150n, 'AUD'));
+    });
+
+    it('shows what the courier says it charged, the trip apart from waiting and a cancellation', async () => {
+      book(market, SO1, {
+        fleet: 'mondapac_drive',
+        chargedQuote: money(1000n, 'AUD'),
+        chargesOverCapAt: T0,
+      });
+      const live = [...bookings.rows.values()].at(-1)!;
+      const charge = (n: number, kind: CarrierCharge['kind'], amount: bigint) => ({
+        externalRef: `line-${n}`,
+        kind,
+        amount: money(amount, 'AUD'),
+        tax: money(0n, 'AUD'),
+        capped: false,
+        occurredAt: T0,
+        recordedAt: T0,
+      });
+      await ledger.recordCharge(market, live, charge(1, 'delivery-fee', 1200n));
+      await ledger.recordCharge(market, live, charge(2, 'waiting-fee', 300n));
+      await ledger.recordCharge(market, live, charge(3, 'credit', -100n));
+      await ledger.recordCharge(
+        market,
+        { ...live, id: id<'CarrierBooking'>(0xbb), fleet: 'uber_direct' },
+        charge(4, 'cancellation-fee', 250n),
+      );
+      ledger.charges.at(-1)!.superseded = true;
+
+      const answer = await facade.adminCarrierDetail(admin, SO1);
+
+      if (!answer.ok) throw new Error(answer.error.code);
+      expect(answer.value?.charges).toEqual({
+        delivery: money(1200n, 'AUD'),
+        waiting: money(300n, 'AUD'),
+        cancellation: null,
+        credit: money(-100n, 'AUD'),
+        replaced: money(250n, 'AUD'),
+        total: money(1650n, 'AUD'),
+        quote: money(1000n, 'AUD'),
+        overCap: true,
+      });
+      expect(answer.value?.feesPaid).toBeNull();
     });
 
     it('answers null for a seller order without a booking and for one of another Market', async () => {

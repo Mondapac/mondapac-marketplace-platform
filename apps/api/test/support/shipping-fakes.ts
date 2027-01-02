@@ -11,6 +11,7 @@ import type {
 import type { CourierInvoiceLayoutRepository } from '../../src/modules/shipping/application/ports/courier-invoice-layout.repository';
 import type { DeliveryQuoteRepository } from '../../src/modules/shipping/application/ports/delivery-quote.repository';
 import type {
+  ChargedBooking,
   DeliveryFallbackRecord,
   FleetFeeRecord,
   FleetLedgerRepository,
@@ -35,6 +36,7 @@ import type { PickupDirectory } from '../../src/modules/shipping/application/por
 import type { CarrierGateway } from '../../src/modules/shipping/application/ports/carrier-gateway';
 import type { CarrierMethod } from '../../src/modules/shipping/domain/booking-service';
 import type { CarrierBooking } from '../../src/modules/shipping/domain/carrier-booking';
+import type { BookedCharge, CarrierCharge } from '../../src/modules/shipping/domain/carrier-charge';
 import type { CarrierProgressRecord } from '../../src/modules/shipping/domain/carrier-progress';
 import type { FleetCapabilities, FleetCode } from '../../src/modules/shipping/domain/fleet';
 import type {
@@ -106,6 +108,16 @@ export class MemoryBookings implements CarrierBookingRepository {
           b.fleet === fleet &&
           b.carrierReference === carrierReference,
       )?.[1] ?? null,
+    );
+  }
+  findChargeable(m: MarketContext, fleet: FleetCode, carrierReference: string) {
+    const live = [...this.rows.entries()].flatMap(([key, b]) =>
+      key.startsWith(`${m.marketId}|`) ? [b] : [],
+    );
+    return Promise.resolve(
+      [...live, ...this.history].find(
+        (b) => b.fleet === fleet && b.carrierReference === carrierReference,
+      ) ?? null,
     );
   }
   fleetBoardData() {
@@ -511,6 +523,73 @@ export class MemoryFleetLedger implements FleetLedgerRepository {
       }
     }
     return Promise.resolve({ fallbacks, fees, feesByReason });
+  }
+  /** Each stored charge with its Market; `superseded` is set by a test that replaces a booking. */
+  readonly charges: (Omit<BookedCharge, 'superseded'> & {
+    marketId: string;
+    sellerOrderId: Id<'SellerOrder'>;
+    superseded: boolean;
+  })[] = [];
+  readonly overCap = new Set<string>();
+  readonly readUntil = new Map<string, Temporal.Instant>();
+  recordCharge(m: MarketContext, booking: ChargedBooking, charge: CarrierCharge) {
+    const { marketId } = m;
+    const { fleet, sellerOrderId, id: bookingId } = booking;
+    if (
+      this.charges.some(
+        (row) =>
+          row.marketId === marketId &&
+          row.fleet === fleet &&
+          row.externalRef === charge.externalRef,
+      )
+    ) {
+      return Promise.resolve('duplicate' as const);
+    }
+    this.charges.push({
+      ...charge,
+      marketId,
+      fleet,
+      sellerOrderId,
+      bookingId,
+      superseded: false,
+    });
+    return Promise.resolve('recorded' as const);
+  }
+  chargesOf(m: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
+    const mine = this.charges
+      .filter((row) => row.marketId === m.marketId)
+      .sort((a, b) => a.recordedAt.epochMilliseconds - b.recordedAt.epochMilliseconds);
+    return Promise.resolve(
+      new Map(
+        sellerOrderIds.map((id) => [id, mine.filter((row) => row.sellerOrderId === id)] as const),
+      ),
+    );
+  }
+  markChargesOverCap(m: MarketContext, bookingId: Id<'CarrierBooking'>) {
+    const key = `${m.marketId}|${bookingId}`;
+    if (this.overCap.has(key)) return Promise.resolve(false);
+    this.overCap.add(key);
+    return Promise.resolve(true);
+  }
+  heldCharges(m: MarketContext, fleet: FleetCode, externalRefs: readonly string[]) {
+    const held = this.charges.filter(
+      (row) =>
+        row.marketId === m.marketId &&
+        row.fleet === fleet &&
+        externalRefs.includes(row.externalRef),
+    );
+    return Promise.resolve(new Set(held.map((row) => row.externalRef)));
+  }
+  chargesReadUntil(m: MarketContext, fleet: FleetCode) {
+    return Promise.resolve(this.readUntil.get(`${m.marketId}|${fleet}`) ?? null);
+  }
+  moveChargesReadUntil(m: MarketContext, fleet: FleetCode, until: Temporal.Instant) {
+    const key = `${m.marketId}|${fleet}`;
+    const before = this.readUntil.get(key);
+    if (before === undefined || Temporal.Instant.compare(before, until) < 0) {
+      this.readUntil.set(key, until);
+    }
+    return Promise.resolve();
   }
   feesTotalOf(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
     const mine = this.fees.filter((fee) => fee.sellerOrderId === sellerOrderId);

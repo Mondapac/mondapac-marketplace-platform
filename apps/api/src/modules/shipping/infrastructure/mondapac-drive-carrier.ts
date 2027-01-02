@@ -3,6 +3,7 @@ import type { Clock, MarketContext, Result } from '@mondapac/shared-kernel';
 import type {
   CarrierBookingAnswer,
   CarrierBookingRequest,
+  CarrierChargesPage,
   CarrierFailure,
   CarrierGateway,
   CarrierQuote,
@@ -10,7 +11,8 @@ import type {
   CarrierStop,
 } from '../application/ports/carrier-gateway';
 import { addressLineOf } from '../domain/carrier-stop';
-import { toFleetStatus } from '../domain/drive-webhook-event';
+import type { ReportedCharge } from '../domain/carrier-charge';
+import { parseDriveFeeLine, toFleetStatus } from '../domain/drive-webhook-event';
 import type { FleetCapabilities, FleetDeliveryStatus } from '../domain/fleet';
 import type { ConfigCarrierPolicy } from './config-carrier-policy';
 import type { DriveCallFailure, DriveEndpoint, DriveHttpClient } from './drive-http-client';
@@ -31,6 +33,9 @@ const LANGUAGE = /^(?=.{2,12}$)[a-z]{2,3}(-[a-z]{4})?(-([a-z]{2}|[0-9]{3}))?$/iu
  */
 export const QUOTE_CACHE_MS = 5 * 60_000;
 const QUOTE_CACHE_SIZE = 1000;
+
+/** Lines asked per page: an answer is read up to 64 KB, and Drive's own limit of 200 lines passes it. */
+export const CHARGES_PAGE = 100;
 
 const NOT_CONFIGURED: CarrierFailure = Object.freeze({ code: 'carrier.not-configured' as const });
 const UNAVAILABLE: CarrierFailure = Object.freeze({ code: 'carrier.unavailable' as const });
@@ -296,6 +301,34 @@ export class MondapacDriveCarrier implements CarrierGateway {
     return status === null
       ? err(UNAVAILABLE)
       : ok({ status, carrierStatus: delivery.carrierStatus });
+  }
+
+  async charges(
+    market: MarketContext,
+    from: { readonly recordedFrom: Temporal.Instant | null; readonly after: string | null },
+  ): Promise<Result<CarrierChargesPage, CarrierFailure>> {
+    const target = this.target(market);
+    if (target === null) return err(NOT_CONFIGURED);
+    const query = new URLSearchParams({ limit: String(CHARGES_PAGE) });
+    if (from.recordedFrom !== null) query.set('recordedFrom', from.recordedFrom.toString());
+    if (from.after !== null) query.set('after', from.after);
+    const answer = await this.http.get(
+      target.endpoint,
+      `/billing/fee-lines?${query.toString()}`,
+      'charges',
+    );
+    if (!answer.ok) return err(failureOf(answer.error));
+    const { body } = answer.value;
+    if (!isObject(body) || !Array.isArray(body.lines)) return err(UNAVAILABLE);
+    const { next } = body;
+    if (next !== null && (typeof next !== 'string' || !UUID.test(next))) return err(UNAVAILABLE);
+    const now = this.clock.now();
+    const lines: ReportedCharge[] = [];
+    for (const value of body.lines as unknown[]) {
+      const line = parseDriveFeeLine(value, now);
+      if (line !== null && line !== 'unknown-kind') lines.push(line);
+    }
+    return ok({ lines, unreadable: body.lines.length - lines.length, next });
   }
 
   /** The endpoint of the Market, or null when the carrier is off for it. */

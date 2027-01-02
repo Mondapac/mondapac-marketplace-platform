@@ -1,4 +1,4 @@
-import { Temporal } from '@mondapac/shared-kernel';
+import { money, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
@@ -66,6 +66,9 @@ interface Row extends DelayColumns {
   readonly proofMethod: string | null;
   readonly proofAttempt: number | null;
   readonly proofTemperatureC: { toNumber(): number } | null;
+  readonly chargedQuote: bigint | null;
+  readonly chargedQuoteCurrency: string | null;
+  readonly chargesOverCapAt: Date | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -95,6 +98,11 @@ const toBooking = (row: Row): CarrierBooking => ({
           attempt: row.proofAttempt,
           temperatureCelsius: row.proofTemperatureC?.toNumber() ?? null,
         },
+  chargedQuote:
+    row.chargedQuote === null || row.chargedQuoteCurrency === null
+      ? null
+      : money(row.chargedQuote, row.chargedQuoteCurrency),
+  chargesOverCapAt: row.chargesOverCapAt === null ? null : toInstant(row.chargesOverCapAt),
   createdAt: toInstant(row.createdAt),
   updatedAt: toInstant(row.updatedAt),
 });
@@ -172,6 +180,13 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
   async findByCarrierReference(market: MarketContext, fleet: FleetCode, carrierReference: string) {
     const row = await this.prisma.tx(market).shippingCarrierBooking.findFirst({
       where: { marketId: market.marketId, fleet, carrierReference, supersededAt: null },
+    });
+    return row === null ? null : toBooking(row);
+  }
+
+  async findChargeable(market: MarketContext, fleet: FleetCode, carrierReference: string) {
+    const row = await this.prisma.tx(market).shippingCarrierBooking.findFirst({
+      where: { marketId: market.marketId, fleet, carrierReference },
     });
     return row === null ? null : toBooking(row);
   }
@@ -290,6 +305,9 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
           deliveredAt: booking.deliveredAt === null ? null : toDate(booking.deliveredAt),
           ...delayColumns(booking.delay),
           ...proofColumns(booking),
+          // Written once, here: no later save changes the quote the buyer was charged for.
+          chargedQuote: booking.chargedQuote?.amount ?? null,
+          chargedQuoteCurrency: booking.chargedQuote?.currency ?? null,
           createdAt: toDate(booking.createdAt),
           updatedAt: toDate(booking.updatedAt),
         },

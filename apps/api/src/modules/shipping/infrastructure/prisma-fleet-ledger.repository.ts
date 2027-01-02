@@ -1,21 +1,25 @@
 import { addMoney, money, Temporal } from '@mondapac/shared-kernel';
 import type { Id, Money } from '@mondapac/shared-kernel';
+import type { BookedCharge, CarrierCharge, CarrierChargeKind } from '../domain/carrier-charge';
 import type { ReportedFee } from '../domain/courier-invoice-cost';
 import type { FleetCode } from '../domain/fleet';
 import type { FleetFeeReason } from '../domain/fleet-fee';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
+  ChargedBooking,
   DeliveryFallbackRecord,
   FleetFeeRecord,
   FleetLedgerRepository,
 } from '../application/ports/fleet-ledger.repository';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
+const toInstant = (date: Date): Temporal.Instant =>
+  Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
 /**
- * {@link FleetLedgerRepository} on `shipping.fleet_fees` and `shipping.delivery_fallbacks`: both
- * insert-only, and a repeat is told apart by the table's own unique key (no read first), so two
+ * {@link FleetLedgerRepository} on `shipping.fleet_fees`, `shipping.delivery_fallbacks` and
+ * `shipping.carrier_charges`: insert-only, and a repeat is told apart by the table's own unique key (no read first), so two
  * parallel reports of one fee record it once.
  */
 export class PrismaFleetLedgerRepository implements FleetLedgerRepository {
@@ -159,5 +163,118 @@ export class PrismaFleetLedgerRepository implements FleetLedgerRepository {
     return first === undefined || sum === null || sum === undefined
       ? null
       : money(sum, first.currency);
+  }
+
+  async recordCharge(
+    market: MarketContext,
+    booking: ChargedBooking,
+    charge: CarrierCharge,
+    { id, at }: { readonly id: Id<'CarrierCharge'>; readonly at: Temporal.Instant },
+  ) {
+    const tx = this.prisma.tx(market);
+    const { marketId, tenantId } = market;
+    // First, so the row stays locked: the sum after the insert sees every other charge.
+    await tx.shippingCarrierBooking.updateMany({
+      where: { marketId, id: booking.id },
+      data: { chargesRecordedAt: toDate(at) },
+    });
+    const created = await tx.shippingCarrierCharge.createMany({
+      data: [
+        {
+          id,
+          marketId,
+          tenantId,
+          fleet: booking.fleet,
+          bookingId: booking.id,
+          sellerOrderId: booking.sellerOrderId,
+          kind: charge.kind,
+          amount: charge.amount.amount,
+          tax: charge.tax.amount,
+          currency: charge.amount.currency,
+          externalRef: charge.externalRef,
+          capped: charge.capped,
+          occurredAt: toDate(charge.occurredAt),
+          fleetRecordedAt: toDate(charge.recordedAt),
+          recordedAt: toDate(at),
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return created.count === 1 ? ('recorded' as const) : ('duplicate' as const);
+  }
+
+  async chargesOf(market: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
+    const rows = await this.prisma.tx(market).shippingCarrierCharge.findMany({
+      where: { marketId: market.marketId, sellerOrderId: { in: [...sellerOrderIds] } },
+      include: { booking: { select: { supersededAt: true } } },
+      orderBy: [{ fleetRecordedAt: 'asc' }, { externalRef: 'asc' }],
+    });
+    const charges = new Map<Id<'SellerOrder'>, BookedCharge[]>();
+    for (const row of rows) {
+      const id = row.sellerOrderId as Id<'SellerOrder'>;
+      const mine = charges.get(id) ?? [];
+      charges.set(id, mine);
+      mine.push({
+        externalRef: row.externalRef,
+        bookingId: row.bookingId as Id<'CarrierBooking'>,
+        // The CHECKs hold both to their closed lists.
+        fleet: row.fleet as FleetCode,
+        kind: row.kind as CarrierChargeKind,
+        amount: money(row.amount, row.currency),
+        tax: money(row.tax, row.currency),
+        capped: row.capped,
+        occurredAt: toInstant(row.occurredAt),
+        recordedAt: toInstant(row.fleetRecordedAt),
+        superseded: row.booking.supersededAt !== null,
+      });
+    }
+    return charges;
+  }
+
+  async markChargesOverCap(
+    market: MarketContext,
+    bookingId: Id<'CarrierBooking'>,
+    at: Temporal.Instant,
+  ) {
+    const marked = await this.prisma.tx(market).shippingCarrierBooking.updateMany({
+      where: { marketId: market.marketId, id: bookingId, chargesOverCapAt: null },
+      data: { chargesOverCapAt: toDate(at) },
+    });
+    return marked.count === 1;
+  }
+
+  async heldCharges(market: MarketContext, fleet: FleetCode, externalRefs: readonly string[]) {
+    const rows = await this.prisma.tx(market).shippingCarrierCharge.findMany({
+      where: { marketId: market.marketId, fleet, externalRef: { in: [...externalRefs] } },
+      select: { externalRef: true },
+    });
+    return new Set(rows.map((row) => row.externalRef));
+  }
+
+  async chargesReadUntil(market: MarketContext, fleet: FleetCode) {
+    const row = await this.prisma.tx(market).shippingCarrierChargeCursor.findFirst({
+      where: { marketId: market.marketId, fleet },
+    });
+    return row === null ? null : toInstant(row.readUntil);
+  }
+
+  async moveChargesReadUntil(
+    market: MarketContext,
+    fleet: FleetCode,
+    until: Temporal.Instant,
+    at: Temporal.Instant,
+  ) {
+    const { marketId, tenantId } = market;
+    const tx = this.prisma.tx(market);
+    const data = { readUntil: toDate(until), updatedAt: toDate(at) };
+    const created = await tx.shippingCarrierChargeCursor.createMany({
+      data: [{ marketId, tenantId, fleet, ...data }],
+      skipDuplicates: true,
+    });
+    if (created.count === 1) return;
+    await tx.shippingCarrierChargeCursor.updateMany({
+      where: { marketId, fleet, readUntil: { lt: data.readUntil } },
+      data,
+    });
   }
 }

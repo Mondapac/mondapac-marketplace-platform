@@ -4,6 +4,7 @@ import {
   adminCarrierDetailView,
   type AdminCarrierDetailView,
 } from '../domain/admin-carrier-detail';
+import { carrierChargesView } from '../domain/carrier-charge';
 import { deliveryZones } from './delivery-zones';
 import type { ShippingDependencies } from './shipping-dependencies';
 
@@ -14,8 +15,8 @@ export type AdminCarrierDetailFailure =
 
 /**
  * `admin-carrier-detail`: the courier and the fleet cost of one seller order, for the delivery
- * section of the admin order page. One read-only unit reads the booking, its fallback and the fees
- * fleets charged the platform. A seller order without a booking answers null. The keys are the use
+ * section of the admin order page. One read-only unit reads the booking, its fallback, the fees
+ * fleets reported and what the courier says it charged. A seller order without a booking answers null. The keys are the use
  * case's rule.
  */
 export async function readAdminCarrierDetail(
@@ -33,18 +34,20 @@ export async function readAdminCarrierDetail(
     async () => {
       const booking = await deps.bookings.findBySellerOrder(market, sellerOrderId);
       if (booking === null) return ok(null);
-      const [fallback, fees] = await Promise.all([
+      const [fallback, fees, charges] = await Promise.all([
         deps.ledger.findFallback(market, sellerOrderId),
         deps.ledger.feesTotalOf(market, sellerOrderId),
+        deps.ledger.chargesOf(market, [sellerOrderId]),
       ]);
-      return ok({ booking, fallback, fees });
+      return ok({ booking, fallback, fees, charges: charges.get(sellerOrderId) ?? [] });
     },
     { readOnly: true },
   );
   if (!read.ok) return err({ code: 'shipping.unavailable' });
   if (read.value === null) return ok(null);
-  const { booking, fallback, fees } = read.value;
+  const { booking, fallback, fees, charges } = read.value;
   const late = booking.delay === null ? [] : [booking.sellerId];
   const zoneOf = await deliveryZones(deps, context, late);
-  return ok(adminCarrierDetailView(booking, fallback, fees, zoneOf(booking.sellerId)));
+  const told = carrierChargesView(charges, booking.chargedQuote, booking.chargesOverCapAt !== null);
+  return ok(adminCarrierDetailView(booking, fallback, fees, zoneOf(booking.sellerId), told));
 }

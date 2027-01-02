@@ -318,9 +318,14 @@ model ReportingDeliveryCost {
   /// The courier's price that counts: what a confirmed invoice billed for the trip, else the
   /// estimate. Null unless the cost is told.
   courierPriceAmount      BigInt?  @map("courier_price_amount")
+  /// Where that price comes from: invoice | fleet (the courier's own charge) | booked | quote
+  /// (CHECK). Null without a price, with a courier cancelled before the trip, and on a row last
+  /// written before the column.
+  priceSource             String?  @map("price_source") @db.VarChar(8)
   /// The courier fees, each once: as fleets reported them, or as a confirmed invoice billed them.
   feesAmount              BigInt   @map("fees_amount")
-  /// The other counted charges of confirmed invoices (adjustments, the trip of a replaced courier);
+  /// The other counted charges of confirmed invoices (adjustments, the trip of a replaced courier),
+  /// and the same of the courier's own charges that no invoice has billed;
   /// below zero for money the fleet gave back.
   invoiceOtherAmount      BigInt   @default(0) @map("invoice_other_amount")
   /// The charges of confirmed invoices that are in dispute: billed, and in no cost.

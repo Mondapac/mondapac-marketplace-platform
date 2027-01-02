@@ -15158,7 +15158,7 @@
       },
       "cost-over-cap": {
         "title": "No deliveries over the cost cap",
-        "body": "Orders whose delivery went to a pricier courier than charged, past the Market's limit, show here until delivered, cancelled or refunded."
+        "body": "Orders whose delivery cost more than the courier quote, past the Market's limit, show here until delivered, cancelled or refunded."
       },
       "awaiting-payment": {
         "title": "No orders awaiting payment",
@@ -15361,7 +15361,18 @@
         "unread": "Price not available",
         "over-cap": "Over the cap",
         "never-more": "The buyer is never charged more than they paid.",
-        "fees": "Fleet fees charged to the platform: {amount}"
+        "fees": "Fleet fees charged to the platform: {amount}",
+        "charges": {
+          "title": "Charged by the courier",
+          "delivery": "Delivery",
+          "waiting": "Waiting time",
+          "cancellation": "Cancellation",
+          "credit": "Given back",
+          "replaced": "Replaced couriers",
+          "total": "Total",
+          "quote": "Buyer was quoted",
+          "over-cap": "Went over the cap"
+        }
       },
       "fleet": {
         "mondapac_drive": "Mondapac Drive",
@@ -15850,7 +15861,7 @@
       "awaiting-acceptance": "Orders with a paid part the seller hasn't accepted or rejected yet. Past the deadline, the platform cancels and refunds the part.",
       "pickup-waiting": "Orders with a pickup the seller marked ready that the buyer hasn't collected yet. If not collected in time, the platform cancels and refunds it.",
       "courier-problems": "Orders with a part whose delivery has a courier problem.",
-      "cost-over-cap": "Orders with a delivery the platform sent to a pricier courier than the buyer was charged for, with the extra cost over the Market's limit. Not a courier problem: nothing failed.",
+      "cost-over-cap": "Orders with a delivery that cost more than the courier quote the buyer was charged for, with the extra cost over the Market's limit. Not a courier problem: nothing failed.",
       "awaiting-payment": "Orders waiting for the customer to pay.",
       "cancelled": "Orders cancelled before payment, and orders whose parts were all cancelled before shipping.",
       "refunded": "Orders paid and refunded in full before shipping, without a cancellation."
@@ -18702,7 +18713,7 @@
       "seller-identity-changed": "A seller changed their <strong>business details</strong>",
       "price-hold-opened": "{direction, select, up {A <strong>price increase</strong> is held for approval} down {A <strong>price drop</strong> is held for approval} other {A <strong>price change</strong> is held for approval}}",
       "seller-reinstated-hold-remains": "A seller can sell again, but a <strong>payout hold</strong> remains. Release it if it is no longer needed",
-      "delivery-fallback-over-cap": "A <strong>different fleet</strong> was booked and its price went over the absorb cap",
+      "delivery-fallback-over-cap": "A <strong>delivery</strong> cost more than its quote and went over the absorb cap",
       "other": "Something is waiting for your review",
       "platform-import-finished": "A <strong>product import</strong> {outcome, select, stopped {stopped part way} other {finished}}",
       "review-held": "A <strong>review</strong> is held for moderation",
@@ -34828,7 +34839,7 @@
     "no-access": "You don't have access to shipments.",
     "back-home": "Back to home",
     "tabs": "Shipment views",
-    "cost-over-cap-title": "The platform paid a pricier courier than the buyer was charged for, over the Market's limit.",
+    "cost-over-cap-title": "The delivery cost the platform more than the courier quote the buyer was charged for, over the Market's limit.",
     "announce": "{view}, {count, plural, one {# shipment} other {# shipments}}",
     "saved-filters": "Saved filters",
     "save-current": "Save current filter",
@@ -35145,7 +35156,7 @@
       "cancelled": "Cancelled"
     },
     "tab-title": {
-      "cost-over-cap": "The platform paid a pricier courier than the buyer was charged for, over the Market's limit, and the order is still open.",
+      "cost-over-cap": "The delivery cost the platform more than the courier quote the buyer was charged for, over the Market's limit, and the order is still open.",
       "in-progress": "Not delivered, cancelled or refunded in full yet.",
       "delivered": "Delivered by a courier.",
       "cancelled": "Cancelled, or refunded in full, before shipping.",
@@ -35171,13 +35182,19 @@
       "fake_test": "Test fleet"
     },
     "cost-over-cap": "Cost over cap",
-    "cost-over-cap-title": "The platform paid a pricier courier than the buyer was charged for, over the Market's limit.",
+    "cost-over-cap-title": "The delivery cost the platform more than the courier quote the buyer was charged for, over the Market's limit.",
     "loss": "Loss",
     "not-available": "Unavailable",
     "not-available-title": "This value could not be read.",
     "not-recorded": "Not recorded",
-    "estimate-title": "From the courier's quote, plus its fees.",
+    "estimate-title": "From what the courier charged, or its quote while it charged nothing, plus its fees.",
     "confirmed-title": "Billed on a confirmed courier invoice.",
+    "price-source": {
+      "invoice": "From the invoice",
+      "fleet": "Charged by the courier",
+      "booked": "Booked price",
+      "quote": "Quote"
+    },
     "free-reason": {
       "threshold": "Order amount",
       "offer": "Code or offer",
@@ -35291,7 +35308,7 @@
       "absorbed": "Absorbed by platform",
       "courier-price": "Courier price",
       "fees": "Courier fees",
-      "other-invoice-charges": "Other invoice charges",
+      "other-invoice-charges": "Other courier charges",
       "credited-by-mistake": "Paid to store by mistake",
       "seller-order": "Seller order ID"
     },
@@ -35428,7 +35445,7 @@
           "margin": "Margin on courier price",
           "free-delivery": "Free delivery",
           "refunded": "Delivery refunded",
-          "courier-changed": "Courier changed",
+          "courier-changed": "Courier price changed",
           "courier-cancelled": "Courier cancelled",
           "courier-fees": "Courier fees",
           "invoice-difference": "Invoice differs from estimate",
@@ -35447,8 +35464,8 @@
             "any": "Delivery money given back to buyers"
           },
           "courier-changed": {
-            "cost": "Booked courier cost more than the quote",
-            "gain": "Booked courier cost less than the quote"
+            "cost": "Couriers cost more than the quote",
+            "gain": "Couriers cost less than the quote"
           },
           "courier-cancelled": {
             "any": "The quote of a cancelled courier, which is not paid"
@@ -35525,7 +35542,7 @@
         "reason": {
           "free-delivery": "Free delivery",
           "refunded": "Delivery refunded",
-          "courier-changed": "Courier changed",
+          "courier-changed": "Courier price changed",
           "courier-fees": "Courier fees",
           "invoice-difference": "Invoice differs from estimate",
           "credited-to-stores": "Paid to the store by mistake",
@@ -40499,7 +40516,7 @@
               "Courier cost is the price of the courier that was booked, plus its fees. It is an estimate from the courier's quote.",
               "Result is what the buyer paid less what the courier cost, a gross margin before tax, not profit. A result below zero is marked Loss, and the Loss tab lists only those.",
               "Courier cost and Result have no amount while no courier is booked, when the order closed before a courier was booked, or when the cost is not known. Later refunds and courier changes can change them.",
-              "Cost over cap opens first when something needs a look: the fallback fleet cost more than the Market's limit and the order is still open.",
+              "Cost over cap opens first when something needs a look: the delivery cost more than its quote by over the Market's limit and the order is still open.",
               "The Paid filter counts Market days, as the report does. A custom range is not kept in a saved filter.",
               "Courier, costs and Result need access to delivery costs. Without it their columns, the Loss tab and the filters by cost are hidden, never shown as zero."
             ],

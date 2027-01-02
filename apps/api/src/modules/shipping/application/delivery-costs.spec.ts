@@ -147,6 +147,8 @@ describe.each(['AU', 'ZZ'] as const)('delivery costs of seller orders in market 
       capMinor: 500,
       overCap: false,
       feesPaid: minor(200),
+      chargedPrice: null,
+      chargedOther: null,
     });
     // Fees only: no fallback, so no fleet, no absorbed cost and no cap.
     expect(answer.value.get(SO2)).toEqual({
@@ -157,6 +159,8 @@ describe.each(['AU', 'ZZ'] as const)('delivery costs of seller orders in market 
       capMinor: null,
       overCap: false,
       feesPaid: minor(75),
+      chargedPrice: null,
+      chargedOther: null,
     });
     expect(reads).toHaveLength(1);
     expect(unitOfWork.units).toEqual([{ market: code, options: { readOnly: true } }]);

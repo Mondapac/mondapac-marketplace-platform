@@ -1789,6 +1789,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'invoice_other_amount',
         'margin_amount',
         'price_amount',
+        'price_source',
         'quote_amount',
         'quoted_fleet',
         'read_at',
@@ -2908,6 +2909,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'carrier_status',
+        // The charged quote is written once, with the booking.
+        'charges_over_cap_at',
+        'charges_recorded_at',
         'delayed_at',
         'delivered_at',
         'due_at',
@@ -2924,6 +2928,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'updated_at',
         'version',
       ],
+    },
+    // What a fleet says it charged: written once; only how far its own list was read moves on.
+    'shipping.carrier_charges': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'shipping.carrier_charge_cursors': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['read_until', 'updated_at'],
     },
     'shipping.carrier_events': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Delivery models, package 3 (the fleet router): selection models are created and edited,

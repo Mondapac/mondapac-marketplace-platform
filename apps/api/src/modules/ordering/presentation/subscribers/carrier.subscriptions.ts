@@ -2,7 +2,11 @@ import {
   subscription,
   type RegisteredSubscription,
 } from '../../../../platform/events/event-subscriptions';
-import { CarrierDeliveryProgressed, DeliveryFallbackOverCap } from '../../../shipping';
+import {
+  CarrierDeliveryProgressed,
+  DeliveryChargedOverCap,
+  DeliveryFallbackOverCap,
+} from '../../../shipping';
 import type { CancelCarrierAfterRefund } from '../../application/use-cases/cancel-carrier-after-refund.use-case';
 import type { BookAcceptedCarrierDelivery } from '../../application/use-cases/book-accepted-carrier-delivery.use-case';
 import type { BookReadyCarrierDelivery } from '../../application/use-cases/book-ready-carrier-delivery.use-case';
@@ -16,6 +20,7 @@ export const BOOK_READY_CARRIER_DELIVERY_SUBSCRIBER = 'ordering.book-ready-carri
 export const RECORD_CARRIER_PROGRESS_SUBSCRIBER = 'ordering.record-carrier-progress';
 export const CANCEL_CARRIER_AFTER_REFUND_SUBSCRIBER = 'ordering.cancel-carrier-after-refund';
 export const RECORD_FALLBACK_OVER_CAP_SUBSCRIBER = 'ordering.record-fallback-over-cap';
+export const RECORD_CHARGED_OVER_CAP_SUBSCRIBER = 'ordering.record-charged-over-cap';
 
 /**
  * Ordering's subscriptions for the real-time carrier (SHP-02/03): its own
@@ -109,6 +114,20 @@ export function carrierSubscriptions(
         });
         if (!result.ok) {
           throw new Error(`${RECORD_FALLBACK_OVER_CAP_SUBSCRIBER} refused: ${result.error.code}`);
+        }
+      },
+    }),
+    subscription({
+      name: RECORD_CHARGED_OVER_CAP_SUBSCRIBER,
+      event: DeliveryChargedOverCap,
+      handle: async (event, delivery, context) => {
+        const result = await overCap.execute(context, {
+          delivery,
+          orderId: event.payload.orderId,
+          sellerOrderId: event.payload.sellerOrderId,
+        });
+        if (!result.ok) {
+          throw new Error(`${RECORD_CHARGED_OVER_CAP_SUBSCRIBER} refused: ${result.error.code}`);
         }
       },
     }),

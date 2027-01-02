@@ -35,6 +35,21 @@ export const DeliveryFallbackOverCap = defineEvent({
 });
 
 /**
+ * What a fleet says it charged for a delivery passed the quote the buyer was charged for by more than
+ * the Market's cap. Once per booking; an admin looks, as for a fallback over the cap, and the buyer is
+ * never charged more. Ids only, no amount: the lines are in `shipping.carrier_charges`.
+ */
+export const DeliveryChargedOverCap = defineEvent({
+  type: 'shipping.delivery-charged-over-cap.v1',
+  aggregateType: 'carrier-charge',
+  payload: {
+    orderId: eventField.id(),
+    sellerOrderId: eventField.id(),
+    sellerId: eventField.id(),
+  },
+});
+
+/**
  * An admin confirmed a courier's invoice: its matched and accepted charges are the confirmed cost of
  * their deliveries (delivery cost report, phase 3). The id only; a reader asks shipping for the rest,
  * so a late or repeated delivery always acts on the current state.
@@ -66,6 +81,7 @@ export const CourierInvoiceDisputeSettled = defineEvent({
 export const SHIPPING_EVENTS: readonly EventDefinition[] = [
   CarrierDeliveryProgressed,
   DeliveryFallbackOverCap,
+  DeliveryChargedOverCap,
   CourierInvoiceConfirmed,
   CourierInvoiceVoided,
   CourierInvoiceDisputeSettled,

@@ -5592,6 +5592,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
       'fees',
       'creditedByMistake',
       'courierPrice',
+      'priceSource',
       'otherInvoiceCharges',
       'courierCost',
       'costStatus',

@@ -1,6 +1,7 @@
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 import {
   DELIVERY_COST_STATUSES,
+  type CourierPriceSource,
   type DeliveryCostStatus,
   type DeliveryStage,
   type FreeDeliveryReason,
@@ -125,6 +126,7 @@ export interface DeliveryRecord {
   readonly costStatus: DeliveryCostStatus;
   /** Billed on a confirmed courier invoice, else the estimate; null without a cost. */
   readonly courierPrice: bigint | null;
+  readonly priceSource: CourierPriceSource | null;
   readonly invoiceOther: bigint;
   readonly cost: bigint | null;
   readonly result: bigint | null;
@@ -163,7 +165,9 @@ export interface DeliveryRowCosts {
   readonly creditedByMistake: Money;
   /** The price that counts: billed on a confirmed courier invoice, else the estimate. */
   readonly courierPrice: Money | null;
-  /** Adjustments and a replaced courier on confirmed invoices; negative is money back. */
+  /** Which price it is; null without one, and on a row not read since sources are kept. */
+  readonly priceSource: CourierPriceSource | null;
+  /** Adjustments, credits and a replaced courier, as invoiced or charged; negative is money back. */
   readonly otherInvoiceCharges: Money;
   /** `courierPrice` plus `fees` plus `otherInvoiceCharges`. */
   readonly courierCost: Money | null;
@@ -191,6 +195,7 @@ export function rowCostsOf(record: DeliveryRecord): DeliveryRowCosts {
     fees: money(record.fees),
     creditedByMistake: money(record.creditedByMistake),
     courierPrice: orNull(record.courierPrice),
+    priceSource: record.priceSource,
     otherInvoiceCharges: money(record.invoiceOther),
     courierCost: orNull(record.cost),
     result: orNull(record.result),

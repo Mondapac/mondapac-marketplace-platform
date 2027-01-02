@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { Money } from '@mondapac/shared-kernel';
 import type { DeliveryListPage } from '../application/use-cases/list-deliveries.use-case';
-import { DELIVERY_COST_STATUSES } from '../domain/delivery-cost';
+import { COURIER_PRICE_SOURCES, DELIVERY_COST_STATUSES } from '../domain/delivery-cost';
 import { DELIVERY_LIST_METHODS, TAB_STAGES } from '../domain/delivery-list';
 import { DeliveryHistoryBody } from './delivery-report.dto';
 
@@ -35,7 +35,7 @@ export class DeliveryFallbackBody {
 export class DeliveryItemCostsBody {
   @ApiProperty({
     enum: DELIVERY_COST_STATUSES,
-    description: 'Only `estimate` has a courier cost and a result.',
+    description: 'Only `confirmed` and `estimate` have a courier cost and a result.',
   })
   status!: string;
   @ApiProperty({
@@ -66,8 +66,17 @@ export class DeliveryItemCostsBody {
   )
   courierPrice!: DeliveryMoneyBody | null;
   @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: COURIER_PRICE_SOURCES,
+    description:
+      'Which price it is: a confirmed invoice, what the courier says it charged, the booked price of another courier, or the quote.',
+  })
+  priceSource!: string | null;
+  @ApiProperty({
     type: DeliveryMoneyBody,
-    description: 'Adjustments and a replaced courier on confirmed invoices; negative: money back.',
+    description:
+      'Adjustments, credits and a replaced courier, as invoiced or as the courier charged; negative: money back.',
   })
   otherInvoiceCharges!: DeliveryMoneyBody;
   @ApiProperty(

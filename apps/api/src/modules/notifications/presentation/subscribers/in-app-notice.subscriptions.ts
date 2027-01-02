@@ -49,7 +49,7 @@ import { CampaignBudgetAlerted } from '../../../marketing';
 import { WalletBooksMismatched, WalletLimitChanged } from '../../../wallet';
 import { AiInHouseRolledBack, ConnectionChangedEvent, LawRuleRiskDecided } from '../../../settings';
 import { PriceHoldDecided, PriceHoldOpened } from '../../../pricing';
-import { DeliveryFallbackOverCap } from '../../../shipping';
+import { DeliveryChargedOverCap, DeliveryFallbackOverCap } from '../../../shipping';
 import { BusinessFileSubmitted, SellerActivityChangeRequestDecided } from '../../../sellers';
 import {
   ADMIN_DELIVERY_FALLBACK_OVER_CAP,
@@ -117,6 +117,8 @@ export const ADMIN_SELLER_FILE_NOTICE_SUBSCRIBER = 'notifications.admin-seller-f
 export const ADMIN_PRICE_HOLD_NOTICE_SUBSCRIBER = 'notifications.admin-price-hold-notice';
 export const ADMIN_DELIVERY_FALLBACK_NOTICE_SUBSCRIBER =
   'notifications.admin-delivery-fallback-notice';
+export const ADMIN_DELIVERY_CHARGED_NOTICE_SUBSCRIBER =
+  'notifications.admin-delivery-charged-over-cap';
 export const ADMIN_PLATFORM_IMPORT_NOTICE_SUBSCRIBER = 'notifications.admin-platform-import-notice';
 export const ADMIN_SELLER_REFUND_LIMIT_NOTICE_SUBSCRIBER =
   'notifications.admin-seller-refund-limit-notice';
@@ -191,6 +193,7 @@ export function inAppNoticeSubscriptions(
   const sellerFile = review(ADMIN_SELLER_FILE_NOTICE_SUBSCRIBER);
   const priceHold = review(ADMIN_PRICE_HOLD_NOTICE_SUBSCRIBER);
   const deliveryFallback = review(ADMIN_DELIVERY_FALLBACK_NOTICE_SUBSCRIBER);
+  const deliveryCharged = review(ADMIN_DELIVERY_CHARGED_NOTICE_SUBSCRIBER);
   const platformImport = review(ADMIN_PLATFORM_IMPORT_NOTICE_SUBSCRIBER);
   const refundLimit = review(ADMIN_SELLER_REFUND_LIMIT_NOTICE_SUBSCRIBER);
   const spendCap = review(ADMIN_ASSISTANT_SPEND_CAP_NOTICE_SUBSCRIBER);
@@ -653,6 +656,20 @@ export function inAppNoticeSubscriptions(
       event: DeliveryFallbackOverCap,
       handle: (event, delivery, context) =>
         deliveryFallback(
+          {
+            kind: ADMIN_DELIVERY_FALLBACK_OVER_CAP,
+            sellerOrderId: event.payload.sellerOrderId,
+            sellerId: event.payload.sellerId,
+          },
+          delivery,
+          context,
+        ),
+    }),
+    subscription({
+      name: ADMIN_DELIVERY_CHARGED_NOTICE_SUBSCRIBER,
+      event: DeliveryChargedOverCap,
+      handle: (event, delivery, context) =>
+        deliveryCharged(
           {
             kind: ADMIN_DELIVERY_FALLBACK_OVER_CAP,
             sellerOrderId: event.payload.sellerOrderId,

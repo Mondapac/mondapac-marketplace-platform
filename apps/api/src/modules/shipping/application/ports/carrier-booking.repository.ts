@@ -67,6 +67,16 @@ export interface CarrierBookingRepository {
   ): Promise<CarrierBooking | null>;
 
   /**
+   * The same, also when an admin replaced the booking since: what the fleet charges for it still is
+   * the platform's cost.
+   */
+  findChargeable(
+    market: MarketContext,
+    fleet: FleetCode,
+    carrierReference: string,
+  ): Promise<CarrierBooking | null>;
+
+  /**
    * Up to `limit` bookings of `fleet` that are not final (booked or picked up), the ones the poll
    * asked least recently first (never asked before all).
    */

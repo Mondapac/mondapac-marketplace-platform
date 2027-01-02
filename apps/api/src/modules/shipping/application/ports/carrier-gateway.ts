@@ -1,4 +1,5 @@
 import type { MarketContext, Money, Result, Temporal } from '@mondapac/shared-kernel';
+import type { ReportedCharge } from '../../domain/carrier-charge';
 import type { CarrierStopInput } from '../../domain/carrier-stop';
 import type {
   FleetCapabilities,
@@ -117,6 +118,15 @@ export type CarrierFailure =
    */
   | { readonly code: 'carrier.not-sent' };
 
+/** One page of what a fleet charged. */
+export interface CarrierChargesPage {
+  readonly lines: readonly ReportedCharge[];
+  /** Lines of the page that could not be read, or are of a kind this version does not know. */
+  readonly unreadable: number;
+  /** Ask with it as `after` for the next page; null on the last one. */
+  readonly next: string | null;
+}
+
 /**
  * The fleet port of shipping: what a delivery provider adapter implements (Mondapac Drive, Uber
  * Direct, Zoom2u, Australia Post, the fake for tests). A failure is a code only: no carrier
@@ -160,6 +170,15 @@ export interface CarrierGateway {
     market: MarketContext,
     carrierReference: string,
   ): Promise<Result<{ readonly carrierStatus: string }, CarrierFailure>>;
+
+  /**
+   * What the fleet says it charged the platform, in the order it recorded the lines. Only on a fleet
+   * that tells every cost line by line.
+   */
+  charges?(
+    market: MarketContext,
+    from: { readonly recordedFrom: Temporal.Instant | null; readonly after: string | null },
+  ): Promise<Result<CarrierChargesPage, CarrierFailure>>;
 
   /**
    * Tells the fleet that the seller has the parcel of a booked delivery ready. Only on a fleet that

@@ -112,6 +112,10 @@ export interface DeliveryCostExtra {
   readonly capMinor: number | null;
   readonly overCap: boolean;
   readonly feesPaid: Money | null;
+  /** The trip as the courier itself charged it; null while it charged none. */
+  readonly chargedPrice: Money | null;
+  /** The courier's credits (below zero) and the trip of a replaced one; null while it charged nothing. */
+  readonly chargedOther: Money | null;
 }
 
 /**
@@ -217,8 +221,9 @@ export function deliveryCostStage(
  * The platform's result on one delivery, `net` of the list: what the buyer paid less what the
  * courier cost. Amounts include tax, so it is a gross margin before tax, not a profit.
  *
- * - The courier cost is the price of the fleet that was really booked (the fallback's own price when
- *   the fleet changed, even when it is cheaper; else the quote), plus the fleet fees.
+ * - The courier cost is what the courier says it charged for the trip, else the price of the fleet
+ *   that was really booked (the fallback's own price when the fleet changed, even when it is cheaper;
+ *   else the quote), plus the fleet fees and the courier's other charges.
  * - A courier cancelled after it was booked costs its fees only. A part that is still open then
  *   waits for another courier.
  * - No courier yet (`waiting`), a part closed before a courier was booked (`not-counted`) and a cost
@@ -255,14 +260,14 @@ export function deliveryNet(
   const courierGone =
     (toShip && closed) || attention === 'carrier-cancelled' || attention === 'no-carrier';
   if (courierGone && !closed) return without('waiting');
-  let price: Money | null = null;
-  if (!courierGone) {
+  let price: Money | null = extra.chargedPrice;
+  if (!courierGone && price === null) {
     price = extra.fallbackFleet === null ? record.fleetPrice : extra.bookedPrice;
     if (price === null) return without('unknown');
   }
   const { currency } = record.buyerPaid;
   let amount = record.buyerPaid.amount;
-  for (const cost of [price, extra.feesPaid]) {
+  for (const cost of [price, extra.feesPaid, extra.chargedOther]) {
     if (cost === null) continue;
     // It never happens inside one Market: nothing is shown rather than a wrong number.
     if (cost.currency !== currency) return without('unknown');

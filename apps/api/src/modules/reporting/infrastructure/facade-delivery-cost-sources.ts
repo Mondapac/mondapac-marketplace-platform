@@ -21,8 +21,8 @@ const unavailable = (cause: string): SourceUnavailable => ({
 /**
  * {@link DeliveryCostSources} on the owners' public reporting facades: ordering for the delivery
  * price, its discount and reason, refunds, quote and stage; shipping for the booking, the fallback
- * price, the fees, what confirmed courier invoices billed and the region; commission-payouts for delivery money credited to stores by
- * mistake. The caller's system-actor context goes unchanged to every facade.
+ * price, the fees, what confirmed courier invoices billed, what the courier says it charged and the
+ * region; commission-payouts for delivery money credited to stores by mistake. The caller's system-actor context goes unchanged to every facade.
  */
 export class FacadeDeliveryCostSources implements DeliveryCostSources {
   constructor(
@@ -168,6 +168,7 @@ export function deliveryCostSource(
     fallback: owners.costs?.fallback ?? null,
     fees: owners.costs?.fees ?? null,
     invoiced: owners.costs?.invoiced ?? null,
+    charged: owners.costs?.charged ?? null,
     creditedByMistake: owners.credit === undefined ? null : heldOf(owners.credit),
   };
 }

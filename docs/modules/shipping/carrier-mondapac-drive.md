@@ -93,9 +93,9 @@ margin. The seller flat fee is removed.
   AU 1000), or when the booked price is unknown, `shipping.delivery-fallback-over-cap.v1` raises the
   admin notice `admin.delivery-fallback-over-cap`. The buyer is never charged more after payment.
 - Fees a fleet charges the platform (cancel, waiting, return) go to `shipping.fleet_fees` through
-  `ShippingFacade.recordFleetFee`. Drive does not report such fees today, so the Drive adapter
-  has no implementation of it; an adapter that learns of one calls the hook with its
-  `externalRef` (deduplicated per fleet).
+  `ShippingFacade.recordFleetFee`, for a fleet that reports only these; the hook deduplicates by
+  `externalRef` per fleet. Drive reports every charge and is not written there: see "What Drive
+  really charged".
 
 ## The parcel
 
@@ -132,6 +132,8 @@ Weight, volume and temperature come from the products (`shipping/domain/delivery
 - The booking sends `displayReference`, the seller order's number as the buyer knows it
   (`MP-7K3D-9QXA-2`): Drive's SMS and tracking page show it instead of our id. Drive's webhooks and
   our keys keep `externalReference`.
+- `GET /billing/fee-lines?marketId=&from=&to=&cursor=&limit=` reads the charges of all our deliveries
+  (the catch-up job). Pages of 100: an answer over 64 KB is refused by our client.
 - Any 4xx but a 429 means that Drive did not do it: the next fleet is tried, or there is no price. It is
   logged as `shipping.drive-refused` with the status and Drive's error code only. A 422 about the trip
   (`quote.no-vehicle`: over 500 kg, 3,000 litres or 100 km in AU; `service-area.*`, `schedule.*`,
@@ -167,9 +169,10 @@ the format Drive's notifications package emits (Drive `docs/notifications/webhoo
 - The request is accepted when the timestamp is within 300 seconds of now and one `v1` matches
   (constant-time comparison).
 - Body: `{ id (UUID), type, occurredAt, marketId, data: { deliveryId, externalReference, status,
-... } }`. The types `delivery.booked`, `delivery.status-changed`, `delivery.cancelled` and
-  `delivery.delayed` are applied; any other type answers 200 and is dropped. The courier's
-  subscription must name `delivery.delayed`, or no delay ever arrives.
+... } }`. The types `delivery.booked`, `delivery.status-changed`, `delivery.cancelled`,
+  `delivery.delayed` and `delivery.fee-line-recorded` are applied; any other type answers 200 and is
+  dropped. The courier's subscription must name `delivery.delayed` and `delivery.fee-line-recorded`,
+  or no delay ever arrives and a charge only comes with the catch-up job.
 - Each event is taken once by `id` (`shipping.carrier_events`), in the same unit as the booking
   change and its outbox event.
 - Answers:
@@ -195,6 +198,35 @@ the format Drive's notifications package emits (Drive `docs/notifications/webhoo
   zone, else the Market's): Shipments and the order page in the admin panel, the seller's order page
   and the buyer's order page. The admin order page keeps the last expected time after the end.
 - We send the buyer no message about it: Drive sends its own SMS.
+
+### What Drive really charged (`delivery.fee-line-recorded`)
+
+Drive calculates the price of a delivery and announces it; we never calculate one. Every line it
+charges is one insert-only row of `shipping.carrier_charges`, unique by `(market_id, fleet,
+external_ref)` (Drive's line id), so a repeated message changes nothing.
+
+- **Kinds.** `DELIVERY`, `WAITING`, `CANCELLATION` and `CREDIT` (the only one below zero). A line of
+  another kind is not stored: it is logged as `shipping.carrier-charge-unknown-kind` and answers 200.
+  A malformed line answers 400.
+- **Checks.** As for a status event: signature, Market, a Drive booking with the same delivery id. The
+  currency must be the Market's. Our sum of the lines is the total; Drive's own `total` is never
+  stored, and a difference is logged.
+- **A replaced booking** keeps its lines: they belong to the seller order and are shown apart.
+- **Catch-up.** `shipping.collect-carrier-charges` runs every 15 minutes in the worker, for the fleets
+  that can answer. It reads from a stored point per Market and fleet
+  (`shipping.carrier_charge_cursors`), 10 minutes back, never past now. The point is stored, not taken
+  from the newest line held: a later webhook would hide an earlier line that was lost.
+- **Over the cap.** A booking keeps the quote the buyer was charged for (`charged_quote_amount`). When
+  the charges of the booking pass it by more than the limit in force, `charges_over_cap_at` is set once
+  and `shipping.delivery-charged-over-cap.v1` is published: the admin notice and the "Cost over cap"
+  flag of the order, as for a dearer fallback. It is a type of its own, because the outbox holds one
+  event per aggregate and version, and it is not raised when the fallback to this fleet was flagged
+  already. The buyer is never charged more.
+- **In the reports.** The courier price is, in this order: the confirmed invoice, the fleet's own
+  charge, the booked price, the quote. `reporting.delivery_costs.price_source` says which. A charge
+  that a confirmed invoice bills is left out, so nothing counts twice.
+- Comparing an invoice with these charges instead of the booked price is not built:
+  `FE-20270101-invoice-check-against-courier-charges`.
 
 ### How it was handed over (`data.proof`)
 
@@ -270,7 +302,8 @@ others (`CarrierGateway`: `fleet`, `capabilities(market)`, `book`, `quote`, `can
   Drive event for a booking of another fleet is refused.
 - **Cost over cap.** When a fallback fleet's extra cost passes the Market's cap,
   `shipping.delivery-fallback-over-cap.v1` (besides the admin notice) is consumed by
-  `ordering.record-fallback-over-cap`, which sets `seller_orders.fallback_over_cap_at` once. It is
+  `ordering.record-fallback-over-cap` (and `shipping.delivery-charged-over-cap.v1`, for a courier that
+  charged more than its quote, by `ordering.record-charged-over-cap`), which sets `seller_orders.fallback_over_cap_at` once. It is
   not a courier problem and never touches `delivery_attention`. Shipments shows it as the "Cost over
   cap" chip of Needs action (`costOverCap=true`, its own count) and a badge on the row, only while
   the seller order is not delivered, cancelled or refunded in full. Seller orders flagged by an event
@@ -298,8 +331,9 @@ others (`CarrierGateway`: `fleet`, `capabilities(market)`, `book`, `quote`, `can
   when the seller order has no booking: fleet, progress, `carrierStatus` (same shown shape),
   `carrierReference`, `trackingUrl`, `proofOfDelivery`, `proof`, `delay`, `bookedAt`, `updatedAt`, `lastPolledAt`,
   the fallback `fleetCost` (charged and booked fleet, prices, what the platform absorbs, cap,
-  over-cap) and `feesPaid` (sum of `fleet_fees`). One read-only unit: the booking row, the
-  `delivery_fallbacks` row and a `groupBy` sum of `fleet_fees`, all by `(market_id,
+  over-cap), `feesPaid` (sum of `fleet_fees`) and `charges` (what the fleet charged, by kind). One
+  read-only unit: the booking row, the `delivery_fallbacks` row, a `groupBy` sum of `fleet_fees` and
+  the `carrier_charges`, all by `(market_id,
 seller_order_id)`. `ordering` reads it through `GET ordering/admin/orders/:orderId/delivery`
   (`ordering.admin-view-order-delivery`), one call per part; a refusal or failure answers
   `available: false`, never "no courier".

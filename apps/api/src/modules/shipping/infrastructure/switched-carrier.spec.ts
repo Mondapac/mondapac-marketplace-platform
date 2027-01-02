@@ -51,4 +51,14 @@ describe.each(['AU', 'ZZ'])('SwitchedCarrier in market %s', (code) => {
     const signals = new SwitchedCarrier({ ...inner, ready } as unknown as CarrierGateway, () => on);
     expect(await signals.ready?.(market, 'ref')).toEqual(ok('recorded'));
   });
+
+  it('tells the charges only of a courier that has them, also while it is off', async () => {
+    on = false;
+    expect(carrier.charges).toBeUndefined();
+    const charges = jest.fn(() => Promise.resolve(ok('page')));
+    const told = new SwitchedCarrier({ ...inner, charges } as unknown as CarrierGateway, () => on);
+    const from = { recordedFrom: null, after: 'x' };
+    expect(await told.charges?.(market, from)).toEqual(ok('page'));
+    expect(charges).toHaveBeenCalledWith(market, from);
+  });
 });

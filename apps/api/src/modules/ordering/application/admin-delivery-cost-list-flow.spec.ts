@@ -158,6 +158,8 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery cost list in market %s', (c
     capMinor: 500,
     overCap: false,
     feesPaid: null,
+    chargedPrice: null,
+    chargedOther: null,
     ...overrides,
   });
 
@@ -296,6 +298,8 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery cost list in market %s', (c
       capMinor: null,
       overCap: false,
       feesPaid: null,
+      chargedPrice: null,
+      chargedOther: null,
     });
     expect(result.value.rows[0]?.net).toEqual(row.margin);
   });
@@ -385,6 +389,8 @@ describe('deliveryNet', () => {
     capMinor: null,
     overCap: false,
     feesPaid: null,
+    chargedPrice: null,
+    chargedOther: null,
   };
   type Facts = Parameters<typeof deliveryNet>[0];
   /** A delivered part: the buyer paid 1300, the fleet quoted 1000. */

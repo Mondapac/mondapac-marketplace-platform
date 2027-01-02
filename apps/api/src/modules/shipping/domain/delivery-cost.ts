@@ -1,4 +1,5 @@
 import type { Id, Money } from '@mondapac/shared-kernel';
+import type { ChargedDelivery } from './courier-invoice-cost';
 
 // What the platform paid fleets beyond the buyer's delivery quote for one seller order, for the
 // admin Delivery costs list (Fulfilment phase 5). Pure rules only. The buyer's quote, margin and
@@ -19,6 +20,10 @@ export interface DeliveryCostView {
   readonly overCap: boolean;
   /** The fees fleets charged the platform (cancel, waiting, return, other); null when none. */
   readonly feesPaid: Money | null;
+  /** The trip as the courier itself says it charged it; null while it charged none. */
+  readonly chargedPrice: Money | null;
+  /** Its credits (below zero) and the trip of a replaced courier; null while it charged nothing. */
+  readonly chargedOther: Money | null;
 }
 
 export function deliveryCostView(
@@ -31,6 +36,7 @@ export function deliveryCostView(
     readonly overCap: boolean;
   } | null,
   feesPaid: Money | null,
+  charged: ChargedDelivery | null = null,
 ): DeliveryCostView {
   return {
     sellerOrderId,
@@ -40,5 +46,7 @@ export function deliveryCostView(
     capMinor: fallback === null ? null : fallback.capMinor,
     overCap: fallback !== null && fallback.overCap,
     feesPaid,
+    chargedPrice: charged?.price ?? null,
+    chargedOther: charged?.other ?? null,
   };
 }

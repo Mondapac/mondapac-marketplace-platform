@@ -240,6 +240,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-commission-change-notice',
       // Connections (ADR-0080): the key of an outside service was changed.
       'notifications.admin-connection-changed-notice',
+      'notifications.admin-delivery-charged-over-cap',
       'notifications.admin-delivery-fallback-notice',
       // Guest sign-up PR 0.1: the hourly cap of mailed codes fills up.
       'notifications.admin-email-code-cap-notice',
@@ -356,6 +357,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'ordering.plan-adjustment-notes',
       'ordering.plan-invoices',
       'ordering.record-carrier-progress',
+      'ordering.record-charged-over-cap',
       'ordering.record-delivery-anchor',
       'ordering.record-fallback-over-cap',
       // Marketing 3.1b: the store credit of a cancelled order goes back.

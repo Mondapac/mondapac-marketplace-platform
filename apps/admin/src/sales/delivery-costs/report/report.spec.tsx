@@ -212,7 +212,7 @@ describe('Delivery cost report', () => {
     const rows = within(bridge).getAllByRole('listitem').map(textOf);
     expect(rows[0]).toMatch(/^Margin on courier price\+\$.*charged above the quote$/);
     expect(rows[1]).toContain('Free delivery−$1,441.50');
-    expect(rows[3]).toContain('Booked courier cost more than the quote');
+    expect(rows[3]).toContain('Couriers cost more than the quote');
     expect(bridge.querySelectorAll('[data-bridge-bar="gain"]')).toHaveLength(1);
   });
 
@@ -230,7 +230,7 @@ describe('Delivery cost report', () => {
     const rows = within(card('Where the result comes from')).getAllByRole('listitem').map(textOf);
     expect(rows).toEqual([
       'Margin on courier price−$5.00The quote was above what buyers are charged',
-      'Courier changed+$3.00Booked courier cost less than the quote',
+      'Courier price changed+$3.00Couriers cost less than the quote',
       'Other−$1.00',
     ]);
   });
@@ -258,7 +258,7 @@ describe('Delivery cost report', () => {
       'Order over the free delivery amount$1,126.50',
     );
     const losses = card('Biggest losses');
-    expect(textOf(losses)).toContain('Free delivery, courier changed');
+    expect(textOf(losses)).toContain('Free delivery, courier price changed');
     expect(within(losses).getByRole('link', { name: 'MP-7K3D-9Q1A-1' }).getAttribute('href')).toBe(
       `/orders/${REPORT.biggestLosses[0]!.orderId}`,
     );

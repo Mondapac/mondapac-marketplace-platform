@@ -656,6 +656,7 @@ describe.each(TEST_MARKETS)('reporting ledger facts in market %s (database)', (c
       fallback: null,
       fees: null,
       invoiced: null,
+      charged: null,
       creditedByMistake: null,
     };
     // The first writer keeps its unit open after its last write, until the second one is at work.

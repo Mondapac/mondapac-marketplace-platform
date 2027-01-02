@@ -18,7 +18,7 @@ import {
   DRIVE_SIGNATURE_TOLERANCE_SECONDS,
   DriveWebhookSignature,
 } from './drive-webhook-signature';
-import { MondapacDriveCarrier, QUOTE_CACHE_MS } from './mondapac-drive-carrier';
+import { CHARGES_PAGE, MondapacDriveCarrier, QUOTE_CACHE_MS } from './mondapac-drive-carrier';
 import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 import { fixedWebhookSecrets } from './courier-keys';
 import { courierKeys, marketsWithDriveOn } from '../../../../test/support/courier-keys';
@@ -353,6 +353,72 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
       expect((await carrier.book(market, { ...request, displayReference })).ok).toBe(true);
     }
     for (const seen of drive.seen) expect(seen.body).not.toHaveProperty('displayReference');
+  });
+
+  it('reads a page of what Drive charged, and counts the lines it cannot read', async () => {
+    const currency = code === 'ZZ' ? 'JPY' : 'AUD';
+    const line = {
+      id: '01990000-0000-7000-8000-0000000000f1',
+      kind: 'credit',
+      deliveryId: '01990000-0000-7000-8000-0000000000d1',
+      externalReference: request.externalReference,
+      amount: '-250',
+      tax: '-20',
+      currency,
+      occurredAt: '2026-10-24T09:00:00Z',
+      recordedAt: '2026-10-24T09:00:01Z',
+      capped: true,
+    };
+    drive.script.push({
+      status: 200,
+      body: { lines: [line, { ...line, kind: 'toll-fee' }, 'x'], next: line.id },
+    });
+    const recordedFrom = Temporal.Instant.from('2026-10-24T08:00:00Z');
+    const read = await carrier.charges(market, { recordedFrom, after: line.id });
+    expect(read).toMatchObject({
+      value: {
+        lines: [{ externalRef: line.id, kind: 'credit', amount: { amount: -250n, currency } }],
+        unreadable: 2,
+        next: line.id,
+      },
+    });
+    const url = new URL(drive.seen[0]!.url, drive.url);
+    expect([drive.seen[0]!.method, url.pathname]).toEqual(['GET', '/billing/fee-lines']);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      limit: '100',
+      recordedFrom: '2026-10-24T08:00:00Z',
+      after: line.id,
+    });
+
+    drive.script.push({ status: 200, body: { lines: [], next: null } });
+    expect(await carrier.charges(market, { recordedFrom: null, after: null })).toEqual(
+      ok({ lines: [], unreadable: 0, next: null }),
+    );
+    expect(drive.seen[1]!.url).toBe('/billing/fee-lines?limit=100');
+    for (const body of [{ next: null }, { lines: [], next: '../x' }, { lines: [] }]) {
+      drive.script.push({ status: 200, body });
+      expect(await carrier.charges(market, { recordedFrom: null, after: null })).toEqual(
+        err({ code: 'carrier.unavailable' }),
+      );
+    }
+  });
+
+  it('reads a whole page of charges within the size an answer may have', () => {
+    const uuid = '01990000-0000-7000-8000-0000000000f1';
+    const line = {
+      id: uuid,
+      kind: 'cancellation-fee',
+      deliveryId: uuid,
+      externalReference: uuid,
+      amount: '9999999999',
+      tax: '9999999999',
+      currency: 'AUD',
+      occurredAt: '2026-10-24T09:00:00.000Z',
+      recordedAt: '2026-10-24T09:00:00.000Z',
+      capped: false,
+    };
+    const body = JSON.stringify({ lines: Array(CHARGES_PAGE).fill(line), next: uuid });
+    expect(body.length).toBeLessThan(MAX_ANSWER_BYTES);
   });
 
   it('signals that the parcel is ready, and reads a late signal as a refusal', async () => {

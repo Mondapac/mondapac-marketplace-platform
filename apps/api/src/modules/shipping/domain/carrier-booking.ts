@@ -1,4 +1,4 @@
-import type { Id, Temporal } from '@mondapac/shared-kernel';
+import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type { DeliveryDelay, HandoverProof } from './delivery-delay';
 import type { FleetCode, FleetDeliveryStatus } from './fleet';
 
@@ -52,6 +52,10 @@ export interface CarrierBooking {
   readonly delay: DeliveryDelay | null;
   /** How it was handed over, when the fleet says so; set with `delivered`. */
   readonly proof: HandoverProof | null;
+  /** The fleet quote the buyer was charged for when it was booked; null when the order has none. */
+  readonly chargedQuote: Money | null;
+  /** When the fleet's own charges first passed that quote by more than the Market's cap. */
+  readonly chargesOverCapAt: Temporal.Instant | null;
   readonly createdAt: Temporal.Instant;
   readonly updatedAt: Temporal.Instant;
 }
@@ -189,6 +193,7 @@ export function newBooking(input: {
   readonly carrierReference: string;
   readonly carrierStatus: string;
   readonly trackingUrl?: string | null;
+  readonly chargedQuote?: Money | null;
   readonly now: Temporal.Instant;
 }): CarrierBooking {
   return {
@@ -208,6 +213,8 @@ export function newBooking(input: {
     deliveredAt: null,
     delay: null,
     proof: null,
+    chargedQuote: input.chargedQuote ?? null,
+    chargesOverCapAt: null,
     createdAt: input.now,
     updatedAt: input.now,
   };

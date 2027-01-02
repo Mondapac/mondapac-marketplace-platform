@@ -1,7 +1,7 @@
 ---
 title: Deliveries
 description: See what each delivery cost and what the buyer paid, and check the invoices of the couriers.
-reviewed: 2026-12-30
+reviewed: 2027-01-01
 sidebar:
   order: 3
 covers:
@@ -25,8 +25,12 @@ sources:
 ![The Deliveries list with the columns Buyer paid, Courier cost and Result](../../../../assets/admin/daily/deliveries.webp)
 
 - <i class="i-wallet"></i> **Buyer paid**: what the buyer paid for delivery, after refunds.
-- <i class="i-package"></i> **Courier cost**: what we pay. **Estimate** comes from the courier's quote. **Confirmed** stands on an invoice you have checked.
+- <i class="i-package"></i> **Courier cost**: what we pay. **Estimate** comes from what the courier says it charged, and from its quote while it has said nothing. **Confirmed** stands on an invoice you have checked.
 - <i class="i-chart"></i> **Result**: the difference. With a minus, Mondapac paid the rest.
+
+Under **Courier price** a small text says which price it is: **From the invoice**, **Charged by the courier**, **Booked price** or **Quote**. The first that is known counts, in this order. Waiting time and a cancellation stand apart, under **Courier fees**. Money that a courier gave back, and the ride of a courier that was replaced, stand under **Other courier charges**. No charge counts twice: once it is on a confirmed invoice, only the invoice counts.
+
+Only Mondapac Drive says what it charged, and it is off by default.
 
 Open the tab **Loss** for deliveries that cost more than the buyer paid. Free delivery is a common reason, and the column **Free delivery** shows it. **Cost over cap** shows open deliveries that cost more than the limit of the market. **View report** opens the figures of a period.
 

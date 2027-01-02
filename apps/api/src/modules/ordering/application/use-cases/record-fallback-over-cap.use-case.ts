@@ -16,7 +16,8 @@ interface RecordFallbackOverCapInput {
 
 /**
  * `ordering.record-fallback-over-cap`, from the subscription of the same name on
- * `shipping.delivery-fallback-over-cap.v1`: marks the seller order for the admin Shipments chip
+ * `shipping.delivery-fallback-over-cap.v1`, and from `ordering.record-charged-over-cap` on
+ * `shipping.delivery-charged-over-cap.v1`: marks the seller order for the admin Shipments chip
  * "Cost over cap". Rule `system`.
  */
 export class RecordFallbackOverCap extends UseCase<

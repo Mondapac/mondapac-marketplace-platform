@@ -50,6 +50,9 @@ class MemoryBookings implements CarrierBookingRepository {
       )?.[1] ?? null,
     );
   }
+  findChargeable(m: MarketContext, fleet: string, carrierReference: string) {
+    return this.findByCarrierReference(m, fleet, carrierReference);
+  }
   fleetBoardData() {
     return Promise.resolve({
       bookings: [...this.rows.values()].map((b) => ({

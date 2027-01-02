@@ -669,7 +669,8 @@ export async function cancelCarrierAfterRefund(
 /**
  * `record-fallback-over-cap`, for `shipping.delivery-fallback-over-cap.v1`: shipping booked another
  * fleet than the one the buyer was charged for and the platform's extra cost passed the Market's
- * cap. The seller order gets a timestamp (once; a repeated delivery finds it set) that the admin
+ * cap. Also for `shipping.delivery-charged-over-cap.v1`: the courier itself charged more than the quote
+ * by more than that cap. The seller order gets a timestamp (once; a repeated delivery finds it set) that the admin
  * Shipments list shows as "Cost over cap" until the part is delivered, cancelled or refunded.
  * It never changes the seller order's fulfilment or attention. The inbox mark is written in the
  * same unit.

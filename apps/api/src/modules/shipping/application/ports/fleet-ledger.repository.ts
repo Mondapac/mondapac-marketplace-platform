@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Money, Temporal } from '@mondapac/shared-kernel';
 import type { FleetCode } from '../../domain/fleet';
+import type { BookedCharge, CarrierCharge } from '../../domain/carrier-charge';
 import type { ReportedFee } from '../../domain/courier-invoice-cost';
 import type { FleetFeeReason } from '../../domain/fleet-fee';
 
@@ -30,10 +31,17 @@ export interface DeliveryFallbackRecord {
   readonly recordedAt: Temporal.Instant;
 }
 
+/** The booking a fleet's charge is for. */
+export interface ChargedBooking {
+  readonly id: Id<'CarrierBooking'>;
+  readonly fleet: FleetCode;
+  readonly sellerOrderId: Id<'SellerOrder'>;
+}
+
 /**
- * What the platform pays fleets beyond the buyer's quote: the fees fleets report
- * (`shipping.fleet_fees`) and the fallback bookings (`shipping.delivery_fallbacks`). Insert-only;
- * every method runs inside the caller's unit of work and is scoped by the Market.
+ * What the platform pays fleets: the fees of a fleet's own status feed (`shipping.fleet_fees`), the
+ * fallback bookings (`shipping.delivery_fallbacks`) and what a fleet says it charged, line by line
+ * (`shipping.carrier_charges`). Insert-only; every method runs inside the caller's unit of work and is scoped by the Market.
  */
 export interface FleetLedgerRepository {
   /** Records a fee once by the fleet's own id: `duplicate` when it was recorded before. */
@@ -76,6 +84,48 @@ export interface FleetLedgerRepository {
     readonly fees: ReadonlyMap<Id<'SellerOrder'>, Money>;
     readonly feesByReason: ReadonlyMap<Id<'SellerOrder'>, readonly ReportedFee[]>;
   }>;
+
+  /**
+   * Records a charge once by the fleet's own id of the line. It holds the booking's row until the
+   * unit ends, so two charges of one booking are never summed beside each other.
+   */
+  recordCharge(
+    market: MarketContext,
+    booking: ChargedBooking,
+    charge: CarrierCharge,
+    stored: { readonly id: Id<'CarrierCharge'>; readonly at: Temporal.Instant },
+  ): Promise<'recorded' | 'duplicate'>;
+
+  /** Every charge of some seller orders (at most 100), replaced bookings' too, oldest first. */
+  chargesOf(
+    market: MarketContext,
+    sellerOrderIds: readonly Id<'SellerOrder'>[],
+  ): Promise<ReadonlyMap<Id<'SellerOrder'>, readonly BookedCharge[]>>;
+
+  /** Notes that a booking's charges passed the cap; false when that was noted before. */
+  markChargesOverCap(
+    market: MarketContext,
+    bookingId: Id<'CarrierBooking'>,
+    at: Temporal.Instant,
+  ): Promise<boolean>;
+
+  /** Which of these lines of a fleet are recorded already. */
+  heldCharges(
+    market: MarketContext,
+    fleet: FleetCode,
+    externalRefs: readonly string[],
+  ): Promise<ReadonlySet<string>>;
+
+  /** Up to when the fleet's own list of charges was read; null when it never was. */
+  chargesReadUntil(market: MarketContext, fleet: FleetCode): Promise<Temporal.Instant | null>;
+
+  /** Notes that the fleet's list was read up to `until`; an earlier time than the noted one changes nothing. */
+  moveChargesReadUntil(
+    market: MarketContext,
+    fleet: FleetCode,
+    until: Temporal.Instant,
+    at: Temporal.Instant,
+  ): Promise<void>;
 }
 
 export const FLEET_LEDGER_REPOSITORY = Symbol('FLEET_LEDGER_REPOSITORY');

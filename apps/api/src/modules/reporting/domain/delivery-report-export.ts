@@ -40,7 +40,7 @@ const FIGURES: readonly string[] = [
   'Buyers paid (minor units)',
   'Courier price (minor units)',
   'Courier fees (minor units)',
-  'Other invoice charges (minor units)',
+  'Other courier charges (minor units)',
   'Courier cost (minor units)',
   'Credited to stores by mistake (minor units)',
   'Delivery result (minor units)',

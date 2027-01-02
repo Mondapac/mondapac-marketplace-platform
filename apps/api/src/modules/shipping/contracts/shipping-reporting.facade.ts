@@ -1,7 +1,7 @@
 import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { CarrierProgress } from '../domain/carrier-booking';
-import type { InvoicedDelivery } from '../domain/courier-invoice-cost';
+import type { ChargedDelivery, InvoicedDelivery } from '../domain/courier-invoice-cost';
 
 /** The most quotes, and the most pickup sellers, one {@link ShippingReportingFacade} call takes. */
 export const MAX_REPORT_REGIONS = 100;
@@ -43,15 +43,20 @@ export interface DeliveryReportCosts {
    */
   readonly fallback: { readonly fleet: string; readonly price: Money | null } | null;
   /**
-   * The sum of the courier fees (cancel, waiting, return, other), as the fleets reported or, once a
-   * confirmed invoice counts one, as it billed it: never both. Null when none.
+   * The sum of the courier fees (cancel, waiting, return, other), as the fleets reported or charged
+   * them or, once a confirmed invoice counts one, as it billed it: never both. Null when none.
    */
   readonly fees: Money | null;
   /** What confirmed courier invoices billed for it (PR 3.3); null when none did. */
   readonly invoiced: InvoicedDelivery | null;
+  /**
+   * What the fleet says it charged beside its fees, without what a confirmed invoice counts already;
+   * null when it told nothing (more).
+   */
+  readonly charged: ChargedDelivery | null;
 }
 
-export type { InvoicedDelivery };
+export type { ChargedDelivery, InvoicedDelivery };
 
 /** One courier invoice that was confirmed, whether or not it was voided since (PR 3.3). */
 export interface CourierInvoiceReport {
@@ -135,10 +140,10 @@ export interface ShippingReportingFacade {
 
   /**
    * The seller orders whose courier side changed in the window: a booking made, moved on, cancelled
-   * or replaced, a fallback recorded or rewritten, a fleet fee recorded, a courier invoice that bills
+   * or replaced, a fallback recorded or rewritten, a fleet fee or a charge of the fleet recorded, a courier invoice that bills
    * it confirmed, voided after that, or a dispute of it settled. By seller order id after
    * `after`, at most `limit` (1 to {@link MAX_REPORT_DELIVERY_CHANGES}), each once. For reporting's
-   * nightly reconcile: ordering does not see most of these changes, and a fee has no event.
+   * nightly reconcile: ordering does not see most of these changes, and a fee or a charge has no event.
    */
   deliveriesChanged(
     context: CallContext,

@@ -196,6 +196,8 @@ describe.each(['AU', 'ZZ'] as const)('carrier progress of seller orders in marke
       podRecordedAt: fields.pod === true ? T0.add({ minutes: 30 }) : null,
       delay: fields.delay ?? null,
       proof: null,
+      chargedQuote: null,
+      chargesOverCapAt: null,
       polledAt: T0.add({ minutes: 45 }),
       createdAt: T0,
       pickedUpAt: null,

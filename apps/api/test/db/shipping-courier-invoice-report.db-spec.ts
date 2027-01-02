@@ -312,7 +312,7 @@ describe.each(TEST_MARKETS)('courier invoices for reporting in market %s (databa
 
     // Open: nothing of it counts, and reporting does not know it.
     const booking = { fleet: FLEET, progress: 'booked' };
-    const estimate = { booking, fallback: null, fees: minor(150), invoiced: null };
+    const estimate = { booking, fallback: null, fees: minor(150), invoiced: null, charged: null };
     expect(await costs(both)).toEqual(
       new Map<string, unknown>([
         [a.sellerOrderId, estimate],
@@ -335,6 +335,7 @@ describe.each(TEST_MARKETS)('courier invoices for reporting in market %s (databa
             booking,
             fallback: null,
             fees: minor(200),
+            charged: null,
             invoiced: {
               price: minor(1300),
               cancelBilled: false,
@@ -349,6 +350,7 @@ describe.each(TEST_MARKETS)('courier invoices for reporting in market %s (databa
             booking,
             fallback: null,
             fees: null,
+            charged: null,
             invoiced: {
               price: null,
               cancelBilled: false,

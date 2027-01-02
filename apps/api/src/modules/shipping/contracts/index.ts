@@ -46,6 +46,7 @@ export {
   CourierInvoiceConfirmed,
   CourierInvoiceDisputeSettled,
   CourierInvoiceVoided,
+  DeliveryChargedOverCap,
   DeliveryFallbackOverCap,
   SHIPPING_EVENTS,
 } from '../domain/events';

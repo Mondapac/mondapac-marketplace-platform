@@ -1,7 +1,9 @@
 import { money } from '@mondapac/shared-kernel';
 import {
+  chargedDeliveryOf,
   courierFeesOf,
   invoicedDeliveryOf,
+  type FleetCharge,
   type InvoicedCharge,
   type ReportedFee,
 } from './courier-invoice-cost';
@@ -102,5 +104,69 @@ describe('what confirmed invoices bill for a delivery', () => {
       other: jpy(-1210),
     });
     expect(courierFeesOf([fee('waiting', 200)], back)).toEqual(jpy(200));
+  });
+});
+
+describe("the fleet's own charges", () => {
+  const told = (
+    kind: FleetCharge['kind'],
+    amount: number,
+    over: Partial<FleetCharge> = {},
+  ): FleetCharge => ({
+    fleet: 'uber_direct',
+    kind,
+    amount: jpy(amount),
+    superseded: false,
+    ...over,
+  });
+
+  it('are the trip, the fees and the rest, each once', () => {
+    const charges = [
+      told('delivery-fee', 1000),
+      told('waiting-fee', 200),
+      told('cancellation-fee', 300, { superseded: true, fleet: 'zoom2u' }),
+      told('delivery-fee', 400, { superseded: true, fleet: 'zoom2u' }),
+      told('credit', -150),
+    ];
+    expect(chargedDeliveryOf(charges, [])).toEqual({
+      price: jpy(1000),
+      cancelCharged: false,
+      other: jpy(250),
+    });
+    expect(courierFeesOf([], [], charges)).toEqual(jpy(500));
+    expect(chargedDeliveryOf([], [])).toBeNull();
+    expect(chargedDeliveryOf([told('cancellation-fee', 300)], [])).toEqual({
+      price: null,
+      cancelCharged: true,
+      other: jpy(0),
+    });
+  });
+
+  it('replace the fee the status feed reported, and a counted invoice charge replaces them', () => {
+    const charges = [told('delivery-fee', 1000), told('waiting-fee', 200), told('credit', -150)];
+    const reported = [fee('waiting', 300), fee('return', 50)];
+    expect(courierFeesOf(reported, [], charges)).toEqual(jpy(250));
+    const billed = [charge(1100), charge(220, { kind: 'waiting' })];
+    expect(courierFeesOf(reported, billed, charges)).toEqual(jpy(270));
+    // The invoice says nothing of the money given back, so the fleet's own word stays.
+    expect(chargedDeliveryOf(charges, billed)).toEqual({
+      price: null,
+      cancelCharged: false,
+      other: jpy(-150),
+    });
+    expect(chargedDeliveryOf(charges, [...billed, charge(-150, { kind: 'adjustment' })])).toEqual(
+      null,
+    );
+  });
+
+  it('stay beside a disputed invoice charge and that of another fleet', () => {
+    const charges = [told('delivery-fee', 1000), told('waiting-fee', 200)];
+    const disputed = [
+      charge(1500, { state: 'disputed' }),
+      charge(900, { kind: 'waiting', state: 'disputed' }),
+      charge(700, { fleet: 'zoom2u', superseded: true }),
+    ];
+    expect(chargedDeliveryOf(charges, disputed)?.price).toEqual(jpy(1000));
+    expect(courierFeesOf([], disputed, charges)).toEqual(jpy(200));
   });
 });

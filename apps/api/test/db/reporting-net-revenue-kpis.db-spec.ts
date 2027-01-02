@@ -160,6 +160,7 @@ describe.each(TEST_MARKETS)('the net revenue figure in market %s (database)', (c
                     other: money(0n, own),
                     disputed: { charges: 0, amount: money(0n, own) },
                   },
+            charged: null,
             creditedByMistake: null,
           },
           readAt: NOW,

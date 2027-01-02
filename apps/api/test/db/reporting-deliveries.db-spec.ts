@@ -99,6 +99,7 @@ describe.each(TEST_MARKETS)('the deliveries list in market %s (database)', (code
       fallback: null,
       fees: null,
       invoiced: null,
+      charged: null,
       creditedByMistake: null,
       ...over,
     };
@@ -366,7 +367,7 @@ describe.each(TEST_MARKETS)('the deliveries list in market %s (database)', (code
     });
     if (!('lines' in made)) throw new Error(made.code);
     const amounts = code === 'AU' ? ['13.00', '-0.5', '13.50'] : ['1300', '-50', '1350'];
-    expect(made.lines[0]).toContain('Courier price,Courier price currency,Other invoice charges');
+    expect(made.lines[0]).toContain('Courier price,Courier price currency,Other courier charges');
     expect(made.lines[1]).toBe(
       `${billed.orderId},delivered,${amounts.map((amount) => `${amount},${currency}`).join()},confirmed`,
     );
