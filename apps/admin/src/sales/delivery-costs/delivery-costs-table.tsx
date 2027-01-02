@@ -22,6 +22,7 @@ import {
   FLEETS,
   FREE_DELIVERY,
   NO_RESULT_STATUSES,
+  PRICE_SOURCES,
   STAGES,
   type DeliveryCostRow,
   type DeliveryCosts,
@@ -187,12 +188,18 @@ export function DeliveryCostsTable({
         ) : (
           <MoneyCell money={fallback.absorbed} zeroWord={none} />
         );
-      case 'courier-price':
-        return costs.courierPrice === null ? (
-          <CostCell costs={costs} column="courier-cost" />
-        ) : (
-          <MoneyCell money={costs.courierPrice} />
+      case 'courier-price': {
+        if (costs.courierPrice === null) return <CostCell costs={costs} column="courier-cost" />;
+        const source = PRICE_SOURCES.find((value) => value === costs.priceSource);
+        return (
+          <span className="inline-flex flex-col items-start lg:items-end lg:rtl:items-start">
+            <MoneyCell money={costs.courierPrice} />
+            {source === undefined ? null : (
+              <span className="text-xs text-fg-muted">{t(`price-source.${source}`)}</span>
+            )}
+          </span>
         );
+      }
       case 'other-invoice-charges': {
         const { amount, currency } = costs.otherInvoiceCharges;
         return amount === '0' ? (

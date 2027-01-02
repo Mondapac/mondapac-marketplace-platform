@@ -219,6 +219,8 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery costs export in market %s',
       capMinor: 500,
       overCap: true,
       feesPaid: money(100n),
+      chargedPrice: null,
+      chargedOther: null,
     });
     const result = await exportCosts.execute(context, {});
     if (!result.ok) throw new Error(result.error.code);

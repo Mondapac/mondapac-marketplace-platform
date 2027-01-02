@@ -47,6 +47,7 @@ const detail = (sellerOrderId: Id<'SellerOrder'>): AdminCarrierDetailView => ({
   lastPolledAt: null,
   fleetCost: null,
   feesPaid: null,
+  charges: null,
 });
 
 describe.each(['AU', 'ZZ'] as const)(

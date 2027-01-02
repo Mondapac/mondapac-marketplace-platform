@@ -6,7 +6,11 @@ import {
   type DeliveryReportCosts,
   type ShippingReportingFailure,
 } from '../../contracts/shipping-reporting.facade';
-import { courierFeesOf, invoicedDeliveryOf } from '../../domain/courier-invoice-cost';
+import {
+  chargedDeliveryOf,
+  courierFeesOf,
+  invoicedDeliveryOf,
+} from '../../domain/courier-invoice-cost';
 import type { CourierInvoiceReportReader } from '../ports/courier-invoice-report.reader';
 import { reportIdsOf } from '../report-ids';
 import type { ShippingDependencies } from '../shipping-dependencies';
@@ -26,7 +30,7 @@ type Answer = ReadonlyMap<Id<'SellerOrder'>, DeliveryReportCosts>;
 
 /**
  * `shipping.delivery-report-costs`: the live courier booking, the fallback booking's price, the
- * fleet fees and what confirmed courier invoices billed, of some seller orders, for reporting's
+ * fleet fees, what confirmed courier invoices billed and what the fleet says it charged, of some seller orders, for reporting's
  * delivery cost report. Rule `system`. Fleets, progress and money only; the request is checked whole
  * before any read.
  */
@@ -54,10 +58,11 @@ export class DeliveryReportCostsQuery extends UseCase<Input, Answer, ShippingRep
     const read = await this.deps.unitOfWork.run<Answer, ShippingReportingFailure>(
       market,
       async () => {
-        const [bookings, { fallbacks, feesByReason }, charges] = await Promise.all([
+        const [bookings, { fallbacks, feesByReason }, charges, fleetCharges] = await Promise.all([
           this.deps.bookings.progressOfSellerOrders(market, ids),
           this.deps.ledger.costsOf(market, ids),
           this.deps.invoiceReports.chargesOf(market, ids),
+          this.deps.ledger.chargesOf(market, ids),
         ]);
         const bookingOf = new Map(bookings.map((row) => [row.sellerOrderId, row] as const));
         const costs = new Map<Id<'SellerOrder'>, DeliveryReportCosts>();
@@ -65,9 +70,11 @@ export class DeliveryReportCostsQuery extends UseCase<Input, Answer, ShippingRep
           const booking = bookingOf.get(id);
           const fallback = fallbacks.get(id);
           const billed = charges.get(id) ?? [];
-          const feesPaid = courierFeesOf(feesByReason.get(id) ?? [], billed);
+          const told = fleetCharges.get(id) ?? [];
+          const feesPaid = courierFeesOf(feesByReason.get(id) ?? [], billed, told);
           const invoiced = invoicedDeliveryOf(billed);
-          if (!booking && !fallback && feesPaid === null && invoiced === null) continue;
+          const charged = chargedDeliveryOf(told, billed);
+          if (!booking && !fallback && !charged && feesPaid === null && invoiced === null) continue;
           costs.set(id, {
             booking:
               booking === undefined ? null : { fleet: booking.fleet, progress: booking.progress },
@@ -79,6 +86,7 @@ export class DeliveryReportCostsQuery extends UseCase<Input, Answer, ShippingRep
                 : { fleet: fallback.bookedFleet, price: fallback.bookedPrice },
             fees: feesPaid,
             invoiced,
+            charged,
           });
         }
         return ok(costs);

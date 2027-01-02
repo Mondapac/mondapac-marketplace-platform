@@ -2190,6 +2190,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         capMinor: 500,
         overCap: true,
         feesPaid: null,
+        chargedPrice: null,
+        chargedOther: null,
       });
 
       const paged = await http()

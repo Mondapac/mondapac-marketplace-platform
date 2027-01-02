@@ -23,6 +23,7 @@ const measuresOf = ({ source, cost, readAt }: DeliveryCostFact, deliveryState: s
   bookedPriceAmount: cost.bookedPrice,
   courierEstimateAmount: cost.courierEstimate,
   courierPriceAmount: cost.courierPrice,
+  priceSource: cost.priceSource,
   feesAmount: cost.fees,
   invoiceOtherAmount: cost.invoiceOther,
   disputedCharges: cost.disputedCharges,

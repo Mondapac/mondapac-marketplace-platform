@@ -1,7 +1,7 @@
 ---
 title: Configuration and secrets
 description: "The three places for a setting, which one wins, and how to handle a key."
-reviewed: 2026-12-31
+reviewed: 2027-01-02
 sources:
   - .env.example
   - apps/api/src/platform/config/app-config.ts

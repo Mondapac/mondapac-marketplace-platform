@@ -55,6 +55,8 @@ Only Mondapac Drive sends delays, the way of handing over and a second attempt, 
 The buyer never pays more. If the new courier costs more than the buyer paid, Mondapac pays the difference.
 :::
 
+**Fleet cost** shows what a delivery cost Mondapac. Under **Charged by the courier** you read what the courier says it charged, next to the courier quote at checkout. Waiting time, a cancellation and money given back each stand on a line of their own, and so do the charges of a courier that was replaced. **Courier charges over the cap** means that the charges passed the quote by more than the limit of the market. You get a notice then. A courier usually charges a ride when it is delivered, and a delivered order does not stand under **Cost over cap**, so open the order from the notice. Only Mondapac Drive sends its charges, and it is off by default.
+
 ## Give a new pickup code
 
 The buyer collects an order with a code. If the code is lost, or was typed wrongly too often, select **Issue a new pickup code…** on that part, then **Issue new code**. You type your two-step code. The old code stops working. The buyer reads the new one on the page of the order. You do not see it, so never promise to read it out.

@@ -1,6 +1,7 @@
 'use client';
 
 import { Badge, DataList, type BadgeTone, type DataListRow } from '@mondapac/ui';
+import { formatMoney as formatSignedMoney } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { formatMoney } from '../pricing/format.ts';
@@ -20,7 +21,13 @@ import {
   type CourierProgress,
   type CourierStep,
 } from './delivery-view.ts';
-import type { OrderDelivery, PartDelivery, PartFleetCost, SellerPart } from './types.ts';
+import type {
+  OrderDelivery,
+  PartCourierCharges,
+  PartDelivery,
+  PartFleetCost,
+  SellerPart,
+} from './types.ts';
 import { useCourierStatus } from '../shared/code-words.ts';
 
 const TONE: Readonly<Record<CourierProgress, BadgeTone>> = {
@@ -116,7 +123,9 @@ export function DeliverySection({
           <>
             <CourierSteps detail={detail} />
             <CourierCard detail={detail} late={late} />
-            {detail.fleetCost === null && detail.feesPaid === null ? null : (
+            {detail.fleetCost === null &&
+            detail.feesPaid === null &&
+            detail.charges == null ? null : (
               <FleetCostCard detail={detail} cost={detail.fleetCost} locale={locale} />
             )}
           </>
@@ -298,7 +307,11 @@ function FleetCostCard({
   return (
     <section className="flex flex-col gap-2 border-t border-line pt-3">
       <h4 className="font-semibold">{t('cost.title')}</h4>
-      {cost?.overCap === true ? <Badge tone="attention">{t('cost.over-cap')}</Badge> : null}
+      {cost?.overCap === true ? (
+        <div>
+          <Badge tone="attention">{t('cost.over-cap')}</Badge>
+        </div>
+      ) : null}
       {cost === null ? null : <DataList rows={rows} missing={t('none')} />}
       {cost === null ? null : <p className="text-sm text-fg-muted">{t('cost.never-more')}</p>}
       {detail.feesPaid === null ? null : (
@@ -306,6 +319,53 @@ function FleetCostCard({
           {t('cost.fees', { amount: formatMoney(detail.feesPaid, locale) })}
         </p>
       )}
+      {detail.charges == null ? null : (
+        <CourierCharges charges={detail.charges} quoteShown={cost !== null} locale={locale} />
+      )}
     </section>
+  );
+}
+
+/** What the courier says it charged: the trip apart from waiting, a cancellation and a credit. */
+function CourierCharges({
+  charges,
+  quoteShown,
+  locale,
+}: {
+  readonly charges: PartCourierCharges;
+  /** The rows of a changed courier above show the quote already. */
+  readonly quoteShown: boolean;
+  readonly locale: string;
+}) {
+  const t = useTranslations('orders.delivery');
+  const rows = (
+    ['delivery', 'waiting', 'cancellation', 'credit', 'replaced', 'total'] as const
+  ).flatMap((kind): DataListRow[] => {
+    const money = charges[kind];
+    return money === null
+      ? []
+      : [
+          {
+            label: t(`cost.charges.${kind}`),
+            value: formatSignedMoney(money, locale),
+            emphasis: kind === 'total',
+          },
+        ];
+  });
+  return (
+    <>
+      <h5 className="text-sm font-semibold">{t('cost.charges.title')}</h5>
+      {charges.overCap ? (
+        <div>
+          <Badge tone="attention">{t('cost.charges.over-cap')}</Badge>
+        </div>
+      ) : null}
+      <DataList rows={rows} variant="totals" missing={t('none')} />
+      {quoteShown || charges.quote === null ? null : (
+        <p className="text-sm">
+          {t('cost.charges.quote', { amount: formatSignedMoney(charges.quote, locale) })}
+        </p>
+      )}
+    </>
   );
 }

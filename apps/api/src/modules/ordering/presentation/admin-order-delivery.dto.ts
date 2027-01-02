@@ -24,6 +24,24 @@ export class AdminFleetCostBody {
   overCap!: boolean;
 }
 
+const chargedMoney = (description: string) => ({ type: MoneyView, nullable: true, description });
+
+export class AdminCourierChargesBody {
+  @ApiProperty(chargedMoney('The trip of the courier that has, or last had, the delivery.'))
+  delivery!: MoneyView | null;
+  @ApiProperty(chargedMoney('Its waiting time.')) waiting!: MoneyView | null;
+  @ApiProperty(chargedMoney('Its cancellation.')) cancellation!: MoneyView | null;
+  @ApiProperty(chargedMoney('Money it gave back: below zero.')) credit!: MoneyView | null;
+  @ApiProperty(chargedMoney('Everything charged by couriers that were replaced.'))
+  replaced!: MoneyView | null;
+  @ApiProperty({ type: MoneyView, description: 'The sum of all of them, tax included.' })
+  total!: MoneyView;
+  @ApiProperty(chargedMoney('The courier quote the buyer was charged for; null when none is kept.'))
+  quote!: MoneyView | null;
+  @ApiProperty({ description: "The charges passed the quote by more than the Market's cap." })
+  overCap!: boolean;
+}
+
 export class AdminHandoverProofBody {
   @ApiProperty({
     type: String,
@@ -87,6 +105,12 @@ export class AdminPartDeliveryBody {
     description: 'The fees fleets charged the platform for this delivery; null when none.',
   })
   feesPaid!: MoneyView | null;
+  @ApiProperty({
+    type: AdminCourierChargesBody,
+    nullable: true,
+    description: 'What the courier says it charged, by kind; null while it told nothing.',
+  })
+  charges!: AdminCourierChargesBody | null;
 }
 
 export class AdminOrderDeliveryBody {
@@ -107,6 +131,22 @@ const moneyOf = (value: { amount: bigint; currency: string }): MoneyView => ({
   amount: value.amount.toString(),
   currency: value.currency,
 });
+
+const chargesBody = (
+  charges: NonNullable<AdminCarrierDetailView['charges']>,
+): AdminCourierChargesBody => {
+  const orNull = (value: typeof charges.quote) => (value === null ? null : moneyOf(value));
+  return {
+    delivery: orNull(charges.delivery),
+    waiting: orNull(charges.waiting),
+    cancellation: orNull(charges.cancellation),
+    credit: orNull(charges.credit),
+    replaced: orNull(charges.replaced),
+    total: moneyOf(charges.total),
+    quote: orNull(charges.quote),
+    overCap: charges.overCap,
+  };
+};
 
 const partBody = (detail: AdminCarrierDetailView): AdminPartDeliveryBody => ({
   sellerOrderId: detail.sellerOrderId,
@@ -143,6 +183,7 @@ const partBody = (detail: AdminCarrierDetailView): AdminPartDeliveryBody => ({
           overCap: detail.fleetCost.overCap,
         },
   feesPaid: detail.feesPaid === null ? null : moneyOf(detail.feesPaid),
+  charges: detail.charges === null ? null : chargesBody(detail.charges),
 });
 
 export const adminOrderDeliveryBody = (view: AdminOrderDeliveryView): AdminOrderDeliveryBody => ({

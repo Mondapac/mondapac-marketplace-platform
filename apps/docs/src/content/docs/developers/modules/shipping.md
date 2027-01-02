@@ -8,6 +8,7 @@ sources:
   - apps/api/src/modules/shipping/domain/fleet.ts
   - apps/api/src/modules/shipping/domain/fleet-selection.ts
   - apps/api/src/modules/shipping/domain/delivery-parcel.ts
+  - apps/api/src/modules/shipping/domain/carrier-charge.ts
   - apps/api/src/modules/shipping/contracts/shipping.facade.ts
 ---
 
@@ -18,15 +19,16 @@ sources:
 - <i class="i-map-pin"></i> **Method.** Pickup, instant, same day and so on. An admin switches each on for the Market, and can take one away from a store.
 - <i class="i-store"></i> **Fleet.** One courier company, or Mondapac Drive. Every fleet is behind the same interface.
 - <i class="i-sliders"></i> **Selection model.** How a fleet is chosen: the cheapest, by points for price, time and reliability, or in a fixed order.
-- <i class="i-tag"></i> **Quote.** The price a buyer saw at checkout. It is kept, so the buyer pays what they saw, also when the courier asks more later.
+- <i class="i-tag"></i> **Quote.** The price a buyer saw at checkout. It is kept, so the buyer pays what they saw, also when the courier charges more later.
 - <i class="i-package"></i> **Parcel.** What the basket weighs, its size, the coldest temperature it needs and its dangerous goods, read from the products. It decides which couriers are asked and is sent with the quote and the booking. What a product does not state is taken from the Market's default.
+- <i class="i-wallet"></i> **Courier charge.** What a courier says it charged for one booking: the ride, waiting time, a cancellation or money back. Each charge is kept once and never changed. A confirmed invoice replaces it in the reports.
 - <i class="i-receipt"></i> **Courier invoice.** What the courier charges us, compared with the rides line by line.
 
 ## What talks to it
 
 - The buyer site for [quotes, areas and address search](/api/reference/shipping/site/), and the admin panel for [settings, fleets and invoices](/api/reference/shipping/admin/).
 - When the seller marks an order ready, the courier that holds the ride is told, if it takes such a message.
-- Couriers call an endpoint of their own when something happens on the way. The message is signed, and the signature is checked over the exact bytes. Mondapac Drive also says when a delivery will be late and how it was handed over. Both are kept on the booking, and a delay never changes its progress.
+- Couriers call an endpoint of their own when something happens on the way. The message is signed, and the signature is checked over the exact bytes. Mondapac Drive also says when a delivery will be late and how it was handed over. Both are kept on the booking, and a delay never changes its progress. It sends each charge as it records it, and a job asks every 15 minutes for the charges whose message was lost.
 - `ordering` books and cancels through the facade, hears the progress as events, and reads a delay with `deliveryDelays` when a buyer or a seller opens the order.
 
 ## Example

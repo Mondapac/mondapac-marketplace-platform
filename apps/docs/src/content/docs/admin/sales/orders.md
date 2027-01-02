@@ -1,7 +1,7 @@
 ---
 title: Orders
 description: Find an order by its stage, its deadline or its problem, and see what has to happen next.
-reviewed: 2026-12-30
+reviewed: 2027-01-01
 sidebar:
   order: 1
 covers:
@@ -31,7 +31,7 @@ At the top you choose a group. Inside a group you choose a view.
 | <i class="i-clock"></i> **Awaiting acceptance** | Paid, but the store has not said yes yet | Call the store before the deadline. After it, the platform cancels that part and gives the money back |
 | <i class="i-store"></i> **Pickup waiting** | Ready at the counter, the buyer has not come yet | Nothing at first. After the time in **Next deadline** the platform cancels and refunds it |
 | <i class="i-package"></i> **Courier problems** | A delivery failed, was cancelled, or found no courier | Open the order. See [One order](/admin/sales/order-details/) |
-| <i class="i-wallet"></i> **Cost over cap** | The courier costs much more than the buyer paid | Look at the cost. Nothing failed, and the buyer pays nothing more |
+| <i class="i-wallet"></i> **Cost over cap** | The courier costs much more than its quote | Look at the cost. Nothing failed, and the buyer pays nothing more |
 
 To call a store, open the order and select the name of the store. On its page, open **Business details** and select **Show details** to see the phone number. This is recorded. If your role cannot see it, ask a colleague who works with sellers.
 

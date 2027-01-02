@@ -196,6 +196,33 @@ describe('DeliverySection', () => {
     expect(screen.getByText('$3.00')).toBeTruthy();
     expect(screen.getByText(/never charged more/i)).toBeTruthy();
     expect(screen.getByText(/\$1\.50/)).toBeTruthy();
+    expect(screen.queryByText('Charged by the courier')).toBeNull();
+  });
+
+  it('shows what the courier charged by kind, the waiting time apart from the trip', () => {
+    window.location.hash = '#part-2';
+    const charges = {
+      delivery: money('1240'),
+      waiting: money('350'),
+      cancellation: null,
+      credit: money('-100'),
+      replaced: null,
+      total: money('1490'),
+      quote: money('990'),
+      overCap: true,
+    };
+    show({ delivery: answer(detail({ charges })) });
+    const text = section()!.textContent;
+    expect(text).toContain('Charged by the courier');
+    expect(text).toContain('Courier charges over the cap');
+    for (const line of ['$9.90', '$12.40', 'Waiting time$3.50', '$14.90']) {
+      expect(text).toContain(line);
+    }
+    expect(text).toMatch(/Given back[-−]\$1\.00/);
+    // A kind nobody charged has no line.
+    expect(text).not.toContain('Cancellation');
+    expect(text).not.toContain('Replaced couriers');
+    expect(text).toContain('Courier quote at checkout: $9.90');
   });
 
   it('says the detail is not available, and never "no courier", when it is hidden or failed', () => {

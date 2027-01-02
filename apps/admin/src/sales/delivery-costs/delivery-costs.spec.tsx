@@ -231,6 +231,7 @@ describe('Delivery costs columns', () => {
       'fallback',
       'absorbed',
       'courierPrice',
+      'priceSource',
       'fees',
       'otherInvoiceCharges',
       'creditedByMistake',

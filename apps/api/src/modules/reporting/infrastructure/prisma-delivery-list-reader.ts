@@ -7,6 +7,7 @@ import type {
 } from '../application/ports/delivery-list-reader';
 import {
   TOLD_COST_STATUSES,
+  type CourierPriceSource,
   type DeliveryStage,
   type FreeDeliveryReason,
 } from '../domain/delivery-cost';
@@ -46,6 +47,7 @@ const SELECT = {
   creditedByMistakeAmount: true,
   costStatus: true,
   courierPriceAmount: true,
+  priceSource: true,
   invoiceOtherAmount: true,
   costAmount: true,
   resultAmount: true,
@@ -248,6 +250,8 @@ export class PrismaDeliveryListReader implements DeliveryListReader {
       creditedByMistake: row.creditedByMistakeAmount,
       costStatus: costStatusOf(row.costStatus),
       courierPrice: row.courierPriceAmount,
+      // The CHECK holds it to its closed list.
+      priceSource: row.priceSource as CourierPriceSource | null,
       invoiceOther: row.invoiceOtherAmount,
       cost: row.costAmount,
       result: row.resultAmount,

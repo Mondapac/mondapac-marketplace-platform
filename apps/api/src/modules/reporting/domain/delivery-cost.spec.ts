@@ -26,6 +26,7 @@ const source = (over: Partial<DeliveryCostSource> = {}): DeliveryCostSource => (
   fallback: null,
   fees: null,
   invoiced: null,
+  charged: null,
   creditedByMistake: null,
   ...over,
 });
@@ -53,6 +54,7 @@ describe('deliveryCostOf', () => {
       disputedAmount: 0n,
       courierEstimate: 1000n,
       courierPrice: 1000n,
+      priceSource: 'quote',
       cost: 1000n,
       result: 200n,
     });
@@ -313,5 +315,91 @@ describe('deliveryCostOf', () => {
     ['more returned than credited', { creditedByMistake: aud(-1n) }],
   ])('refuses %s it cannot add up', (_name, over) => {
     expect(() => deliveryCostOf(source(over))).toThrow(RangeError);
+  });
+
+  describe('with what the courier says it charged', () => {
+    const charged = (price: bigint | null, other = 0n, cancelCharged = false) => ({
+      price: price === null ? null : aud(price),
+      cancelCharged,
+      other: aud(other),
+    });
+
+    it('uses it before the booked price and the quote, and says which price it used', () => {
+      const fallback = { fleet: 'fleet_b', price: aud(1500n) };
+      expect(deliveryCostOf(source({ fallback }))).toMatchObject({ priceSource: 'booked' });
+      expect(
+        deliveryCostOf(source({ fallback, fees: aud(50n), charged: charged(1300n, -100n) })),
+      ).toMatchObject({
+        status: 'estimate',
+        courierEstimate: 1300n,
+        courierPrice: 1300n,
+        priceSource: 'fleet',
+        invoiceOther: -100n,
+        cost: 1250n,
+      });
+    });
+
+    it('a confirmed invoice comes first', () => {
+      expect(
+        deliveryCostOf(
+          source({ invoiced: invoiced({ price: aud(1350n) }), charged: charged(1300n) }),
+        ),
+      ).toMatchObject({
+        status: 'confirmed',
+        // What the courier charged, not the quote, is what the invoice is compared with.
+        courierEstimate: 1300n,
+        courierPrice: 1350n,
+        priceSource: 'invoice',
+        cost: 1350n,
+      });
+    });
+
+    it('keeps a cancel unknown while only a waiting fee or a replaced courier is charged', () => {
+      const cancelled = {
+        stage: 'cancelled',
+        closed: true,
+        attention: 'cancel-unknown',
+        booking: { fleet: 'fleet_a', progress: 'booked' },
+        fees: aud(300n),
+      } as const;
+      expect(deliveryCostOf(source({ ...cancelled, charged: charged(null) })).status).toBe(
+        'unknown',
+      );
+    });
+
+    it('answers a price that could not be read, and a cancel the fleet never answered', () => {
+      const fallback = { fleet: 'fleet_b', price: null };
+      expect(deliveryCostOf(source({ fallback, charged: charged(1300n) }))).toMatchObject({
+        status: 'estimate',
+        courierPrice: 1300n,
+      });
+      const cancelled = {
+        stage: 'cancelled',
+        closed: true,
+        attention: 'cancel-unknown',
+        booking: { fleet: 'fleet_a', progress: 'booked' },
+      } as const;
+      expect(deliveryCostOf(source(cancelled)).status).toBe('unknown');
+      expect(
+        deliveryCostOf(source({ ...cancelled, fees: aud(300n), charged: charged(null, 0n, true) })),
+      ).toMatchObject({
+        status: 'estimate',
+        courierPrice: 0n,
+        priceSource: 'fleet',
+        cost: 300n,
+      });
+    });
+
+    it('proves a courier that nobody noted, and waits while the part needs another one', () => {
+      expect(deliveryCostOf(source({ ...open, charged: charged(900n) }))).toMatchObject({
+        status: 'estimate',
+        courierPrice: 900n,
+      });
+      expect(
+        deliveryCostOf(
+          source({ ...open, attention: 'carrier-cancelled', charged: charged(null, 0n, true) }),
+        ),
+      ).toMatchObject({ status: 'waiting', priceSource: null });
+    });
   });
 });

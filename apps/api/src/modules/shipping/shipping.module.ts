@@ -166,6 +166,7 @@ import { ConnectionBuyerMapKeySource } from './infrastructure/connection-buyer-m
 import { BuyerMapKeyController } from './presentation/buyer-map-key.controller';
 import { CONNECTIONS, type Connections } from '../../platform/connections/connections';
 import { PickupAvailability } from './application/use-cases/pickup-availability.use-case';
+import { CollectCarrierCharges } from './application/use-cases/collect-carrier-charges.use-case';
 import { PollFleetStatus } from './application/use-cases/poll-fleet-status.use-case';
 import { ReceiveFakeTestWebhook } from './application/use-cases/receive-fake-test-webhook.use-case';
 import { ReceiveUberWebhook } from './application/use-cases/receive-uber-webhook.use-case';
@@ -175,6 +176,7 @@ import { ShippingReportingFacadeImplementation } from './presentation/shipping-r
 import { SHIPPING_AUDIT_ACTIONS } from './domain/audit';
 import { SHIPPING_EVENTS } from './domain/events';
 import { shippingProviders } from './infrastructure/shipping-providers';
+import { carrierChargesJobs } from './presentation/jobs/collect-carrier-charges.job';
 import { pollFleetStatusJob } from './presentation/jobs/poll-fleet-status.job';
 import { FakeTestWebhookController } from './presentation/fake-test-webhook.controller';
 import { UberWebhookController } from './presentation/uber-webhook.controller';
@@ -413,9 +415,14 @@ const addressSearchUseCaseProvider = <U>(
         useFactory: (gate: UseCaseGate, deps: DeliveryLimitDependencies) => new type(gate, deps),
       }),
     ),
-    registerJobsFrom('shipping', [PollFleetStatus], (poll: PollFleetStatus) => [
-      pollFleetStatusJob(poll),
-    ]),
+    registerJobsFrom(
+      'shipping',
+      [PollFleetStatus, CollectCarrierCharges],
+      (poll: PollFleetStatus, collect: CollectCarrierCharges) => [
+        pollFleetStatusJob(poll),
+        ...carrierChargesJobs(collect),
+      ],
+    ),
     {
       provide: BUYER_MAP_KEY_SOURCE,
       inject: [CONNECTIONS],
@@ -463,6 +470,7 @@ const addressSearchUseCaseProvider = <U>(
       ReceiveUberWebhook,
       ReceiveFakeTestWebhook,
       PollFleetStatus,
+      CollectCarrierCharges,
       ViewFleetSelection,
       ViewFleetBoard,
       ViewFleetSelectionHistory,

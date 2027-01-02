@@ -307,6 +307,21 @@ export interface PartFleetCost {
   readonly overCap: boolean;
 }
 
+/** What the courier says it charged the platform, by kind; null for a kind without a charge. */
+export interface PartCourierCharges {
+  readonly delivery: Money | null;
+  readonly waiting: Money | null;
+  readonly cancellation: Money | null;
+  /** Below zero. */
+  readonly credit: Money | null;
+  /** The couriers that were replaced. */
+  readonly replaced: Money | null;
+  readonly total: Money;
+  /** The courier quote the buyer was charged for. */
+  readonly quote: Money | null;
+  readonly overCap: boolean;
+}
+
 /** The courier of one seller part (GET ordering/admin/orders/:id/delivery `parts`). */
 export interface PartDelivery {
   readonly sellerOrderId: string;
@@ -335,6 +350,8 @@ export interface PartDelivery {
   readonly lastPolledAt: string | null;
   readonly fleetCost: PartFleetCost | null;
   readonly feesPaid: Money | null;
+  /** Absent from an API older than the charges. */
+  readonly charges?: PartCourierCharges | null;
 }
 
 /** The answer of the order's delivery route. */

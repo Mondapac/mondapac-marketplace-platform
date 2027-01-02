@@ -1,5 +1,6 @@
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 import { safeTrackingUrl, type CarrierBooking, type CarrierProgress } from './carrier-booking';
+import type { CarrierChargesView } from './carrier-charge';
 import { shownCarrierStatus } from './carrier-progress';
 import { delayView, type DeliveryDelayView, type HandoverProof } from './delivery-delay';
 
@@ -63,6 +64,8 @@ export interface AdminCarrierDetailView {
   readonly fleetCost: AdminFleetCost | null;
   /** The sum of the fees fleets charged the platform for this delivery; null when none. */
   readonly feesPaid: Money | null;
+  /** What the courier says it charged, line by line; null while it told nothing. */
+  readonly charges: CarrierChargesView | null;
 }
 
 export function adminCarrierDetailView(
@@ -70,6 +73,7 @@ export function adminCarrierDetailView(
   fallback: FallbackRecord | null,
   feesPaid: Money | null,
   zone: string,
+  charges: CarrierChargesView | null = null,
 ): AdminCarrierDetailView {
   return {
     sellerOrderId: booking.sellerOrderId,
@@ -98,5 +102,6 @@ export function adminCarrierDetailView(
             overCap: fallback.overCap,
           },
     feesPaid,
+    charges,
   };
 }

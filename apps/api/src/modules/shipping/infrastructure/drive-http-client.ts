@@ -109,12 +109,13 @@ export class DriveHttpClient {
     return this.send(endpoint, 'POST', path, body, call);
   }
 
-  /** A read (`status`): no body, its own circuit, retried like a booking. */
+  /** A read: no body, its own circuit per kind of read, retried like a booking. */
   get(
     endpoint: DriveEndpoint,
     path: string,
+    call: 'status' | 'charges' = 'status',
   ): Promise<Result<{ readonly status: number; readonly body: unknown }, DriveCallFailure>> {
-    return this.send(endpoint, 'GET', path, undefined, 'status');
+    return this.send(endpoint, 'GET', path, undefined, call);
   }
 
   private async send(
@@ -122,7 +123,7 @@ export class DriveHttpClient {
     method: 'GET' | 'POST',
     path: string,
     body: unknown,
-    call: 'book' | 'cancel' | 'quote' | 'ready' | 'status',
+    call: 'book' | 'cancel' | 'quote' | 'ready' | 'status' | 'charges',
   ): Promise<Result<{ readonly status: number; readonly body: unknown }, DriveCallFailure>> {
     const key = `${endpoint.marketId}|${endpoint.baseUrl}|${call}`;
     // An open circuit sends nothing: the caller may safely try another fleet.

@@ -5,7 +5,7 @@ import type { DeliveryChangesWindow } from '../contracts/shipping-reporting.faca
 
 /**
  * {@link DeliveryChangesReader} on `shipping.carrier_bookings` (every change stamps `updated_at`),
- * `shipping.delivery_fallbacks` and `shipping.fleet_fees` (`recorded_at`), and the lines of the
+ * `shipping.delivery_fallbacks`, `shipping.fleet_fees` and `shipping.carrier_charges` (`recorded_at`), and the lines of the
  * courier invoices ever confirmed (each later change stamps the invoice), `market_id` in every
  * statement. Each table answers its first `limit` ids, so the first `limit` of them all are among
  * them. A rebook writes the new booking in the unit that closes the old one, so it is seen here.
@@ -28,7 +28,7 @@ export class PrismaDeliveryChangesReader implements DeliveryChangesReader {
       marketId: market.marketId,
       ...(after === null ? {} : { sellerOrderId: { gt: after } }),
     };
-    const [bookings, fallbacks, fees, billed] = await Promise.all([
+    const [bookings, fallbacks, fees, charges, billed] = await Promise.all([
       tx.shippingCarrierBooking.groupBy({
         by: ['sellerOrderId'],
         where: { ...scope, updatedAt: within },
@@ -47,6 +47,12 @@ export class PrismaDeliveryChangesReader implements DeliveryChangesReader {
         orderBy: { sellerOrderId: 'asc' },
         take: limit,
       }),
+      tx.shippingCarrierCharge.groupBy({
+        by: ['sellerOrderId'],
+        where: { ...scope, recordedAt: within },
+        orderBy: { sellerOrderId: 'asc' },
+        take: limit,
+      }),
       tx.shippingCourierInvoiceLine.groupBy({
         by: ['sellerOrderId'],
         where: {
@@ -59,7 +65,7 @@ export class PrismaDeliveryChangesReader implements DeliveryChangesReader {
       }),
     ]);
     const ids = new Set(
-      [...bookings, ...fallbacks, ...fees, ...billed].map(
+      [...bookings, ...fallbacks, ...fees, ...charges, ...billed].map(
         (row) => row.sellerOrderId as Id<'SellerOrder'>,
       ),
     );

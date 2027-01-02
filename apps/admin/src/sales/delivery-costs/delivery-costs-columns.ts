@@ -92,8 +92,9 @@ export const exportColumnIds = (columns: readonly OptionalColumn[]): readonly st
   'reference',
   ...columns.flatMap((id) => {
     const column = EXPORT_IDS[id] ?? id;
-    // An empty cost cell says why, as the page does.
-    return id === 'courier-cost' ? [column, 'costStatus'] : [column];
+    // An empty cost cell says why, and a price says where it comes from, as the page does.
+    if (id === 'courier-cost') return [column, 'costStatus'];
+    return id === 'courier-price' ? [column, 'priceSource'] : [column];
   }),
 ];
 

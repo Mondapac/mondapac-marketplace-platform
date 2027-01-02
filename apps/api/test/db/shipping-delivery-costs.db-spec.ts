@@ -231,6 +231,7 @@ describe.each(TEST_MARKETS)(
                 fallback: null,
                 fees: null,
                 invoiced: null,
+                charged: null,
               },
             ],
             [
@@ -240,6 +241,7 @@ describe.each(TEST_MARKETS)(
                 fallback: { fleet: 'mondapac_drive', price: minor(800) },
                 fees: null,
                 invoiced: null,
+                charged: null,
               },
             ],
             [
@@ -249,6 +251,7 @@ describe.each(TEST_MARKETS)(
                 fallback: { fleet: 'mondapac_drive', price: null },
                 fees: null,
                 invoiced: null,
+                charged: null,
               },
             ],
             [
@@ -258,6 +261,7 @@ describe.each(TEST_MARKETS)(
                 fallback: null,
                 fees: minor(200),
                 invoiced: null,
+                charged: null,
               },
             ],
           ]),

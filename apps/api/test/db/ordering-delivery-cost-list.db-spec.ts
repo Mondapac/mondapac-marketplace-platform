@@ -341,6 +341,8 @@ describe.each(TEST_MARKETS)('admin delivery cost list in market %s (database)', 
     capMinor: null,
     overCap: false,
     feesPaid: null,
+    chargedPrice: null,
+    chargedOther: null,
   };
 
   const idsOf = async (filter: Partial<DeliveryCostFilter>, sort: DeliveryCostSort = NEWEST) => {

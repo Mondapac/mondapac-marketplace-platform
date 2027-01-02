@@ -341,7 +341,7 @@ describe('AdminNotifications drawer', () => {
     expect(seller.getAttribute('href')).toBe(`/sellers/${SELLER}`);
     const price = screen.getByRole('link', { name: /A price drop is held for approval/ });
     expect(price.getAttribute('href')).toBe('/price-holds');
-    const delivery = screen.getByRole('link', { name: /A different fleet was booked/ });
+    const delivery = screen.getByRole('link', { name: /A delivery cost more than its quote/ });
     expect(delivery.getAttribute('href')).toBe('/settings/delivery');
     const imported = screen.getByRole('link', { name: /A product import stopped part way/ });
     expect(imported.getAttribute('href')).toBe(`/catalog/products/import?id=${OLD}`);

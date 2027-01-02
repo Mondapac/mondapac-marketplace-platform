@@ -21,7 +21,8 @@ import {
 import { carrierModeOf, parseBookingService } from '../domain/booking-service';
 import { parseCarrierStop } from '../domain/carrier-stop';
 import { auditCode, CarrierAttemptCleared } from '../domain/audit';
-import { parseDriveWebhook, toFleetStatus } from '../domain/drive-webhook-event';
+import type { BookedCharge } from '../domain/carrier-charge';
+import { parseDriveWebhook, toFleetStatus, type DriveCharged } from '../domain/drive-webhook-event';
 import { MAX_PARCEL_GRAMS, MAX_PARCEL_LITRES } from '../domain/delivery-parcel';
 import { delayView, type DeliveryDelayView } from '../domain/delivery-delay';
 import { assessFallback } from '../domain/delivery-fallback';
@@ -36,6 +37,7 @@ import {
   serviceAreaOrUnreadable,
   UNREADABLE,
 } from './fleet-router';
+import { storeCharge, warnOfTotal } from './carrier-charge-flow';
 import { deliveryZones } from './delivery-zones';
 import type {
   CarrierBookingRequest,
@@ -473,6 +475,7 @@ export async function bookCarrierDelivery(
     carrierReference: routed.answer.carrierReference,
     carrierStatus: routed.answer.carrierStatus,
     trackingUrl: routed.answer.trackingUrl,
+    chargedQuote: charged.charged?.quote ?? null,
     now: deps.clock.now(),
   });
   // Set when another call stored another delivery first: this one is dropped at its fleet below.
@@ -958,12 +961,55 @@ async function recordSignatureFailure(
   }
 }
 
+/** A verified charge of Drive's: taken once by its event, and stored once by its own id. */
+async function receiveCharge(
+  deps: ShippingDependencies,
+  context: CallContext,
+  event: DriveCharged,
+  now: Temporal.Instant,
+): Promise<Result<ReceiveWebhookOutcome, ReceiveWebhookFailure>> {
+  const { market } = context;
+  if (event.charge.amount.currency !== deps.policy.currency(market)) {
+    return err({ code: 'shipping.event-refused' });
+  }
+  const limits = await limitsOrUnreadable(deps, context);
+  // The carrier sends it again.
+  if (limits === UNREADABLE) return err({ code: 'shipping.webhook-unavailable' });
+  const stored = await deps.unitOfWork.run<
+    { readonly outcome: ReceiveWebhookOutcome; readonly charges: readonly BookedCharge[] },
+    ReceiveWebhookFailure
+  >(market, async () => {
+    const booking = await deps.bookings.findChargeable(market, 'mondapac_drive', event.deliveryId);
+    if (booking === null) return err({ code: 'shipping.carrier-delivery-not-found' });
+    if (booking.sellerOrderId !== event.externalReference) {
+      return err({ code: 'shipping.event-refused' });
+    }
+    const taken = await deps.bookings.recordEvent(market, {
+      eventId: event.eventId,
+      carrier: 'mondapac_drive',
+      receivedAt: now,
+    });
+    if (taken === 'duplicate') return ok({ outcome: 'duplicate', charges: [] });
+    const charge = await storeCharge(deps, context, booking, event.charge, limits, now);
+    return ok({
+      outcome: charge.recorded ? 'applied' : 'unchanged',
+      charges: charge.charges,
+    });
+  });
+  if (!stored.ok) return stored;
+  if (event.total !== null && stored.value.outcome !== 'duplicate') {
+    warnOfTotal(context, event, event.total, stored.value.charges);
+  }
+  return ok(stored.value.outcome);
+}
+
 /**
  * `receive-carrier-webhook`: the signature is checked on the raw bytes (HMAC with timestamp,
  * within the replay window) before anything is read. A status event is taken once by its id
  * (`shipping.carrier_events`), in the same unit as the booking change and its event, so a
  * repeat changes nothing. Progress only moves forward (`advanceBooking`). A delay event goes the
- * same way and changes the delay only (`delayBooking`): never a status, and no event of ours.
+ * same way and changes the delay only (`delayBooking`): never a status, and no event of ours. A charge
+ * goes to `carrier-charge-flow`: it changes no booking, so one an admin replaced takes it too.
  */
 export async function receiveCarrierWebhook(
   deps: ShippingDependencies,
@@ -987,8 +1033,19 @@ export async function receiveCarrierWebhook(
   const parsed = parseDriveWebhook(input.payload, now);
   if (parsed.kind === 'invalid') return err({ code: 'validation.failed' });
   if (parsed.kind === 'other') return ok('ignored');
+  if (parsed.kind === 'unknown-charge') {
+    logger.warn({
+      msg: 'shipping.carrier-charge-unknown-kind',
+      fleet: 'mondapac_drive',
+      carrierReference: parsed.deliveryId,
+      marketId: market.marketId,
+      correlationId: context.correlationId,
+    });
+    return ok('ignored');
+  }
   const event = parsed.event;
   if (event.marketId !== market.marketId) return err({ code: 'shipping.event-refused' });
+  if (parsed.kind === 'charged') return receiveCharge(deps, context, parsed.event, now);
   const sellerOrderId = event.externalReference as Id<'SellerOrder'>;
 
   return deps.unitOfWork.run<ReceiveWebhookOutcome, ReceiveWebhookFailure>(market, async () => {

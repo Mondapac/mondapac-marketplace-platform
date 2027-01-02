@@ -371,6 +371,8 @@ export async function listDeliveryCosts(
           capMinor: null,
           overCap: false,
           feesPaid: null,
+          chargedPrice: null,
+          chargedOther: null,
         })
       : null;
   return ok({

@@ -39,6 +39,8 @@ export class FacadeDeliveryCostReader implements DeliveryCostReader {
         capMinor: value.capMinor,
         overCap: value.overCap,
         feesPaid: value.feesPaid,
+        chargedPrice: value.chargedPrice,
+        chargedOther: value.chargedOther,
       });
     }
     return { available: true, costs };

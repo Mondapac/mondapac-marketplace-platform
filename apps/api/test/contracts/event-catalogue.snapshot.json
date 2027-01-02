@@ -1757,6 +1757,15 @@
     }
   },
   {
+    "type": "shipping.delivery-charged-over-cap.v1",
+    "aggregateType": "carrier-charge",
+    "fields": {
+      "orderId": "id",
+      "sellerOrderId": "id",
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "shipping.delivery-fallback-over-cap.v1",
     "aggregateType": "seller-order",
     "fields": {

@@ -10,10 +10,12 @@
 // delivery's status after the change; a change to DELIVERED also carries `proof`
 // (`{ method: "pin" | "photo" | null, deliveredAt, attempt, temperatureCelsius | null }`).
 // `delivery.delayed` carries `dueAt`, `estimatedArrivalAt` and `lateMinutes` instead; its status
-// `DELAYED` is not a status of the delivery and is not read. Pure: the signature is checked on the
+// `DELAYED` is not a status of the delivery and is not read. `delivery.fee-line-recorded` carries one
+// `feeLine` and the delivery's total after it (`deliveryTotal`), and no status. Pure: the signature is checked on the
 // raw bytes before this runs. Nothing else of the body is read.
 
 import { Temporal } from '@mondapac/shared-kernel';
+import { CARRIER_CHARGE_KINDS, type CarrierCharge, type ReportedCharge } from './carrier-charge';
 import { PROOF_METHODS, type DeliveryDelay, type HandoverProof } from './delivery-delay';
 import type { FleetDeliveryStatus } from './fleet';
 
@@ -26,6 +28,9 @@ export const DRIVE_DELIVERY_EVENTS: readonly string[] = [
 
 /** The webhook type of a delivery predicted late. Drive sends it only to a subscription naming it. */
 export const DRIVE_DELAY_EVENT = 'delivery.delayed';
+
+/** The webhook type of one charge Drive recorded. Drive sends it only to a subscription naming it. */
+export const DRIVE_CHARGE_EVENT = 'delivery.fee-line-recorded';
 
 interface DriveDeliveryEvent {
   readonly eventId: string;
@@ -48,9 +53,18 @@ export interface DriveDelayed extends DriveDeliveryEvent {
   readonly delay: DeliveryDelay;
 }
 
+export interface DriveCharged extends DriveDeliveryEvent {
+  readonly charge: CarrierCharge;
+  /** What Drive says the delivery costs up to this line; null when it cannot be read. */
+  readonly total: { readonly minor: bigint; readonly lines: number } | null;
+}
+
 export type ParsedDriveWebhook =
   | { readonly kind: 'delivery'; readonly event: DriveStatusChanged }
   | { readonly kind: 'delayed'; readonly event: DriveDelayed }
+  | { readonly kind: 'charged'; readonly event: DriveCharged }
+  /** A charge of a kind this version does not know: acknowledged, and told to an operator. */
+  | { readonly kind: 'unknown-charge'; readonly deliveryId: string }
   /** Another event type: acknowledged and dropped. */
   | { readonly kind: 'other' }
   | { readonly kind: 'invalid' };
@@ -122,6 +136,75 @@ function proofOf(value: unknown, now: Temporal.Instant): DriveProof | null {
   };
 }
 
+/** Drive's signed amounts: minor units as decimal text. */
+const SIGNED = /^(0|-?[1-9][0-9]{0,15})$/;
+const CURRENCY = /^[A-Z]{3}$/;
+const CHARGE_KIND = /^[a-z][a-z-]{0,39}$/;
+
+const signed = (value: unknown): bigint | null =>
+  typeof value === 'string' && SIGNED.test(value) ? BigInt(value) : null;
+
+/**
+ * One of Drive's fee lines. Only a credit is below zero, and the tax is a part of the amount with its
+ * sign. `unknown-kind`: a well-formed line of a kind that came later than this version.
+ */
+function chargeOf(value: unknown, now: Temporal.Instant): CarrierCharge | 'unknown-kind' | null {
+  if (!isObject(value) || typeof value.id !== 'string' || !UUID.test(value.id)) return null;
+  const amount = signed(value.amount);
+  const tax = signed(value.tax);
+  const occurredAt = instant(value.occurredAt, now);
+  const recordedAt = instant(value.recordedAt, now);
+  const { currency, kind: told } = value;
+  if (
+    amount === null ||
+    tax === null ||
+    occurredAt === null ||
+    recordedAt === null ||
+    typeof currency !== 'string' ||
+    !CURRENCY.test(currency) ||
+    typeof told !== 'string' ||
+    !CHARGE_KIND.test(told)
+  ) {
+    return null;
+  }
+  const kind = CARRIER_CHARGE_KINDS.find((known) => known === told);
+  if (kind === undefined) return 'unknown-kind';
+  const fits =
+    kind === 'credit'
+      ? amount <= 0n && tax <= 0n && tax >= amount
+      : amount >= 0n && tax >= 0n && tax <= amount;
+  if (!fits) return null;
+  return {
+    externalRef: value.id,
+    kind,
+    amount: { amount, currency },
+    tax: { amount: tax, currency },
+    capped: value.capped === true,
+    occurredAt,
+    recordedAt,
+  };
+}
+
+/** One line of `GET /billing/fee-lines`: a fee line with the delivery it is for. */
+export function parseDriveFeeLine(
+  value: unknown,
+  now: Temporal.Instant,
+): ReportedCharge | 'unknown-kind' | null {
+  const charge = chargeOf(value, now);
+  if (charge === null || charge === 'unknown-kind') return charge;
+  const { deliveryId, externalReference } = value as Record<string, unknown>;
+  if (typeof deliveryId !== 'string' || !UUID.test(deliveryId)) return null;
+  if (typeof externalReference !== 'string' || !UUID.test(externalReference)) return null;
+  return { ...charge, deliveryId, externalReference };
+}
+
+/** Drive's total after a line; null when absent, malformed or in another currency. */
+function totalOf(value: unknown, currency: string): DriveCharged['total'] {
+  if (!isObject(value) || value.currency !== currency) return null;
+  const minor = signed(value.amount);
+  return minor === null || !wholeIn(value.lines, 1, 100_000) ? null : { minor, lines: value.lines };
+}
+
 /**
  * Reads a signed webhook body. Ids must be lower-case UUIDs; the status an upper-case code. An event
  * stamped later than `now` counts as told now, so a wrong clock cannot shut out the later ones.
@@ -133,7 +216,8 @@ export function parseDriveWebhook(payload: Uint8Array, now: Temporal.Instant): P
   }
   if (typeof body.type !== 'string' || !TYPE.test(body.type)) return { kind: 'invalid' };
   const delayed = body.type === DRIVE_DELAY_EVENT;
-  if (!delayed && !DRIVE_DELIVERY_EVENTS.includes(body.type)) return { kind: 'other' };
+  const charged = body.type === DRIVE_CHARGE_EVENT;
+  if (!delayed && !charged && !DRIVE_DELIVERY_EVENTS.includes(body.type)) return { kind: 'other' };
   const data = body.data;
   if (
     typeof body.marketId !== 'string' ||
@@ -152,6 +236,17 @@ export function parseDriveWebhook(payload: Uint8Array, now: Temporal.Instant): P
     deliveryId: data.deliveryId,
     externalReference: data.externalReference,
   };
+  if (charged) {
+    const charge = chargeOf(data.feeLine, now);
+    if (charge === null) return { kind: 'invalid' };
+    if (charge === 'unknown-kind') {
+      return { kind: 'unknown-charge', deliveryId: data.deliveryId };
+    }
+    return {
+      kind: 'charged',
+      event: { ...about, charge, total: totalOf(data.deliveryTotal, charge.amount.currency) },
+    };
+  }
   if (delayed) {
     const dueAt = instant(data.dueAt, now);
     const estimatedArrivalAt = instant(data.estimatedArrivalAt, now);

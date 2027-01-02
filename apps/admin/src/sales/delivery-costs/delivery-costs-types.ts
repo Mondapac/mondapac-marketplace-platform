@@ -78,6 +78,9 @@ export const STAGES = [
 /** The reasons a row has no courier cost and no result, each with its own words. */
 export const NO_RESULT_STATUSES = ['waiting', 'not-counted', 'unknown', NOT_RECORDED] as const;
 
+/** Where a courier price comes from, each with its own words. */
+export const PRICE_SOURCES = ['invoice', 'fleet', 'booked', 'quote'] as const;
+
 /** The row actions the API names; one it does not know is ignored. */
 export const ROW_ACTIONS = ['view-order'] as const;
 
@@ -100,7 +103,9 @@ export interface DeliveryCosts {
   readonly creditedByMistake: Money;
   /** The price that counts: billed on a confirmed courier invoice, else the estimate. */
   readonly courierPrice: Money | null;
-  /** Adjustments and a replaced courier on confirmed invoices; negative is money back. */
+  /** Where that price comes from; absent or null when it is not recorded. */
+  readonly priceSource?: string | null;
+  /** Adjustments, credits and a replaced courier, as invoiced or charged; negative is money back. */
   readonly otherInvoiceCharges: Money;
   /** The price, the fees and the other charges. Null: not known, never zero. */
   readonly courierCost: Money | null;

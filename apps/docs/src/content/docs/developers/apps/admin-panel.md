@@ -1,7 +1,7 @@
 ---
 title: Admin panel
 description: "The folder apps/admin: how a screen is built, and how to add one."
-reviewed: 2026-12-30
+reviewed: 2027-01-01
 sources:
   - apps/admin/src/nav.ts
   - apps/admin/src/server/bff.ts
