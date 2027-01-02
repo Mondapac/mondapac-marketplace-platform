@@ -494,13 +494,15 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
             ],
           ],
         ]);
-      expect(await lot('promo', 100n, 101n, '2027-01-01T00:00:00Z')).toBe(CHECK);
-      expect(await lot('promo', 100n, -1n, '2027-01-01T00:00:00Z')).toBe(CHECK);
-      expect(await lot('promo', 0n, 0n, '2027-01-01T00:00:00Z')).toBe(CHECK);
+      // The row is written at the database's now(), so the expiry is counted from the real time.
+      const later = Temporal.Now.instant().add({ hours: 24 }).toString();
+      expect(await lot('promo', 100n, 101n, later)).toBe(CHECK);
+      expect(await lot('promo', 100n, -1n, later)).toBe(CHECK);
+      expect(await lot('promo', 0n, 0n, later)).toBe(CHECK);
       expect(await lot('promo', 100n, 100n, null)).toBe(CHECK);
-      expect(await lot('refund', 100n, 100n, '2027-01-01T00:00:00Z')).toBe(CHECK);
+      expect(await lot('refund', 100n, 100n, later)).toBe(CHECK);
       expect(await lot('gift', 100n, 100n, null)).toBe(CHECK);
-      expect(await lot('promo', 100n, 100n, '2027-01-01T00:00:00Z')).toBe('allowed');
+      expect(await lot('promo', 100n, 100n, later)).toBe('allowed');
       // Credit and holds expire after they are created (N10).
       expect(await lot('promo', 100n, 100n, '2020-01-01T00:00:00Z')).toBe(CHECK);
       const hold = (expires: string) =>

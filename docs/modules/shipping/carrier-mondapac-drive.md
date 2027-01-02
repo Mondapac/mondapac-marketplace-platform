@@ -19,8 +19,8 @@ can serve (`no-carrier`) or Drive refuses, shipping answers `no-carrier` or `ref
 sets `delivery_attention = 'no-carrier'` on the seller order (a "needs platform attention" state
 for an admin); there is no `seller_managed` fallback any more. `ordering` asks the
 `DeliveryMethodPolicy` port which methods a seller order may use (all four today; the platform and
-per-seller settings plug in there). Drive receives the window as `scheduledWindow` (assumed field,
-to be confirmed against Drive's API).
+per-seller settings plug in there). Drive receives the window as `window`
+(`{ start, end }`; its booking schema is strict and refuses any other name).
 
 ## Flow
 
@@ -104,7 +104,9 @@ margin. The seller flat fee is removed.
 - Client: a timeout per attempt (the whole call at most 6 s); retries with backoff (`backoffMs * 2^(n-1)`) on a 5xx, a 429 (not on a quote, which is then no quote at once), a timeout
   or a network fault, never on a 4xx; redirects refused; a circuit breaker per Market, endpoint and kind of call (book, cancel, quote), so failing
   quotes never stop bookings.
-  Only the delivery id and status are read from an answer; the echoed stops are dropped.
+  Only the delivery id, status, `trackingUrl` and price (`quote.total`) are read from an answer; the
+  echoed stops are dropped. Drive prices a booking from the full addresses, so that price may differ
+  from the checkout's quote; today it is used when Drive replaced the fleet the buyer was charged for.
 
 ## Webhook
 
@@ -238,8 +240,8 @@ others (`CarrierGateway`: `fleet`, `capabilities(market)`, `book`, `quote`, `can
   matches `^[A-Za-z0-9][A-Za-z0-9_.-]{0,59}$`, so a leading `-` is refused too), `updatedAt` (when the platform recorded the last change of
   progress or status, not the carrier's event time; a poll that changes nothing leaves it) and
   `proofOfDelivery` (from `pod_recorded_at`).
-- **Assumed Drive fields** (not in Drive's contract yet; read when present, ignored otherwise):
-  `GET /delivery/deliveries/:id` for `status()`, and `etaMinutes`, `expiresAt` and `trackingUrl`
+- `GET /delivery/deliveries/:id` answers the delivery as a booking does, for `status()`.
+- **Assumed Drive fields** (not in Drive's contract yet; read when present, ignored otherwise): `etaMinutes`, `expiresAt` and `trackingUrl`
   in answers. The Drive quote request is unchanged (postcode only).
 - **Not here:** admin cut-off, window, margin and enabled-methods settings (package 4) and the
   checkout quote wiring (package 5). `shippingFees` still quotes Drive only.

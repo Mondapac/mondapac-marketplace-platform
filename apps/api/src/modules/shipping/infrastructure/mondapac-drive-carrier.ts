@@ -66,12 +66,20 @@ const stopBody = (stop: CarrierStop) => ({
   ...(stop.notes === null ? {} : { notes: stop.notes }),
 });
 
-/** Drive's quote answer as its total, estimate and expiry; every other field is dropped. */
-function quoteOf(body: unknown): CarrierQuote | null {
-  if (!isObject(body) || !isObject(body.total)) return null;
-  const { amount, currency } = body.total;
+/** An amount of Drive's (`{ amount, currency }`), or null when it is not one. */
+function moneyOf(value: unknown): CarrierQuote['price'] | null {
+  if (!isObject(value)) return null;
+  const { amount, currency } = value;
   if (typeof amount !== 'string' || !AMOUNT.test(amount)) return null;
   if (typeof currency !== 'string' || !CURRENCY.test(currency)) return null;
+  return { amount: BigInt(amount), currency };
+}
+
+/** Drive's quote answer as its total, estimate and expiry; every other field is dropped. */
+function quoteOf(body: unknown): CarrierQuote | null {
+  if (!isObject(body)) return null;
+  const price = moneyOf(body.total);
+  if (price === null) return null;
   const eta = body.etaMinutes;
   const expires = typeof body.expiresAt === 'string' ? body.expiresAt : null;
   let expiresAt: Temporal.Instant | null = null;
@@ -83,7 +91,7 @@ function quoteOf(body: unknown): CarrierQuote | null {
     }
   }
   return {
-    price: { amount: BigInt(amount), currency },
+    price,
     etaMinutes:
       typeof eta === 'number' && Number.isInteger(eta) && eta >= 0 && eta <= 10_080 ? eta : null,
     expiresAt,
@@ -91,8 +99,10 @@ function quoteOf(body: unknown): CarrierQuote | null {
 }
 
 /**
- * Drive's answer as a delivery id and status. Only those two fields are read: the answer also
- * echoes both stops, which never leave this function. An answer for another reference is not one.
+ * Drive's answer as a delivery id, its status, its link and the price it was booked at
+ * (`quote.total`, priced from the full addresses, so it may differ from the checkout's quote). The
+ * answer also echoes both stops, which never leave this function. An answer for another reference
+ * is not one.
  */
 function deliveryOf(body: unknown, externalReference: string | null): CarrierBookingAnswer | null {
   if (!isObject(body)) return null;
@@ -105,6 +115,7 @@ function deliveryOf(body: unknown, externalReference: string | null): CarrierBoo
     carrierReference: id,
     carrierStatus: status,
     trackingUrl: link !== null && /^https:\/\/[^\s]{1,500}$/u.test(link) ? link : null,
+    price: isObject(body.quote) ? moneyOf(body.quote.total) : null,
   };
 }
 
@@ -157,7 +168,7 @@ export class MondapacDriveCarrier implements CarrierGateway {
         ...(request.window === null
           ? {}
           : {
-              scheduledWindow: {
+              window: {
                 start: request.window.start.toString(),
                 end: request.window.end.toString(),
               },
