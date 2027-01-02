@@ -1,0 +1,11 @@
+{
+  "id": "FE-20270101-drive-refusal-log-repeats",
+  "area": "orders",
+  "title": "محدود کردن تکرار لاگ رد درخواست در Drive",
+  "desc": "هر قیمت ردشده یک خط shipping.drive-refused می‌نویسد (drive-http-client.ts). با کلید نادرست، هر بار قیمت گرفتن در Checkout یک هشدار می‌سازد. پیشنهاد: تکرار هر بازار، نوع تماس و کد به یک بار در دقیقه محدود شود و correlation id به خط اضافه شود.",
+  "src": "PR 2774 (حسن)",
+  "date": "2027-01-01",
+  "trig": "پیش از روشن شدن Drive",
+  "prio": "پایین",
+  "status": "موکول"
+}

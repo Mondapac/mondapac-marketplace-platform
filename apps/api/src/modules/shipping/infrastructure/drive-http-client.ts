@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import type { CircuitBreaker, CircuitBreakerSettings } from './circuit-breaker';
@@ -43,6 +44,20 @@ export async function boundedJson(body: ReadableStream<Uint8Array> | null): Prom
   }
 }
 
+const logger = new Logger('DriveHttpClient');
+
+/** Drive's error codes: lower-case words with dots and hyphens (`quote.no-vehicle`). */
+const ERROR_CODE = /^[a-z][a-z-]{0,39}(\.[a-z][a-z-]{0,39}){1,2}$/;
+
+/** What Drive answers about the trip itself: nobody has to look at our side. */
+const TRIP_REFUSALS: readonly string[] = ['quote.', 'service-area.', 'schedule.', 'address.'];
+
+/** The `code` of Drive's error body, or `unknown`: nothing else of a body is ever logged. */
+function errorCodeOf(body: unknown): string {
+  const code = (body as { readonly code?: unknown } | null)?.code;
+  return typeof code === 'string' && ERROR_CODE.test(code) ? code : 'unknown';
+}
+
 /** Waits; injected so tests do not sleep. */
 export type Sleep = (milliseconds: number) => Promise<void>;
 
@@ -71,7 +86,8 @@ export type DriveCallFailure = 'unavailable' | 'refused' | 'unauthorized' | 'not
  * and the merchant API key as a bearer token. Each attempt has a timeout; a 5xx, a timeout or a network
  * fault is retried (a 429 too, except on a quote) with exponential backoff (every Drive call the marketplace makes is
  * idempotent), a 4xx never is. A circuit breaker per Market stops calls while Drive is down.
- * The key and Drive's answer bodies never reach a log or an error: a failure is a code.
+ * The key and Drive's answer bodies never reach a log or an error: a failure is a code, and a refusal is
+ * logged with Drive's own error code.
  */
 export class DriveHttpClient {
   constructor(
@@ -121,6 +137,7 @@ export class DriveHttpClient {
         // A 4xx is Drive's decision about the request, not a fault of Drive.
         this.breaker.succeeded(key);
         if (answer.status < 400) return ok({ status: answer.status, body: answer.body });
+        this.logRefusal(endpoint.marketId, call, answer.status, errorCodeOf(answer.body));
         // A refusal stands: Drive books once per reference and would have answered the first booking.
         if (answer.status !== 401 && answer.status !== 403) return err('refused');
         return err(mayBeBooked ? 'unavailable' : 'unauthorized');
@@ -134,6 +151,20 @@ export class DriveHttpClient {
       mayBeBooked ||= call === 'book' && !answer.throttled;
       await this.sleep(endpoint.backoffMs * 2 ** (attempt - 1));
     }
+  }
+
+  /**
+   * Why Drive refused, for an operator: the trip itself (too heavy, outside its area, no such
+   * address) or a delivery that moved on (409) is information; any other refusal says our request, key or permission is wrong.
+   */
+  private logRefusal(marketId: string, call: string, status: number, code: string): void {
+    const entry = { msg: 'shipping.drive-refused', call, status, code, marketId };
+    if (
+      status === 409 ||
+      (status === 422 && TRIP_REFUSALS.some((prefix) => code.startsWith(prefix)))
+    ) {
+      logger.log(entry);
+    } else logger.warn(entry);
   }
 
   private async once(
