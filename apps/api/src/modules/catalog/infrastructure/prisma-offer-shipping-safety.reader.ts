@@ -1,6 +1,7 @@
 import { isDangerousGoodsClass, isStorageTemperature } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import type { VariantShippingSize } from '../contracts/catalog.facade';
 import type {
   OfferShippingSafety,
   OfferShippingSafetyReader,
@@ -8,7 +9,7 @@ import type {
 
 /**
  * {@link OfferShippingSafetyReader}: the Offers by `(market_id, id)`, their products' PUBLISHED
- * revision, then that revision's storage temperature and dangerous-goods class. Three statements,
+ * revision, then that revision's storage temperature and dangerous-goods class and the sizes of its variants. Four statements,
  * no join, every one scoped by `market_id` (as `offerTaxCategories`).
  */
 export class PrismaOfferShippingSafetyReader implements OfferShippingSafetyReader {
@@ -43,6 +44,28 @@ export class PrismaOfferShippingSafetyReader implements OfferShippingSafetyReade
       where: { marketId: market.marketId, id: { in: [...new Set(revisionOf.values())] } },
       select: { id: true, storageTemperature: true, dangerousGoods: true },
     });
+    const variants = await tx.catalogProductRevisionVariant.findMany({
+      where: { marketId: market.marketId, revisionId: { in: revisions.map((row) => row.id) } },
+      select: {
+        revisionId: true,
+        variantId: true,
+        shippingWeightGrams: true,
+        shippingLengthMm: true,
+        shippingWidthMm: true,
+        shippingHeightMm: true,
+      },
+    });
+    const sizesOf = new Map<string, Map<Id<'Variant'>, VariantShippingSize>>();
+    for (const row of variants) {
+      const sizes = sizesOf.get(row.revisionId) ?? new Map<Id<'Variant'>, VariantShippingSize>();
+      const { shippingLengthMm: length, shippingWidthMm: width, shippingHeightMm: height } = row;
+      sizes.set(row.variantId as Id<'Variant'>, {
+        weightGrams: row.shippingWeightGrams,
+        sizeMm:
+          length === null || width === null || height === null ? null : { length, width, height },
+      });
+      sizesOf.set(row.revisionId, sizes);
+    }
     const fieldsOf = new Map<string, OfferShippingSafety>(
       revisions.map((row) => [
         row.id,
@@ -51,6 +74,7 @@ export class PrismaOfferShippingSafetyReader implements OfferShippingSafetyReade
             ? row.storageTemperature
             : null,
           dangerousGoods: isDangerousGoodsClass(row.dangerousGoods) ? row.dangerousGoods : null,
+          variants: sizesOf.get(row.id) ?? new Map<Id<'Variant'>, VariantShippingSize>(),
         },
       ]),
     );

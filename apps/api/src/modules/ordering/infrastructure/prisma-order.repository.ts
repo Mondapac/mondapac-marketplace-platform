@@ -1,6 +1,8 @@
+import { Logger } from '@nestjs/common';
 import type { PlatformDiscountTax } from '../domain/discounts';
 import { money, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, MarketId } from '@mondapac/shared-kernel';
+import { parseStoredParcel } from '../../shipping';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
   PaymentClaim,
@@ -54,6 +56,17 @@ import {
 } from '../domain/paid-goods';
 import type { LossReasonCode } from '../domain/reason-codes';
 import type { RefundReason } from '../domain/refund';
+
+const logger = new Logger('OrderRepository');
+
+/** The stored parcel; one that cannot be read is logged, and the Market's default is booked. */
+function storedParcel(sellerOrderId: string, raw: unknown): ReturnType<typeof parseStoredParcel> {
+  const parcel = parseStoredParcel(raw);
+  if (parcel === null && raw !== null) {
+    logger.error({ msg: 'ordering.delivery-parcel-unreadable', sellerOrderId });
+  }
+  return parcel;
+}
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
@@ -134,6 +147,7 @@ interface OrderRow {
     readonly deliveryMarginAmount: bigint | null;
     readonly deliveryQuotedAt: Date | null;
     readonly deliveryQuoteExpiresAt: Date | null;
+    readonly deliveryParcel: unknown;
     readonly buyerFirstOrder: boolean | null;
     readonly buyerFirstWithSeller: boolean | null;
   }[];
@@ -222,6 +236,7 @@ const toSellerOrder = (s: SellerOrderRow): SellerOrder => ({
           marginAmount: s.deliveryMarginAmount,
           quotedAt: toInstant(s.deliveryQuotedAt),
           expiresAt: toInstant(s.deliveryQuoteExpiresAt),
+          parcel: storedParcel(s.id, s.deliveryParcel),
         },
   // The CHECK holds both or neither.
   buyerFirst:
@@ -502,6 +517,14 @@ export class PrismaOrderRepository implements OrderRepository {
         deliveryMarginAmount: s.deliveryQuote?.marginAmount ?? null,
         deliveryQuotedAt: s.deliveryQuote === null ? null : toDate(s.deliveryQuote.quotedAt),
         deliveryQuoteExpiresAt: s.deliveryQuote === null ? null : toDate(s.deliveryQuote.expiresAt),
+        ...(s.deliveryQuote === null || s.deliveryQuote.parcel === null
+          ? {}
+          : {
+              deliveryParcel: {
+                ...s.deliveryQuote.parcel,
+                classes: [...s.deliveryQuote.parcel.classes],
+              },
+            }),
       })),
     });
     await tx.orderingOrderLine.createMany({

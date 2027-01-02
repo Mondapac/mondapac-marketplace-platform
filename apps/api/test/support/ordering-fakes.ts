@@ -2082,9 +2082,12 @@ export class FakeShipping implements ShippingFacade {
     readonly dropoff: QuoteDropoff;
     readonly itemCount: number;
     readonly declaredValueMinor: number;
+    readonly goods: QuoteSeller['goods'];
   }[] = [];
   quoteRequests: { readonly sellers: readonly QuoteSeller[]; readonly dropoff: QuoteDropoff }[] =
     [];
+  /** The parcel shipping priced. */
+  parcel: QuotedDelivery['parcel'] = null;
   private quoteSeq = 0;
   private quoteOf(sellerId: string, total: Money): QuotedDelivery {
     const margin = this.margins.get(sellerId) ?? 0n;
@@ -2096,6 +2099,7 @@ export class FakeShipping implements ShippingFacade {
       quote: { amount: total.amount - margin, currency: total.currency },
       margin: { amount: margin, currency: total.currency },
       total,
+      parcel: this.parcel,
       etaMinutes: 45,
       quotedAt: Temporal.Instant.from('2026-01-01T00:00:00Z'),
       validUntil: Temporal.Instant.from('2026-01-01T00:10:00Z'),
@@ -2158,6 +2162,7 @@ export class FakeShipping implements ShippingFacade {
       dropoff: request.dropoff,
       itemCount: seller.itemCount,
       declaredValueMinor: seller.declaredValueMinor,
+      goods: seller.goods,
     });
     if (this.down) return Promise.resolve(err({ code: 'shipping.unavailable' }));
     if (request.quoteId !== null && this.unknownQuoteIds.has(request.quoteId)) {

@@ -434,6 +434,19 @@ export interface CatalogValidationFailed {
 export interface OfferShippingSafety {
   readonly storageTemperature: StorageTemperature | null;
   readonly dangerousGoods: DangerousGoodsClass | null;
+  /** The shipping weight and packed size of each variant the published revision carries. */
+  readonly variants: ReadonlyMap<Id<'Variant'>, VariantShippingSize>;
+}
+
+/** What one packed item of a variant weighs and measures; null: not entered. */
+export interface VariantShippingSize {
+  readonly weightGrams: number | null;
+  /** In millimetres; null unless all three sides were entered. */
+  readonly sizeMm: {
+    readonly length: number;
+    readonly width: number;
+    readonly height: number;
+  } | null;
 }
 
 export interface CatalogBatchTooLarge {
@@ -524,7 +537,8 @@ export interface CatalogFacade {
   >;
 
   /**
-   * The shipping and safety fields (storage temperature, dangerous-goods class; core group plan,
+   * The shipping and safety fields (storage temperature, dangerous-goods class, the weight and size
+   * of each variant; core group plan,
    * phase 1) of the PUBLISHED revision of each requested Offer's product, at most 200 ids. Rule
    * `anonymous` (public product content). A field is null when the published revision predates it
    * or (dangerous goods) was left empty. An Offer that is unknown, of another Market, deleted or

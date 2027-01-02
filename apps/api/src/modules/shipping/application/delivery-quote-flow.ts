@@ -16,6 +16,13 @@ import {
   type QuoteScope,
   type SellerDeliveryQuotes,
 } from '../domain/delivery-quote';
+import {
+  parcelOfGoods,
+  parseDeliveryGoods,
+  sameParcel,
+  type DeliveryGoods,
+  type DeliveryParcel,
+} from '../domain/delivery-parcel';
 import type { DeliverySettings } from '../domain/delivery-settings';
 import { isDeliveryMethod } from '../domain/delivery-methods';
 import type { FleetNeed, FleetCode } from '../domain/fleet';
@@ -111,6 +118,8 @@ export interface QuoteSellerInput {
   readonly sellerId: Id<'Seller'>;
   readonly itemCount: number;
   readonly declaredValueMinor: number;
+  /** What the catalog says about each line; empty: nothing is known (the Market's defaults). */
+  readonly goods: readonly DeliveryGoods[];
 }
 
 function sellersOf(raw: unknown): Result<QuoteSellerInput[], Field[]> {
@@ -135,10 +144,13 @@ function sellersOf(raw: unknown): Result<QuoteSellerInput[], Field[]> {
     if (!Number.isSafeInteger(declared) || (declared as number) < 0) {
       fields.push({ path: `sellers.${index}.declaredValueMinor`, code: 'range' });
     }
+    const goods = entry.goods === undefined ? [] : parseDeliveryGoods(entry.goods);
+    if (goods === null) fields.push({ path: `sellers.${index}.goods`, code: 'format' });
     sellers.push({
       sellerId: ids.value[index]!,
       itemCount: itemCount as number,
       declaredValueMinor: declared as number,
+      goods: goods ?? [],
     });
   });
   return fields.length > 0 ? err(fields) : ok(sellers);
@@ -152,18 +164,24 @@ interface AskContext {
   readonly now: Temporal.Instant;
 }
 
-/** The parcel of a quote: the Market's defaults, the seller order's item count and value. */
-function parcelOf(
+/** The parcel of a seller's goods, with the Market's defaults for what they do not say. */
+const goodsParcelOf = (
   deps: ShippingDependencies,
   context: CallContext,
+  seller: QuoteSellerInput,
+): DeliveryParcel =>
+  parcelOfGoods(seller.goods, deps.carrierPolicy.parcelDefaults(context.market), seller);
+
+/** What a fleet is told of the parcel: its size and temperature, the item count and the value. */
+function carrierParcelOf(
   ask: AskContext,
   seller: QuoteSellerInput,
+  goods: DeliveryParcel,
 ): CarrierParcel {
-  const defaults = deps.carrierPolicy.parcelDefaults(context.market);
   return {
-    weightGrams: defaults.weightGrams,
-    volumeLitres: defaults.volumeLitres,
-    temperature: defaults.temperature,
+    weightGrams: goods.weightGrams,
+    volumeLitres: goods.volumeLitres,
+    temperature: goods.temperature,
     itemCount: seller.itemCount,
     declaredValue: money(BigInt(seller.declaredValueMinor), ask.currency),
   };
@@ -185,7 +203,8 @@ async function askFleets(
 ): Promise<DeliveryQuote | 'no-fleet' | 'failed'> {
   if (limits === UNREADABLE) return 'failed';
   const { market } = context;
-  const parcel = parcelOf(deps, context, ask, seller);
+  const goods = goodsParcelOf(deps, context, seller);
+  const parcel = carrierParcelOf(ask, seller, goods);
   const pickupArea = await serviceAreaOrUnreadable(deps, context, pickupPostcode);
   const dropoffArea = await serviceAreaOrUnreadable(deps, context, ask.dropoff.postcode);
   if (pickupArea === UNREADABLE || dropoffArea === UNREADABLE) return 'failed';
@@ -193,10 +212,10 @@ async function askFleets(
     method,
     hasWindow: method === 'scheduled',
     temperature: parcel.temperature,
-    heaviestItemGrams: parcel.weightGrams,
+    heaviestItemGrams: goods.heaviestItemGrams,
     itemCount: parcel.itemCount,
     declaredValue: parcel.declaredValue,
-    classes: [],
+    classes: goods.classes,
     pickupArea,
     dropoffArea,
   };
@@ -272,6 +291,7 @@ async function askFleets(
       },
       fleet,
       priced,
+      parcel: goods,
       etaMinutes: answer.etaMinutes,
       fleetExpiresAt: answer.expiresAt,
       now: ask.now,
@@ -285,20 +305,25 @@ async function askFleets(
 const stillOffered = (deps: ShippingDependencies, { market }: CallContext, quote: DeliveryQuote) =>
   (deps.fleets.get(quote.fleet)?.capabilities(market) ?? null) !== null;
 
-/** The stored quotes still fresh for each (seller, method) of the request. */
+/** The stored quotes still fresh for each (seller, method) of the request, for the same parcel. */
 async function freshQuotes(
   deps: ShippingDependencies,
   context: CallContext,
   ask: AskContext,
-  scopes: readonly QuoteScope[],
+  scopes: readonly { readonly scope: QuoteScope; readonly parcel: DeliveryParcel }[],
 ): Promise<Result<ReadonlyMap<string, DeliveryQuote>, DeliveryQuoteFailure>> {
   const found = await deps.unitOfWork.run<ReadonlyMap<string, DeliveryQuote>, DeliveryQuoteFailure>(
     context.market,
     async () => {
       const quotes = new Map<string, DeliveryQuote>();
-      for (const scope of scopes) {
+      for (const { scope, parcel } of scopes) {
         const quote = await deps.quotes.findFresh(context.market, scope, ask.now);
-        if (quote !== null && stillOffered(deps, context, quote))
+        // Another basket is another parcel: its price is asked again.
+        if (
+          quote !== null &&
+          sameParcel(quote.parcel, parcel) &&
+          stillOffered(deps, context, quote)
+        )
           quotes.set(`${scope.sellerId}/${scope.method}`, quote);
       }
       return ok(quotes);
@@ -377,11 +402,14 @@ export async function quoteDeliveries(
       availability.methods.some((entry) => entry.method === method && entry.available),
     ).map((method) => ({ seller, method, pickupPostcode }));
   });
-  const scopes = wanted.map(({ seller, method }): QuoteScope => ({
-    accountId,
-    sellerId: seller.sellerId,
-    method,
-    dropoffPostcode: dropoff.postcode,
+  const scopes = wanted.map(({ seller, method }) => ({
+    scope: {
+      accountId,
+      sellerId: seller.sellerId,
+      method,
+      dropoffPostcode: dropoff.postcode,
+    },
+    parcel: goodsParcelOf(deps, context, seller),
   }));
   const fresh = await freshQuotes(deps, context, ask, scopes);
   if (!fresh.ok) return fresh;
@@ -491,6 +519,7 @@ export async function chargeDelivery(
     method,
     dropoffPostcode: dropoff.postcode,
   };
+  const parcel = goodsParcelOf(deps, context, seller);
   const now = deps.clock.now();
 
   let seen: DeliveryQuote | null = null;
@@ -506,7 +535,13 @@ export async function chargeDelivery(
       return err({ code: 'shipping.quote-not-found' });
     }
     seen = found.value;
-    if (isFresh(seen, now) && stillOffered(deps, context, seen)) return ok(toQuotedDelivery(seen));
+    if (
+      isFresh(seen, now) &&
+      sameParcel(seen.parcel, parcel) &&
+      stillOffered(deps, context, seen)
+    ) {
+      return ok(toQuotedDelivery(seen));
+    }
   }
 
   const read = await readAvailability(deps, context, [seller.sellerId]);
@@ -518,7 +553,7 @@ export async function chargeDelivery(
     currency: deps.policy.currency(context.market),
     now,
   };
-  const current = await freshQuotes(deps, context, ask, [scope]);
+  const current = await freshQuotes(deps, context, ask, [{ scope, parcel }]);
   if (!current.ok) return current;
   let quote = current.value.get(`${seller.sellerId}/${method}`) ?? null;
   if (quote === null) {

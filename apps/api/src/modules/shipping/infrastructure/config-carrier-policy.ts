@@ -8,6 +8,7 @@ import type {
   ParcelDefaults,
   RealTimeCarrierSettings,
 } from '../application/ports/carrier-policy';
+import { HAZARDOUS_CLASS } from '../domain/delivery-parcel';
 import type { FleetCapabilities, FleetCode } from '../domain/fleet';
 import type { CourierKeysOf } from './courier-keys';
 import { capabilitiesOf, type FleetEntry } from './fleet-config';
@@ -67,7 +68,7 @@ export class ConfigCarrierPolicy implements CarrierPolicy {
    * What Mondapac Drive declares for the Market, or null without `realTimeCarrier`
    * settings, key or webhook secret. An explicit `shipping.fleets.mondapac_drive` entry
    * refines the declaration; without one, the legacy
-   * `realTimeCarrier` declares every method over its service areas and its parcel temperature.
+   * `realTimeCarrier` declares every method over its service areas and its temperatures.
    */
   driveCapabilities(marketId: MarketId): FleetCapabilities | null {
     const legacy = this.config(marketId);
@@ -85,11 +86,12 @@ export class ConfigCarrierPolicy implements CarrierPolicy {
         serviceAreas: [...legacy.serviceAreas],
         outsideCityAreasOnly: false,
         methods: ['instant', 'same_day', 'scheduled'],
-        temperatures: [legacy.parcel.temperature],
+        temperatures: [...(legacy.temperatures ?? [legacy.parcel.temperature])],
         maxItemWeightGrams: null,
         maxItems: null,
         maxOrderValueMinor: null,
-        prohibitedClasses: [],
+        // Drive's contract has no field that tells the courier about dangerous goods.
+        prohibitedClasses: [HAZARDOUS_CLASS],
       },
       currency,
       adapter,

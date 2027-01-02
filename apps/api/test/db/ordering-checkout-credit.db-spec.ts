@@ -81,7 +81,11 @@ import {
   testReference,
 } from '../support/ordering-fakes';
 import { testOrderingPolicy } from '../support/ordering-policy';
-import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
+import {
+  FakeOrderGoods,
+  FakeOrderProducts,
+  FakePromotions,
+} from '../support/ordering-promotions-fakes';
 import { RecordingModuleOutbox } from '../support/recording-module-outbox';
 import { RecordingReview } from '../support/system-request-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
@@ -250,6 +254,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
+      goods: new FakeOrderGoods(),
       promotions: new FakePromotions(),
       outbox: {
         append: (_context, appended) => {

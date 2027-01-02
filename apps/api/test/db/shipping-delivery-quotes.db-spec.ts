@@ -90,6 +90,15 @@ describe.each(TEST_MARKETS)(
           margin: money(150n, currency),
           total: money(1150n, currency),
         },
+        parcel: {
+          weightGrams: 7400,
+          heaviestItemGrams: 2500,
+          volumeLitres: 24,
+          temperature: 'frozen',
+          classes: ['aerosol', 'hazardous-materials'],
+          itemCount: 3,
+          declaredValueMinor: 2099,
+        },
         etaMinutes: 40,
         fleetExpiresAt: null,
         now: at,
@@ -161,12 +170,13 @@ describe.each(TEST_MARKETS)(
           currency?: string;
           postcode?: string;
           validUntil?: string;
+          parcel?: string;
         }) =>
           attempt(
             `INSERT INTO shipping.delivery_quotes (id, market_id, tenant_id, account_id, seller_id,
              method, dropoff_postcode, fleet, quote_amount, margin_amount, total_amount, currency,
-             quoted_at, valid_until)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1000, 150, $9, $10, '2026-10-24T10:00:00Z', $11)`,
+             quoted_at, valid_until, parcel)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1000, 150, $9, $10, '2026-10-24T10:00:00Z', $11, $12)`,
             [
               ids.next(),
               market.marketId,
@@ -179,6 +189,7 @@ describe.each(TEST_MARKETS)(
               over.total ?? 1150,
               over.currency ?? currency,
               over.validUntil ?? '2026-10-24T10:10:00Z',
+              over.parcel ?? null,
             ],
           );
         expect(await insert({ method: 'pickup' })).toBe(CHECK);
@@ -186,6 +197,8 @@ describe.each(TEST_MARKETS)(
         expect(await insert({ total: 1000 })).toBe(CHECK);
         expect(await insert({ currency: 'aud' })).toBe(CHECK);
         expect(await insert({ postcode: '' })).toBe(CHECK);
+        expect(await insert({ parcel: '[]' })).toBe(CHECK);
+        expect(await insert({ parcel: 'null' })).toBe(CHECK);
         expect(await insert({ validUntil: '2026-10-24T10:00:00Z' })).toBe(CHECK);
         expect(await insert({})).toBe('allowed');
         // Written once; nothing changes after, and the application may only remove its own.

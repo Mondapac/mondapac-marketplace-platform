@@ -508,7 +508,9 @@ every seller ships as in SHP-01.
   the carrier only when its pickup and its drop-off each fall in one of them (AU
   `greater-brisbane`).
 - `parcel` (required): `weightGrams`, `volumeLitres` and `temperature` (`ambient`, `chilled`,
-  `frozen`) of every booking until offers carry their own sizes.
+  `frozen`) used for what the products of a basket do not state.
+- `temperatures` (optional): the temperature classes the carrier takes; only `parcel.temperature` when
+  absent (AU all three).
 - `mode` (required): `on_demand` or `scheduled`.
 - `timeoutMs`, `maxAttempts`, `backoffMs`, `circuitBreaker.failureThreshold` and
   `circuitBreaker.cooldownSeconds` (required): one attempt's timeout, attempts per call (a 5xx,

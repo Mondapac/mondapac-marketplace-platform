@@ -73,7 +73,7 @@ import {
   TEST_DELIVERY_ADDRESS,
 } from '../support/ordering-fakes';
 import { testOrderingPolicy } from '../support/ordering-policy';
-import { FakeOrderProducts } from '../support/ordering-promotions-fakes';
+import { FakeOrderGoods, FakeOrderProducts } from '../support/ordering-promotions-fakes';
 import { FakeUnitOfWork } from '../support/pricing-fakes';
 import {
   FakeInvitePoints,
@@ -253,6 +253,7 @@ describe.each(TEST_MARKETS)('a gift with purchase at checkout in market %s (db)'
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       platformDiscountTax: new FakePlatformDiscountTax(),
       products,
+      goods: new FakeOrderGoods(),
       promotions: new PromotionsFacadeImplementation(
         make(QuoteDiscounts),
         make(RedeemDiscounts),

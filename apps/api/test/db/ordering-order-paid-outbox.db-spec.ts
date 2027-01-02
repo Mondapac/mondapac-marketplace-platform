@@ -1,4 +1,8 @@
-import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
+import {
+  FakeOrderGoods,
+  FakeOrderProducts,
+  FakePromotions,
+} from '../support/ordering-promotions-fakes';
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -124,6 +128,7 @@ describe.each(TEST_MARKETS)(
         taxCategories: new FakeTaxCategories('taxable'),
         platformDiscountTax: new FakePlatformDiscountTax(),
         products: new FakeOrderProducts(),
+        goods: new FakeOrderGoods(),
         orderSources: new FakeOrderSources(),
         promotions: new FakePromotions(),
         outbox: new PrismaOutboxWriterFactory(

@@ -1,7 +1,11 @@
 import { MarketCommissionReader } from '../../src/modules/commission-payouts/application/market-commission-reader';
 import { PrismaCommissionDocumentRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-document.repository';
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
-import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
+import {
+  FakeOrderGoods,
+  FakeOrderProducts,
+  FakePromotions,
+} from '../support/ordering-promotions-fakes';
 import {
   testAreas,
   testAcceptance,
@@ -323,6 +327,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       taxCategories: new FakeTaxCategories('taxable'),
       platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
+      goods: new FakeOrderGoods(),
       orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
       outbox: { append: () => Promise.resolve() },
@@ -418,6 +423,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             fleet: 'mondapac_drive',
             quoteAmount: fee.amount - 50n,
             marginAmount: 50n,
+            parcel: null,
             quotedAt: T0,
             expiresAt: T0.add({ minutes: 15 }),
           }

@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type { DeliveryQuoteRepository } from '../application/ports/delivery-quote.repository';
 import type { CarrierMethod } from '../domain/booking-service';
 import type { DeliveryQuote, QuoteScope } from '../domain/delivery-quote';
+import { parseStoredParcel } from '../domain/delivery-parcel';
 import type { FleetCode } from '../domain/fleet';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -21,6 +22,7 @@ interface Row {
   readonly marginAmount: bigint;
   readonly totalAmount: bigint;
   readonly currency: string;
+  readonly parcel: unknown;
   readonly etaMinutes: number | null;
   readonly quotedAt: Date;
   readonly fleetExpiresAt: Date | null;
@@ -38,6 +40,7 @@ const toQuote = (row: Row): DeliveryQuote => ({
   quote: money(row.quoteAmount, row.currency),
   margin: money(row.marginAmount, row.currency),
   total: money(row.totalAmount, row.currency),
+  parcel: parseStoredParcel(row.parcel),
   etaMinutes: row.etaMinutes,
   quotedAt: toInstant(row.quotedAt),
   fleetExpiresAt: row.fleetExpiresAt === null ? null : toInstant(row.fleetExpiresAt),
@@ -63,6 +66,9 @@ export class PrismaDeliveryQuoteRepository implements DeliveryQuoteRepository {
         marginAmount: quote.margin.amount,
         totalAmount: quote.total.amount,
         currency: quote.total.currency,
+        ...(quote.parcel === null
+          ? {}
+          : { parcel: { ...quote.parcel, classes: [...quote.parcel.classes] } }),
         etaMinutes: quote.etaMinutes,
         quotedAt: toDate(quote.quotedAt),
         fleetExpiresAt: quote.fleetExpiresAt === null ? null : toDate(quote.fleetExpiresAt),

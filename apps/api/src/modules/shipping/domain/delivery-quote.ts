@@ -3,6 +3,7 @@ import type { Id, Money } from '@mondapac/shared-kernel';
 import type { CarrierMethod } from './booking-service';
 import type { FleetCode } from './fleet';
 import type { PricedDelivery } from './delivery-margin';
+import type { DeliveryParcel } from './delivery-parcel';
 import type { SellerDeliveryAvailability } from './delivery-settings';
 
 // The delivery quote a buyer is shown and charged (delivery models, package 5). A quote is the
@@ -30,6 +31,8 @@ export interface DeliveryQuote {
   readonly quote: Money;
   readonly margin: Money;
   readonly total: Money;
+  /** The parcel the price is for; null on a quote stored before it was kept. */
+  readonly parcel: DeliveryParcel | null;
   readonly etaMinutes: number | null;
   readonly quotedAt: Temporal.Instant;
   /** The fleet's own expiry, when it gave one. */
@@ -82,6 +85,7 @@ export function newDeliveryQuote(input: {
   readonly scope: QuoteScope;
   readonly fleet: FleetCode;
   readonly priced: PricedDelivery;
+  readonly parcel: DeliveryParcel;
   readonly etaMinutes: number | null;
   readonly fleetExpiresAt: Temporal.Instant | null;
   readonly now: Temporal.Instant;
@@ -95,6 +99,7 @@ export function newDeliveryQuote(input: {
     quote: input.priced.quote,
     margin: input.priced.margin,
     total: input.priced.total,
+    parcel: input.parcel,
     etaMinutes: input.etaMinutes,
     quotedAt: input.now,
     fleetExpiresAt: input.fleetExpiresAt,
@@ -119,6 +124,8 @@ export interface QuotedDelivery {
   readonly margin: Money;
   /** What the buyer pays: `quote` + `margin`. */
   readonly total: Money;
+  /** The parcel the price is for, to book the same one. Never shown to the buyer. */
+  readonly parcel: DeliveryParcel | null;
   readonly etaMinutes: number | null;
   readonly quotedAt: Temporal.Instant;
   /** The instant the quote stops being charged. */
@@ -147,6 +154,7 @@ export const toQuotedDelivery = (quote: DeliveryQuote): QuotedDelivery => ({
   quote: quote.quote,
   margin: quote.margin,
   total: quote.total,
+  parcel: quote.parcel,
   etaMinutes: quote.etaMinutes,
   quotedAt: quote.quotedAt,
   validUntil: quote.validUntil,

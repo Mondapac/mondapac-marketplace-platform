@@ -1,4 +1,5 @@
 import {
+  FakeOrderGoods,
   FakeOrderProducts,
   FakePromotions,
 } from '../../../../test/support/ordering-promotions-fakes';
@@ -167,6 +168,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
+      goods: new FakeOrderGoods(),
       orderSources,
       promotions,
       outbox: { append: () => Promise.resolve() },

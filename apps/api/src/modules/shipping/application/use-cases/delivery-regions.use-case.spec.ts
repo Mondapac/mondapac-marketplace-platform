@@ -69,6 +69,7 @@ describe.each(TEST_MARKETS)('shipping delivery regions in market %s', (code) => 
         quote: money(500n, fixture.currency),
         margin: money(100n, fixture.currency),
         total: money(600n, fixture.currency),
+        parcel: null,
         etaMinutes: null,
         quotedAt: T0,
         fleetExpiresAt: null,

@@ -42,6 +42,7 @@ import {
   TEST_ACCEPTANCE_RULES,
 } from '../../../../test/support/ordering-policy';
 import {
+  FakeOrderGoods,
   FakeOrderProducts,
   FakePromotions,
 } from '../../../../test/support/ordering-promotions-fakes';
@@ -235,6 +236,7 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
+      goods: new FakeOrderGoods(),
       promotions: new FakePromotions(),
       orderSources: new FakeOrderSources(),
       outbox: { append: () => Promise.resolve() },

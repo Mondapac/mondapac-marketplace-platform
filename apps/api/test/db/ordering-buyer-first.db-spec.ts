@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
+import {
+  FakeOrderGoods,
+  FakeOrderProducts,
+  FakePromotions,
+} from '../support/ordering-promotions-fakes';
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
@@ -138,6 +142,7 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
       taxCategories: new FakeTaxCategories('taxable'),
       platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
+      goods: new FakeOrderGoods(),
       orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
       outbox: new PrismaOutboxWriterFactory(

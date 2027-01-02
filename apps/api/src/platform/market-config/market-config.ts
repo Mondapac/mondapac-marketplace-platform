@@ -1903,8 +1903,8 @@ const catalogSchema = z
  * is what the customer and the seller see as the carrier; `baseUrl` the carrier API (https, http
  * only for a loopback host); `serviceAreas` the ServiceArea codes it serves, the seed of the ServiceArea store only
  * (ADR-0060 phase 5; the store's list is read): a seller order goes to
- * the carrier only when both its pickup and its drop-off fall in one of them. `parcel` and `mode`
- * describe every booking until offers carry their own sizes and cold-chain needs. `timeoutMs`,
+ * the carrier only when both its pickup and its drop-off fall in one of them. `parcel` is the
+ * weight, size and temperature of goods that do not say theirs. `timeoutMs`,
  * `maxAttempts`, `backoffMs` and `circuitBreaker` shape the HTTP client. The API key and the
  * webhook secret are not here: they are server secrets (MONDAPAC_DRIVE_API_KEY and
  * MONDAPAC_DRIVE_WEBHOOK_SECRET); without both the carrier is off.
@@ -2047,6 +2047,12 @@ const shippingSchema = z.strictObject({
         volumeLitres: z.number().int().min(1).max(1000),
         temperature: z.enum(STORAGE_TEMPERATURES),
       }),
+      /** The temperatures the carrier carries at; absent: only the one of `parcel`. */
+      temperatures: z
+        .array(z.enum(STORAGE_TEMPERATURES))
+        .min(1)
+        .refine((all) => new Set(all).size === all.length, 'a temperature must not repeat')
+        .optional(),
       mode: z.enum(['on_demand', 'scheduled']),
       timeoutMs: z.number().int().min(500).max(15_000),
       maxAttempts: z.number().int().min(1).max(5),

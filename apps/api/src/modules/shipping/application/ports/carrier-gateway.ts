@@ -16,7 +16,7 @@ export type { FleetCapabilities, FleetCode, FleetDeliveryStatus } from '../../do
  */
 export type CarrierStop = CarrierStopInput;
 
-/** What is carried, from the Market's carrier settings until offers carry their own sizes. */
+/** What is carried: the goods' own weight, size and temperature, else the Market's defaults. */
 export interface CarrierParcel {
   readonly weightGrams: number;
   readonly volumeLitres: number;

@@ -112,6 +112,7 @@ import { STORE_PROFILE_REPOSITORY } from '../src/modules/sellers/application/por
 import { InMemoryStoreProfiles } from '../src/modules/sellers/application/testing/in-memory-store-profiles';
 import { current, SharedTestApps } from './support/shared-test-app';
 import {
+  FakeOrderGoods,
   FakeOrderProducts,
   FakePromotions,
   RecordingOrderingOutbox,
@@ -119,6 +120,7 @@ import {
 import { PROMOTIONS_FACADE } from '../src/modules/promotions';
 import { OWN_SAVINGS_READER } from '../src/modules/ordering/application/ports/own-savings.reader';
 import { WALLET_FACADE } from '../src/modules/wallet';
+import { ORDER_GOODS } from '../src/modules/ordering/application/ports/order-goods';
 import { ORDER_PRODUCTS } from '../src/modules/ordering/application/ports/order-products';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 import { encodeCursor } from '../src/modules/ordering/application/read-flow';
@@ -467,6 +469,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           .useValue({
             savingsOf: () => Promise.resolve({ goodsMinor: 4200n, deliveryMinor: 1500n }),
           })
+          .overrideProvider(ORDER_GOODS)
+          .useValue(new FakeOrderGoods())
           .overrideProvider(ORDER_PRODUCTS)
           .useValue(current(() => ports.orderProducts))
           // No stored Order acceptance settings: the defaults (checkout reads them).

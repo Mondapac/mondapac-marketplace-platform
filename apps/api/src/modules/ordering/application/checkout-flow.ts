@@ -29,7 +29,9 @@ import type {
   RedeemResult,
 } from '../../promotions';
 import { openCodeTry } from '../../promotions';
-import type { QuotedDelivery, ShippingFacade } from '../../shipping';
+import type { DeliveryGoods, QuotedDelivery, ShippingFacade } from '../../shipping';
+import { goodsOfSellers } from './delivery-goods';
+import type { OrderGoods } from './ports/order-goods';
 import type { TaxFacade } from '../../tax';
 import type {
   InsufficientReason,
@@ -126,6 +128,8 @@ export interface OrderingDependencies {
   readonly taxCategories: OrderTaxCategories;
   /** The product of each Offer bought, for the promotions quote (package T2). */
   readonly products: OrderProducts;
+  /** What the catalog says of the weight, size and temperature of the goods, for the couriers. */
+  readonly goods: OrderGoods;
   /** The discounts of the order: quoted before the total, redeemed once the order is stored. */
   readonly promotions: PromotionsFacade;
   /**
@@ -281,6 +285,7 @@ const chargedQuoteOf = (quote: QuotedDelivery | undefined): ChargedDeliveryQuote
         marginAmount: quote.margin.amount,
         quotedAt: quote.quotedAt,
         expiresAt: quote.validUntil,
+        parcel: quote.parcel,
       };
 
 /** The wait a buyer is told while an authorised payment of theirs is being confirmed. */
@@ -699,6 +704,17 @@ export async function placeOrder<T>(
           locality: address.value.suburb,
           region: address.value.region,
         };
+  // A pickup needs no courier, so nothing is read for it.
+  const delivering =
+    dropoff === null
+      ? []
+      : planned.plan.sellers.filter((seller) => choiceOf(seller.sellerId).method !== 'pickup');
+  const goods =
+    delivering.length === 0
+      ? new Map<Id<'Seller'>, readonly DeliveryGoods[]>()
+      : await goodsOfSellers(deps, context, delivering);
+  // Unreadable goods are never priced as ordinary ones: chilled food would get a warm van.
+  if (goods === null) return err({ code: 'ordering.check-unavailable' });
   const charges = new Map<Id<'Seller'>, QuotedDelivery>();
   const changed: {
     sellerId: Id<'Seller'>;
@@ -716,6 +732,7 @@ export async function placeOrder<T>(
         sellerId: seller.sellerId,
         itemCount: seller.lines.reduce((count, line) => count + line.quantity, 0),
         declaredValueMinor: Number(seller.subtotal),
+        goods: goods.get(seller.sellerId)!,
       },
       method: choice.method,
       quoteId: choice.quoteId ?? null,

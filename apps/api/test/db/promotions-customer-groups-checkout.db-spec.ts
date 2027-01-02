@@ -107,7 +107,7 @@ import {
   FakeOrderSources,
 } from '../support/ordering-fakes';
 import { testOrderingPolicy } from '../support/ordering-policy';
-import { FakeOrderProducts } from '../support/ordering-promotions-fakes';
+import { FakeOrderGoods, FakeOrderProducts } from '../support/ordering-promotions-fakes';
 import { FakeUnitOfWork } from '../support/pricing-fakes';
 import {
   policyOf,
@@ -396,6 +396,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
+      goods: new FakeOrderGoods(),
       orderSources: new FakeOrderSources(),
       promotions: new PromotionsFacadeImplementation(
         make(QuoteDiscounts),

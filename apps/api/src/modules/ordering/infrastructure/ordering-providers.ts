@@ -181,6 +181,8 @@ import { FacadeOrderTaxCategories } from './facade-order-tax-categories';
 import { MARKETING_ORDER_SOURCE_FACADE, type MarketingOrderSourceFacade } from '../../marketing';
 import { FacadeOrderSources } from './facade-order-sources';
 import { ORDER_SOURCES, type OrderSources } from '../application/ports/order-sources';
+import { ORDER_GOODS, type OrderGoods } from '../application/ports/order-goods';
+import { FacadeOrderGoods } from './facade-order-goods';
 import { FacadeOrderProducts } from './facade-order-products';
 import { ORDER_PRODUCTS, type OrderProducts } from '../application/ports/order-products';
 import { ShippingDeliveryMethodPolicy } from './shipping-delivery-method-policy';
@@ -590,6 +592,11 @@ export const orderingProviders: readonly FactoryProvider[] = [
     provide: ORDER_PRODUCTS,
     inject: [CATALOG_FACADE],
     useFactory: (catalog: CatalogFacade): OrderProducts => new FacadeOrderProducts(catalog),
+  },
+  {
+    provide: ORDER_GOODS,
+    inject: [CATALOG_FACADE],
+    useFactory: (catalog: CatalogFacade): OrderGoods => new FacadeOrderGoods(catalog),
   },
   {
     provide: ORDER_SOURCES,

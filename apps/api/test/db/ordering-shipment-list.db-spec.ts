@@ -188,6 +188,7 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
                   fleet: options.fleet,
                   quoteAmount: 0n,
                   marginAmount: 0n,
+                  parcel: null,
                   quotedAt: now,
                   expiresAt: now.add({ minutes: 10 }),
                 },

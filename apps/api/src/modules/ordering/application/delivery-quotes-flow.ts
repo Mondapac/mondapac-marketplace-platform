@@ -9,6 +9,7 @@ import {
   fastMethodsOpenBy,
   pickupOpenBy,
 } from '../domain/store-hours';
+import { goodsOfSellers } from './delivery-goods';
 import {
   readShipTo,
   sellerZoneOf,
@@ -199,10 +200,13 @@ export async function deliveryQuotes(
     locality: address.value.suburb,
     region: address.value.region,
   };
+  const goods = await goodsOfSellers(deps, context, planned.plan.sellers);
+  if (goods === null) return err({ code: 'ordering.check-unavailable' });
   const asked = planned.plan.sellers.map((seller) => ({
     sellerId: seller.sellerId,
     itemCount: seller.lines.reduce((count, line) => count + line.quantity, 0),
     declaredValueMinor: Number(seller.subtotal),
+    goods: goods.get(seller.sellerId)!,
   }));
   const quotes = new Map<Id<'Seller'>, SellerDeliveryQuotes>();
   for (let from = 0; from < asked.length; from += SELLERS_PER_CALL) {

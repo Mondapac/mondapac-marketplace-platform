@@ -136,6 +136,17 @@ export type Fulfilment = 'to-ship' | 'shipped' | 'delivered';
  * instants it was asked and stopped holding. `shipping` is the buyer's price: price + margin. A
  * pickup, and an order placed before quotes were kept, have none.
  */
+/** The parcel a delivery was priced for, as shipping worked it out; passed back to it as it is. */
+export interface ChargedParcel {
+  readonly weightGrams: number;
+  readonly heaviestItemGrams: number;
+  readonly volumeLitres: number;
+  readonly temperature: 'ambient' | 'chilled' | 'frozen';
+  readonly classes: readonly string[];
+  readonly itemCount: number;
+  readonly declaredValueMinor: number;
+}
+
 export interface ChargedDeliveryQuote {
   readonly quoteId: string;
   readonly fleet: string;
@@ -143,6 +154,8 @@ export interface ChargedDeliveryQuote {
   readonly marginAmount: bigint;
   readonly quotedAt: Temporal.Instant;
   readonly expiresAt: Temporal.Instant;
+  /** The parcel the price is for, so the same one is booked; null on orders from before it was kept. */
+  readonly parcel: ChargedParcel | null;
 }
 
 export interface SellerOrder {

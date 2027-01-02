@@ -594,7 +594,7 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
       methods: ['instant', 'same_day', 'scheduled'],
       serviceAreas: configured.serviceAreas,
       outsideCityAreasOnly: false,
-      temperatures: [configured.parcel.temperature],
+      temperatures: configured.temperatures ?? [configured.parcel.temperature],
       maxItems: null,
       maxOrderValue: null,
       idempotentBooking: true,
