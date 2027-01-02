@@ -307,7 +307,11 @@ function FleetCostCard({
   return (
     <section className="flex flex-col gap-2 border-t border-line pt-3">
       <h4 className="font-semibold">{t('cost.title')}</h4>
-      {cost?.overCap === true ? <Badge tone="attention">{t('cost.over-cap')}</Badge> : null}
+      {cost?.overCap === true ? (
+        <div>
+          <Badge tone="attention">{t('cost.over-cap')}</Badge>
+        </div>
+      ) : null}
       {cost === null ? null : <DataList rows={rows} missing={t('none')} />}
       {cost === null ? null : <p className="text-sm text-fg-muted">{t('cost.never-more')}</p>}
       {detail.feesPaid === null ? null : (

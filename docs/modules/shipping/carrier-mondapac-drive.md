@@ -227,6 +227,8 @@ external_ref)` (Drive's line id), so a repeated message changes nothing.
 - **Recheck.** `shipping.recheck-carrier-charges` reads the last 7 days again once a day, without
   moving that point. It finds the charge of a booking that was stored hours later (a call that timed
   out and an admin settled) and a line of a kind that a newer release knows.
+  A booking stored more than 7 days after its charge still misses it, and the recheck stops after 200
+  pages (`shipping.carrier-charges-more`): `FE-20270102-courier-charge-recheck-limits`.
 - **Over the cap.** A booking keeps the quote the buyer was charged for (`charged_quote`). When
   the charges of the booking pass it by more than the limit in force, `charges_over_cap_at` is set once
   and `shipping.delivery-charged-over-cap.v1` is published: the admin notice and the "Cost over cap"
